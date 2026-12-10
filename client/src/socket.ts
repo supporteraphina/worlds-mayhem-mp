@@ -60,6 +60,7 @@ export type ActionResponse<T = any> = {
   ok: boolean;
   room?: RoomState;
   error?: string;
+  errorCode?: string;
 } & T;
 
 export function emitAction<T = any>(

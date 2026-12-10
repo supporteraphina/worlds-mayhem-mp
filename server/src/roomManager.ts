@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   CompetitorTeam,
   HOME_LEAGUES,
@@ -276,6 +278,56 @@ function createSplitState(
 
 export class RoomManager {
   private rooms = new Map<string, RoomState>();
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly persistPath =
+    process.env.ROOMS_DATA_FILE ||
+    path.join(process.env.TMPDIR || '/tmp', 'worlds-mayhem-rooms.json');
+
+  constructor() {
+    this.loadPersistedRooms();
+  }
+
+  private loadPersistedRooms(): void {
+    try {
+      if (!fs.existsSync(this.persistPath)) return;
+      const raw = fs.readFileSync(this.persistPath, 'utf8');
+      const parsed = JSON.parse(raw) as {
+        rooms?: Array<{ savedAt: number; state: RoomState }>;
+      };
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      for (const entry of parsed.rooms ?? []) {
+        if (entry?.state?.code && entry.savedAt > cutoff) {
+          this.rooms.set(entry.state.code, entry.state);
+        }
+      }
+      if (this.rooms.size > 0) {
+        console.log(
+          `[worlds-mayhem-mp] restored ${this.rooms.size} persisted room(s)`
+        );
+      }
+    } catch {
+      // Ignore corrupt/missing cache file on boot
+    }
+  }
+
+  public schedulePersist(): void {
+    if (this.persistTimer) return;
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      try {
+        const now = Date.now();
+        const payload = {
+          rooms: Array.from(this.rooms.values()).map((state) => ({
+            savedAt: now,
+            state,
+          })),
+        };
+        fs.writeFileSync(this.persistPath, JSON.stringify(payload), 'utf8');
+      } catch {
+        // Non-fatal in read-only filesystems
+      }
+    }, 300);
+  }
 
   public getRoomCount(): number {
     return this.rooms.size;

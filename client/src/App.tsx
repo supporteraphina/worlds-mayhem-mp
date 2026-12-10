@@ -92,7 +92,7 @@ const PHASE_LABELS: Record<GamePhase, string> = {
 
 export const App: React.FC = () => {
   const [playerId] = useState<string>(() => getOrCreatePlayerId());
-  const [initialRoomCode] = useState<string>(() => extractRoomCodeFromUrl());
+  const [initialRoomCode, setInitialRoomCode] = useState<string>(() => extractRoomCodeFromUrl());
   const [room, setRoom] = useState<RoomState | null>(null);
   const [connected, setConnected] = useState<boolean>(() => socket.connected);
   const [busy, setBusy] = useState<boolean>(false);
@@ -109,6 +109,7 @@ export const App: React.FC = () => {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const roomCodeRef = useRef<string | null>(null);
   const errorTimerRef = useRef<number | null>(null);
+  const attemptedInitialRejoinRef = useRef<boolean>(false);
 
   const showError = useCallback((msg: string) => {
     setErrorToast(msg);
@@ -120,6 +121,23 @@ export const App: React.FC = () => {
       errorTimerRef.current = null;
     }, 5000);
   }, []);
+
+  const clearStaleRoom = useCallback(
+    (msg?: string) => {
+      roomCodeRef.current = null;
+      setRoom(null);
+      setInitialRoomCode('');
+      setLocalReplayMatchId(null);
+      setChatOpen(false);
+      if (window.location.search || window.location.pathname !== '/') {
+        window.history.replaceState(null, '', '/');
+      }
+      if (msg) {
+        showError(msg);
+      }
+    },
+    [showError]
+  );
 
   useEffect(() => {
     roomCodeRef.current = room?.code ?? null;
@@ -143,12 +161,45 @@ export const App: React.FC = () => {
     const handleConnect = () => {
       setConnected(true);
       // Re-attach cleanly if we were already in a room before disconnect
-      if (roomCodeRef.current) {
+      const activeCode = roomCodeRef.current;
+      if (activeCode) {
         void emitAction('room:join', {
-          code: roomCodeRef.current,
+          code: activeCode,
           playerId,
           playerName: getSavedPlayerName() || 'Manager',
+        }).then((res) => {
+          if (res.ok && res.room) {
+            setRoom(res.room);
+          } else if (
+            !res.ok &&
+            (res.errorCode === 'ROOM_NOT_FOUND' || /Room ".*" not found/i.test(res.error || ''))
+          ) {
+            clearStaleRoom(
+              `Room "${activeCode}" expired after a server restart. Create a new room to continue.`
+            );
+          }
         });
+      } else if (initialRoomCode && !attemptedInitialRejoinRef.current) {
+        // Attempt silent one-shot rejoin if page was refreshed with ?room=CODE
+        attemptedInitialRejoinRef.current = true;
+        const savedName = getSavedPlayerName();
+        if (savedName) {
+          void emitAction('room:join', {
+            code: initialRoomCode,
+            playerId,
+            playerName: savedName,
+          }).then((res) => {
+            if (res.ok && res.room) {
+              setRoom(res.room);
+            } else if (
+              !res.ok &&
+              (res.errorCode === 'ROOM_NOT_FOUND' || /Room ".*" not found/i.test(res.error || ''))
+            ) {
+              setInitialRoomCode('');
+              window.history.replaceState(null, '', '/');
+            }
+          });
+        }
       }
     };
 
@@ -160,13 +211,16 @@ export const App: React.FC = () => {
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     setConnected(socket.connected);
+    if (socket.connected && initialRoomCode && !roomCodeRef.current && !attemptedInitialRejoinRef.current) {
+      handleConnect();
+    }
 
     return () => {
       socket.off('room:state', handleRoomState);
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
     };
-  }, [playerId]);
+  }, [playerId, initialRoomCode, clearStaleRoom]);
 
   // Track read messages when chat drawer is open
   const totalChatCount = room?.chatLog.length ?? 0;
@@ -188,7 +242,15 @@ export const App: React.FC = () => {
           setRoom(res.room);
         }
         if (!res.ok) {
-          showError(res.error || 'Action failed. Please try again.');
+          const isRoomNotFound =
+            res.errorCode === 'ROOM_NOT_FOUND' || /Room ".*" not found/i.test(res.error || '');
+          if (isRoomNotFound && roomCodeRef.current) {
+            clearStaleRoom(
+              `Room "${roomCodeRef.current}" is no longer active (server restarted). Create a new room below.`
+            );
+          } else {
+            showError(res.error || 'Action failed. Please try again.');
+          }
           return false;
         }
         return true;
@@ -200,7 +262,7 @@ export const App: React.FC = () => {
         setBusy(false);
       }
     },
-    [showError]
+    [showError, clearStaleRoom]
   );
 
   const myTeam = useMemo(() => {

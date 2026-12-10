@@ -246,6 +246,44 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
             </span>
           </span>
 
+          {typeof player.age === 'number' && (
+            <span
+              style={{
+                ...MICRO_BADGE_BASE,
+                color: '#97A9C2',
+                background: 'rgba(151, 169, 194, 0.1)',
+                border: '1px solid rgba(151, 169, 194, 0.24)',
+              }}
+              title={
+                player.nationality
+                  ? `Age ${player.age} (${player.nationality})`
+                  : `Age ${player.age}`
+              }
+            >
+              {player.nationality ? `${player.age}y ${player.nationality}` : `${player.age}y`}
+            </span>
+          )}
+
+          {typeof player.potential === 'number' && (
+            <span
+              style={{
+                ...MICRO_BADGE_BASE,
+                color: player.potential >= 90 ? '#22C58B' : '#97A9C2',
+                background:
+                  player.potential >= 90
+                    ? 'rgba(34, 197, 139, 0.14)'
+                    : 'rgba(151, 169, 194, 0.1)',
+                border:
+                  player.potential >= 90
+                    ? '1px solid rgba(34, 197, 139, 0.4)'
+                    : '1px solid rgba(151, 169, 194, 0.24)',
+              }}
+              title={`Potential ceiling: ${player.potential} OVR`}
+            >
+              POT {player.potential}
+            </span>
+          )}
+
           {typeof player.contractYearsLeft === 'number' && (
             <span
               style={{

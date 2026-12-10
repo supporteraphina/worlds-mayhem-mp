@@ -326,10 +326,39 @@ export function simulateMatchSeries(
   const underdogBonusB =
     teamBOvr < teamAOvr && hasCoachPerk(teamB.coach, 'UNDERDOG_SPIRIT') ? 0.7 : 0;
 
+  const analyticsLvA = teamA.facilities?.analytics ?? 1;
+  const analyticsLvB = teamB.facilities?.analytics ?? 1;
+  const analyticsBonusA =
+    series.bestOf >= 3
+      ? analyticsLvA >= 3
+        ? 0.6
+        : analyticsLvA >= 2
+          ? 0.3
+          : 0
+      : 0;
+  const analyticsBonusB =
+    series.bestOf >= 3
+      ? analyticsLvB >= 3
+        ? 0.6
+        : analyticsLvB >= 2
+          ? 0.3
+          : 0
+      : 0;
+
   const effectiveAOvr =
-    teamAOvr + metaEdgeA + playerModA + playoffBonusA + underdogBonusA;
+    teamAOvr +
+    metaEdgeA +
+    playerModA +
+    playoffBonusA +
+    underdogBonusA +
+    analyticsBonusA;
   const effectiveBOvr =
-    teamBOvr + metaEdgeB + playerModB + playoffBonusB + underdogBonusB;
+    teamBOvr +
+    metaEdgeB +
+    playerModB +
+    playoffBonusB +
+    underdogBonusB +
+    analyticsBonusB;
 
   const gameProbA = calculateSingleGameWinProb(
     effectiveAOvr,

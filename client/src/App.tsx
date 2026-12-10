@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Download,
+  Dumbbell,
   Globe,
   MessageSquare,
   Send,
@@ -22,6 +23,7 @@ import { DynastyModal } from './components/DynastyModal';
 import { CoachSponsorModal } from './components/CoachSponsorModal';
 import { NewsTicker } from './components/NewsTicker';
 import { PowerRankingsModal } from './components/PowerRankingsModal';
+import { TrainingHubModal } from './components/TrainingHubModal';
 import { LobbyView } from './views/LobbyView';
 import { DraftView } from './views/DraftView';
 import { TransferView } from './views/TransferView';
@@ -163,11 +165,12 @@ export const App: React.FC = () => {
   // Local completed-match replay modal
   const [localReplayMatchId, setLocalReplayMatchId] = useState<string | null>(null);
 
-  // Bench Drawer, Dynasty Hall of Fame, Staff & Deals, and Global Power Rankings Modals
+  // Bench Drawer, Dynasty Hall of Fame, Staff & Deals, Training Hub, and Global Power Rankings Modals
   const [benchOpen, setBenchOpen] = useState<boolean>(false);
   const [dynastyOpen, setDynastyOpen] = useState<boolean>(false);
   const [staffOpen, setStaffOpen] = useState<boolean>(false);
   const [rankingsOpen, setRankingsOpen] = useState<boolean>(false);
+  const [trainingOpen, setTrainingOpen] = useState<boolean>(false);
 
   // Room Chat drawer state
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -205,6 +208,7 @@ export const App: React.FC = () => {
       setDynastyOpen(false);
       setStaffOpen(false);
       setRankingsOpen(false);
+      setTrainingOpen(false);
       if (window.location.search || window.location.pathname !== '/') {
         window.history.replaceState(null, '', '/');
       }
@@ -528,6 +532,19 @@ export const App: React.FC = () => {
               >
                 {PHASE_LABELS[room.phase]}
               </span>
+              <NavDivider />
+              <span
+                style={{
+                  fontFamily: FONT_BODY,
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  color:
+                    room.settings.gameMode === 'FRANCHISE_MANAGER' ? '#4595FF' : '#C89B3C',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {room.settings.gameMode === 'FRANCHISE_MANAGER' ? 'Franchise GM' : 'Hall of Fame'}
+              </span>
             </>
           )}
         </div>
@@ -643,6 +660,47 @@ export const App: React.FC = () => {
                   </button>
                 </>
               )}
+
+              {/* Training Hub (Franchise Manager only) */}
+              {myTeam &&
+                room.settings.gameMode === 'FRANCHISE_MANAGER' &&
+                room.phase !== 'DRAFT' && (
+                  <>
+                    <NavDivider />
+                    <button
+                      type="button"
+                      className="wm-broadcast-nav-btn"
+                      onClick={() => setTrainingOpen(true)}
+                      title="Training Hub, Facilities & Regional Academy Scouting"
+                      style={navBtnStyle(trainingOpen)}
+                    >
+                      <Dumbbell
+                        size={14}
+                        strokeWidth={1.75}
+                        color={
+                          trainingOpen
+                            ? '#F1F5FA'
+                            : !myTeam.trainingUsedThisStage
+                              ? '#4595FF'
+                              : '#7689A3'
+                        }
+                      />
+                      <span>Training</span>
+                      {!myTeam.trainingUsedThisStage && (
+                        <span
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: '50%',
+                            background: '#1D7AFC',
+                            display: 'inline-block',
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                    </button>
+                  </>
+                )}
 
               {/* Staff & Deals */}
               {myTeam && (
@@ -1181,6 +1239,18 @@ export const App: React.FC = () => {
       {/* GLOBAL POWER RANKINGS MODAL */}
       {room && rankingsOpen && room.powerRankings && (
         <PowerRankingsModal room={room} onClose={() => setRankingsOpen(false)} />
+      )}
+
+      {/* FRANCHISE MANAGER TRAINING HUB MODAL */}
+      {trainingOpen && room && myTeam && (
+        <TrainingHubModal
+          room={room}
+          myTeam={myTeam}
+          playerId={playerId}
+          busy={busy}
+          onAction={handleAction}
+          onClose={() => setTrainingOpen(false)}
+        />
       )}
 
       {/* INTERACTIVE GM DILEMMA MODAL */}

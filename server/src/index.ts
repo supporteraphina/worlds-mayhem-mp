@@ -4,7 +4,15 @@ import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { Server, Socket } from 'socket.io';
-import { HomeLeague, Role, RoomState, TeamLogo } from '../../shared/types.js';
+import {
+  GameMode,
+  HomeLeague,
+  PlayerTrainingFocus,
+  Role,
+  RoomState,
+  TeamLogo,
+  TrainingProgramId,
+} from '../../shared/types.js';
 import { RoomManager } from './roomManager.js';
 
 type AckFn = (res: {
@@ -167,6 +175,7 @@ io.on('connection', (socket) => {
       payload: {
         code: string;
         playerId: string;
+        gameMode?: GameMode;
         homeLeague?: HomeLeague;
         rerollsPerPlayer?: number;
       },
@@ -178,6 +187,7 @@ io.on('connection', (socket) => {
         payload?.playerId,
         () =>
           roomManager.updateRoomSettings(payload.code, payload.playerId, {
+            gameMode: payload.gameMode,
             homeLeague: payload.homeLeague,
             rerollsPerPlayer: payload.rerollsPerPlayer,
           }),
@@ -1007,6 +1017,117 @@ io.on('connection', (socket) => {
             payload.playerId,
             payload.tradeOfferId,
             payload.decision
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'training:runProgram',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        program: TrainingProgramId;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.runTrainingProgram(
+            payload.code,
+            payload.playerId,
+            payload.program
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'training:setFocus',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        targetPlayerId: string;
+        focus: PlayerTrainingFocus;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.setPlayerTrainingFocus(
+            payload.code,
+            payload.playerId,
+            payload.targetPlayerId,
+            payload.focus
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'facility:upgrade',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        facility: 'training' | 'academy' | 'analytics';
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.upgradeFacility(
+            payload.code,
+            payload.playerId,
+            payload.facility
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'academy:scoutRegens',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.scoutAcademyRegens(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'academy:signRegen',
+    (
+      payload: { code: string; playerId: string; regenId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.signAcademyRegen(
+            payload.code,
+            payload.playerId,
+            payload.regenId
           ),
         ack
       );

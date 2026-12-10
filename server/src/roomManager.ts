@@ -169,7 +169,16 @@ function sortStandings(
     }
 
     if (b.ovr !== a.ovr) return b.ovr - a.ovr;
-    return a.teamId.localeCompare(b.teamId);
+    // Unbiased tiebreak (never favors player 1 seat ID over player 2)
+    const hash = (s: string) => {
+      let h = 2166136261;
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    };
+    return hash(a.teamId) - hash(b.teamId);
   });
 }
 
@@ -406,39 +415,39 @@ export class RoomManager {
     const notes: string[] = [];
 
     if (team.keptRosterPreSpring) {
-      raw += 0.5;
-      notes.push('🛡️ Intact Draft Core (+0.5)');
+      raw += 0.3;
+      notes.push('🛡️ Intact Draft Core (+0.3)');
     }
     if (team.madeSpringPlayoffs && team.keptRosterPreSpring) {
-      raw += 0.5;
-      notes.push('🛡️ Playoff Core (+0.5)');
+      raw += 0.3;
+      notes.push('🛡️ Playoff Core (+0.3)');
     }
     if (team.wonSpringRegular) {
-      raw += 0.8;
-      notes.push('👑 1st Regular Season (+0.8)');
+      raw += 0.5;
+      notes.push('👑 1st Regular Season (+0.5)');
     }
     if (team.wonSpringSplit) {
-      raw += 0.7;
-      notes.push('🏆 Spring Split Champs (+0.7)');
+      raw += 0.4;
+      notes.push('🏆 Spring Split Champs (+0.4)');
     }
     if (team.wonMsi) {
-      raw += 1.5;
-      notes.push('🏆 MSI Champions Chemistry (+1.5)');
+      raw += 0.9;
+      notes.push('🏆 MSI Champions Chemistry (+0.9)');
     } else if (team.msiDeepRun) {
-      raw += 0.8;
-      notes.push('🌍 MSI Deep Run (+0.8)');
+      raw += 0.5;
+      notes.push('🌍 MSI Deep Run (+0.5)');
     }
 
     if (team.keptRosterPreSummer === true) {
       if (team.wonMsi || team.wonSpringRegular || team.wonSpringSplit) {
-        raw += 1.2;
-        notes.push('🛡️ Championship Continuity (+1.2)');
-      } else if (team.madeSpringPlayoffs || team.msiDeepRun) {
         raw += 0.8;
-        notes.push('🛡️ Roster Continuity (+0.8)');
+        notes.push('🛡️ Championship Continuity (+0.8)');
+      } else if (team.madeSpringPlayoffs || team.msiDeepRun) {
+        raw += 0.5;
+        notes.push('🛡️ Roster Continuity (+0.5)');
       } else {
-        raw += 0.4;
-        notes.push('🛡️ Unchanged Core (+0.4)');
+        raw += 0.3;
+        notes.push('🛡️ Unchanged Core (+0.3)');
       }
     } else if (team.keptRosterPreSummer === false) {
       if (raw > 0) {
@@ -447,7 +456,7 @@ export class RoomManager {
       }
     }
 
-    team.cohesionBonus = Math.min(3.5, Math.round(raw * 10) / 10);
+    team.cohesionBonus = Math.min(2.0, Math.round(raw * 10) / 10);
     team.cohesionNotes = team.cohesionBonus > 0 ? notes : [];
     this.recalcTeamRating(team);
   }
@@ -603,7 +612,7 @@ export class RoomManager {
       }
 
       if (notes.length > 0) {
-        team.formBonus = 1.5;
+        team.formBonus = 1.0;
         team.formNotes = notes;
       } else {
         team.formBonus = 0;
@@ -623,8 +632,8 @@ export class RoomManager {
 
     if (winnerTeam) {
       if (loserScore <= 1) {
-        winnerTeam.formBonus = 1.5;
-        winnerTeam.formNotes = ['🔥 Knockout Surge (+1.5)'];
+        winnerTeam.formBonus = 1.0;
+        winnerTeam.formNotes = ['🔥 Knockout Surge (+1.0)'];
       } else {
         winnerTeam.formBonus = 0;
         winnerTeam.formNotes = [];
@@ -2890,8 +2899,8 @@ export class RoomManager {
         const springChampId = sp.playoffs.championId;
         for (const team of Object.values(room.teams)) {
           if (team.id === springChampId) {
-            team.formBonus = 1.5;
-            team.formNotes = ['🔥 Spring Champion Form (+1.5)'];
+            team.formBonus = 1.0;
+            team.formNotes = ['🔥 Spring Champion Form (+1.0)'];
           } else {
             team.formBonus = 0;
             team.formNotes = [];
@@ -3047,8 +3056,8 @@ export class RoomManager {
         const summerChampId = su.playoffs.championId;
         for (const team of Object.values(room.teams)) {
           if (team.id === summerChampId) {
-            team.formBonus = 1.5;
-            team.formNotes = ['🔥 Summer Champion Form (+1.5)'];
+            team.formBonus = 1.0;
+            team.formNotes = ['🔥 Summer Champion Form (+1.0)'];
           } else {
             team.formBonus = 0;
             team.formNotes = [];
@@ -3124,8 +3133,8 @@ export class RoomManager {
         }
         for (const team of Object.values(room.teams)) {
           if (undefeatedAdvancers.has(team.id)) {
-            team.formBonus = 1.5;
-            team.formNotes = ['🔥 3-0 Groups Hot Streak (+1.5)'];
+            team.formBonus = 1.0;
+            team.formNotes = ['🔥 3-0 Groups Hot Streak (+1.0)'];
           } else {
             team.formBonus = 0;
             team.formNotes = [];

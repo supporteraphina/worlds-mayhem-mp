@@ -173,14 +173,14 @@ export const TransferView: React.FC<TransferViewProps> = ({
 
   const continuityHint = isPreSpring
     ? {
-        text: '🛡️ Keeping your draft roster awards +0.5 Cohesion OVR (and scales up if you make Playoffs!)',
+        text: '🛡️ Keeping your draft roster awards +0.3 Cohesion OVR (and scales up if you make Playoffs!)',
         accent: '#6ee7b7',
         bg: 'rgba(16, 185, 129, 0.1)',
         border: 'rgba(52, 211, 153, 0.38)',
       }
     : myTeam.wonMsi || myTeam.wonSpringSplit || myTeam.wonSpringRegular
       ? {
-          text: '🛡️ Championship Core! Keeping your 5-man roster grants +1.2 Cohesion OVR (swapping halves continuity bonus)',
+          text: '🛡️ Championship Core! Keeping your 5-man roster grants +0.8 Cohesion OVR (swapping halves continuity bonus)',
           accent: '#fef08a',
           bg: 'rgba(250, 204, 21, 0.12)',
           border: 'rgba(250, 204, 21, 0.45)',
@@ -193,7 +193,7 @@ export const TransferView: React.FC<TransferViewProps> = ({
             border: 'rgba(56, 189, 248, 0.4)',
           }
         : {
-            text: '🛡️ Roster Continuity! Keeping your 5-man roster grants +0.5 Cohesion OVR',
+            text: '🛡️ Roster Continuity! Keeping your 5-man roster grants +0.3 Cohesion OVR',
             accent: '#6ee7b7',
             bg: 'rgba(16, 185, 129, 0.1)',
             border: 'rgba(52, 211, 153, 0.38)',

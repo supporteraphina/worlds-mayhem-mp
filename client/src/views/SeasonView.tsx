@@ -395,7 +395,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 </span>
                 {getFormBonus(teamA) > 0 && (
                   <span
-                    title={getFormNotes(teamA).join(' · ') || 'In Form (+1.5 OVR)'}
+                    title={getFormNotes(teamA).join(' · ') || 'In Form (+1.0 OVR)'}
                     style={{
                       fontSize: compact ? 10 : 11,
                       lineHeight: 1,
@@ -483,7 +483,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               >
                 {getFormBonus(teamB) > 0 && (
                   <span
-                    title={getFormNotes(teamB).join(' · ') || 'In Form (+1.5 OVR)'}
+                    title={getFormNotes(teamB).join(' · ') || 'In Form (+1.0 OVR)'}
                     style={{
                       fontSize: compact ? 10 : 11,
                       lineHeight: 1,
@@ -732,7 +732,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 </span>
                 {getFormBonus(team) > 0 && (
                   <span
-                    title={getFormNotes(team).join(' · ') || 'In Form (+1.5 OVR)'}
+                    title={getFormNotes(team).join(' · ') || 'In Form (+1.0 OVR)'}
                     style={{
                       fontSize: 10,
                       lineHeight: 1,
@@ -1010,7 +1010,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                           <span style={{ fontWeight: 700, color: '#f0e6d2' }}>{team.name}</span>
                           {getFormBonus(team) > 0 && (
                             <span
-                              title={getFormNotes(team).join(' · ') || 'In Form (+1.5 OVR)'}
+                              title={getFormNotes(team).join(' · ') || 'In Form (+1.0 OVR)'}
                               style={{
                                 fontSize: 10,
                                 fontWeight: 800,

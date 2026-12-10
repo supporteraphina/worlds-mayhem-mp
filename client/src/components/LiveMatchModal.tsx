@@ -13,9 +13,11 @@ import {
   ROLES,
   type CompetitorTeam,
   type MatchSeries,
+  type ProPlayer,
   type Role,
   type SimulatedGame,
 } from '@shared/types';
+import { getPlayerPhotoUrl } from '@shared/mediaMap';
 import { RoleIcon, TeamBadge } from './TeamBadge';
 import { RiftMinimap } from './RiftMinimap';
 import { getTierInfo } from './PlayerCard';
@@ -47,6 +49,75 @@ function findRoleForIgn(
   }
   return null;
 }
+
+function shortLaneInitials(ign: string): string {
+  const clean = ign.replace(/[^A-Za-z0-9]/g, '');
+  if (!clean) return 'P';
+  const caps = clean.match(/[A-Z]/g);
+  if (caps && caps.length >= 2) {
+    return (caps[0] + caps[1]).toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
+const LanePlayerAvatar: React.FC<{
+  player: ProPlayer;
+  borderColor: string;
+}> = ({ player, borderColor }) => {
+  const photoUrl = getPlayerPhotoUrl(player.id, player.ign);
+  const [err, setErr] = useState(false);
+
+  useEffect(() => {
+    setErr(false);
+  }, [player.id, photoUrl]);
+
+  return (
+    <span
+      style={{
+        width: 24,
+        height: 24,
+        borderRadius: '50%',
+        border: `1.5px solid ${borderColor}`,
+        background: `radial-gradient(circle at 30% 25%, ${player.primaryColor}, #071020 85%)`,
+        overflow: 'hidden',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        boxSizing: 'border-box',
+      }}
+      title={`${player.ign} (${player.year} ${player.teamShort})`}
+    >
+      {photoUrl && !err ? (
+        <img
+          src={photoUrl}
+          alt={player.ign}
+          referrerPolicy="no-referrer"
+          onError={() => setErr(true)}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'top center',
+            display: 'block',
+          }}
+        />
+      ) : (
+        <span
+          style={{
+            fontSize: 9,
+            fontWeight: 700,
+            color: '#f8fafc',
+            lineHeight: 1,
+            letterSpacing: '0.03em',
+          }}
+        >
+          {shortLaneInitials(player.ign)}
+        </span>
+      )}
+    </span>
+  );
+};
 
 export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
   match,
@@ -258,7 +329,13 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                 isFinished && match.winnerId === teamA.id ? 'wm-match-team--winner' : ''
               }`}
             >
-              <TeamBadge logo={teamA.logo} tag={teamA.tag} size={54} />
+              <TeamBadge
+                logo={teamA.logo}
+                tag={teamA.tag}
+                teamName={teamA.name}
+                useOfficialLogo={!teamA.isHuman}
+                size={54}
+              />
               <div className="wm-match-team__meta">
                 <div className="wm-match-team__name-row">
                   <span className="wm-match-team__name">{teamA.name}</span>
@@ -309,7 +386,13 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                   <span className="wm-match-team__tag">{teamB.tag}</span>
                 </div>
               </div>
-              <TeamBadge logo={teamB.logo} tag={teamB.tag} size={54} />
+              <TeamBadge
+                logo={teamB.logo}
+                tag={teamB.tag}
+                teamName={teamB.name}
+                useOfficialLogo={!teamB.isHuman}
+                size={54}
+              />
             </div>
           </div>
 
@@ -381,7 +464,19 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                         diff > 0 ? 'wm-lane-side--edge' : ''
                       }`}
                     >
-                      <span className="wm-lane-ign">{pA?.ign ?? '—'}</span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          minWidth: 0,
+                        }}
+                      >
+                        {pA && (
+                          <LanePlayerAvatar player={pA} borderColor={tierA.border} />
+                        )}
+                        <span className="wm-lane-ign">{pA?.ign ?? '—'}</span>
+                      </div>
                       <span
                         className="wm-lane-ovr"
                         style={{ color: tierA.color, borderColor: tierA.border }}
@@ -406,7 +501,20 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                       >
                         {rB || '—'}
                       </span>
-                      <span className="wm-lane-ign">{pB?.ign ?? '—'}</span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'flex-end',
+                          gap: 6,
+                          minWidth: 0,
+                        }}
+                      >
+                        <span className="wm-lane-ign">{pB?.ign ?? '—'}</span>
+                        {pB && (
+                          <LanePlayerAvatar player={pB} borderColor={tierB.border} />
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

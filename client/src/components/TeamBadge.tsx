@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import type { LogoIconId, Role, TeamLogo } from '@shared/types';
+import { getTeamLogoUrl } from '@shared/mediaMap';
 
 export interface RoleIconProps {
   role: Role;
@@ -262,6 +263,8 @@ function renderLogoEmblem(icon: LogoIconId, accent: string): React.ReactNode {
 export interface TeamBadgeProps {
   logo: TeamLogo;
   tag: string;
+  teamName?: string;
+  useOfficialLogo?: boolean;
   size?: number;
   className?: string;
 }
@@ -269,17 +272,30 @@ export interface TeamBadgeProps {
 export const TeamBadge: React.FC<TeamBadgeProps> = ({
   logo,
   tag,
+  teamName,
+  useOfficialLogo = false,
   size = 44,
   className = '',
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [imgFailed, setImgFailed] = useState(false);
+  const [customImgFailed, setCustomImgFailed] = useState(false);
+  const [officialImgFailed, setOfficialImgFailed] = useState(false);
+
+  const customUrl = logo.customUrl?.trim() || undefined;
+  const officialLogoUrl = useOfficialLogo
+    ? getTeamLogoUrl(teamName || tag, tag)
+    : undefined;
 
   useEffect(() => {
-    setImgFailed(false);
-  }, [logo.customUrl]);
+    setCustomImgFailed(false);
+  }, [customUrl]);
 
-  const useCustomImg = Boolean(logo.customUrl && logo.customUrl.trim() && !imgFailed);
+  useEffect(() => {
+    setOfficialImgFailed(false);
+  }, [officialLogoUrl]);
+
+  const useCustomImg = Boolean(customUrl && !customImgFailed);
+  const useOfficialImg = Boolean(!useCustomImg && officialLogoUrl && !officialImgFailed);
   const gradId = `tb-bg-${uid}`;
   const sheenId = `tb-sheen-${uid}`;
   const clipId = `tb-clip-${uid}`;
@@ -294,16 +310,52 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
           borderColor: logo.accentColor || '#c8aa6e',
           background: logo.primaryColor || '#0e192d',
         }}
-        title={tag}
+        title={teamName || tag}
       >
         <img
-          src={logo.customUrl}
-          alt={tag}
-          onError={() => setImgFailed(true)}
+          src={customUrl}
+          alt={teamName || tag}
+          referrerPolicy="no-referrer"
+          onError={() => setCustomImgFailed(true)}
           style={{
             width: '100%',
             height: '100%',
             objectFit: 'cover',
+            display: 'block',
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (useOfficialImg) {
+    const pad = Math.max(3, Math.round(size * 0.11));
+    const radius = Math.max(7, Math.round(size * 0.2));
+    return (
+      <div
+        className={`wm-team-badge wm-team-badge-img ${className}`.trim()}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          border: `1.5px solid ${logo.accentColor || '#c8aa6e'}`,
+          background: `radial-gradient(circle at 30% 25%, ${logo.primaryColor || '#0e192d'}, #060d1b 85%)`,
+          padding: pad,
+          boxSizing: 'border-box',
+          boxShadow:
+            '0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
+        }}
+        title={teamName || tag}
+      >
+        <img
+          src={officialLogoUrl}
+          alt={teamName || tag}
+          referrerPolicy="no-referrer"
+          onError={() => setOfficialImgFailed(true)}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
             display: 'block',
           }}
         />
@@ -368,6 +420,7 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
 
 export interface HistoricalTeamCrestProps {
   shortName: string;
+  teamName?: string;
   primaryColor: string;
   accentColor: string;
   size?: number;
@@ -375,12 +428,58 @@ export interface HistoricalTeamCrestProps {
 
 export const HistoricalTeamCrest: React.FC<HistoricalTeamCrestProps> = ({
   shortName,
+  teamName,
   primaryColor,
   accentColor,
   size = 42,
 }) => {
   const uid = useId().replace(/:/g, '');
   const gradId = `hc-grad-${uid}`;
+  const officialLogoUrl = getTeamLogoUrl(teamName || shortName, shortName);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [officialLogoUrl]);
+
+  if (officialLogoUrl && !imgFailed) {
+    const radius = Math.max(7, Math.round(size * 0.2));
+    return (
+      <div
+        className="wm-historical-crest"
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          border: `1.5px solid ${accentColor}`,
+          background: `radial-gradient(circle at 30% 25%, ${primaryColor}, #060d1b 84%)`,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+          boxSizing: 'border-box',
+          flexShrink: 0,
+          boxShadow:
+            '0 3px 10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
+        }}
+        title={teamName || shortName}
+      >
+        <img
+          src={officialLogoUrl}
+          alt={`${teamName || shortName} logo`}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          style={{
+            width: '78%',
+            height: '78%',
+            objectFit: 'contain',
+            display: 'block',
+          }}
+        />
+      </div>
+    );
+  }
+
   const cleanShort = shortName.toUpperCase().slice(0, 4);
   const fontSize = cleanShort.length <= 2 ? 23 : cleanShort.length === 3 ? 19 : 15;
 

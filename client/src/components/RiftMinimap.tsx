@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ROLES, type CompetitorTeam, type ProPlayer, type Role } from '@shared/types';
+import { getPlayerPhotoUrl } from '@shared/mediaMap';
 import { RoleIcon } from './TeamBadge';
 import { getTierInfo } from './PlayerCard';
 
@@ -8,6 +9,7 @@ export interface RiftMinimapProps {
   opponentTeam?: CompetitorTeam;
   highlightRole?: Role | null;
   onSlotClick?: (role: Role) => void;
+  hideRatings?: boolean;
 }
 
 interface Coord {
@@ -53,11 +55,52 @@ function shortYear(year: number): string {
   return `'${String(year).slice(-2)}`;
 }
 
+const MinimapPlayerPhoto: React.FC<{ player: ProPlayer }> = ({ player }) => {
+  const photoUrl = getPlayerPhotoUrl(player.id, player.ign);
+  const [err, setErr] = useState(false);
+
+  useEffect(() => {
+    setErr(false);
+  }, [player.id, photoUrl]);
+
+  if (!photoUrl || err) {
+    return <span className="wm-rift-node__initials">{shortInitials(player.ign)}</span>;
+  }
+
+  return (
+    <span
+      style={{
+        width: '100%',
+        height: '100%',
+        borderRadius: '50%',
+        overflow: 'hidden',
+        display: 'block',
+      }}
+    >
+      <img
+        src={photoUrl}
+        alt={player.ign}
+        referrerPolicy="no-referrer"
+        onError={() => setErr(true)}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          objectPosition: 'top center',
+          borderRadius: '50%',
+          display: 'block',
+        }}
+      />
+    </span>
+  );
+};
+
 export const RiftMinimap: React.FC<RiftMinimapProps> = ({
   allyTeam,
   opponentTeam,
   highlightRole = null,
   onSlotClick,
+  hideRatings = false,
 }) => {
   const isMatchMode = Boolean(opponentTeam);
 
@@ -103,7 +146,9 @@ export const RiftMinimap: React.FC<RiftMinimapProps> = ({
         }
         title={
           player
-            ? `${role}: ${player.ign} (${player.year} ${player.teamShort}) — ${player.rating} OVR`
+            ? hideRatings
+              ? `${role}: ${player.ign} (${player.year} ${player.teamShort}) — ${tier?.label ?? ''} Tier`
+              : `${role}: ${player.ign} (${player.year} ${player.teamShort}) — ${player.rating} OVR`
             : `${role} — Empty Slot`
         }
       >
@@ -118,7 +163,7 @@ export const RiftMinimap: React.FC<RiftMinimapProps> = ({
           }
         >
           {player ? (
-            <span className="wm-rift-node__initials">{shortInitials(player.ign)}</span>
+            <MinimapPlayerPhoto player={player} />
           ) : (
             <RoleIcon role={role} size={isMatchMode ? 13 : 17} />
           )}
@@ -131,7 +176,7 @@ export const RiftMinimap: React.FC<RiftMinimapProps> = ({
                 borderColor: tier.border,
               }}
             >
-              {player.rating}
+              {hideRatings ? tier.shortLabel : player.rating}
             </span>
           )}
         </div>

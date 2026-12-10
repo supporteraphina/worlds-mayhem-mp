@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { CompetitorTeam, ROLE_LABELS, ROLES, Role, RoomState } from '@shared/types';
+import { getPlayerPhotoUrl } from '@shared/mediaMap';
 import { HistoricalTeamCrest, RoleIcon, TeamBadge } from '../components/TeamBadge';
 import { PlayerCard, getTierInfo } from '../components/PlayerCard';
 import { RiftMinimap } from '../components/RiftMinimap';
@@ -26,6 +27,64 @@ const cardStyle: React.CSSProperties = {
   border: '1px solid rgba(200, 170, 110, 0.34)',
   borderRadius: 12,
   boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+};
+
+const MiniPlayerAvatar: React.FC<{
+  playerId: string;
+  ign: string;
+  borderColor: string;
+  textColor?: string;
+  size?: number;
+}> = ({ playerId, ign, borderColor, textColor = '#f0e6d2', size = 24 }) => {
+  const src = getPlayerPhotoUrl(playerId, ign);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImg = Boolean(src) && failedSrc !== src;
+  const initials = ign.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
+
+  if (showImg && src) {
+    return (
+      <img
+        src={src}
+        alt={ign}
+        referrerPolicy="no-referrer"
+        onError={() => setFailedSrc(src)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          objectFit: 'cover',
+          objectPosition: 'top center',
+          border: `1.5px solid ${borderColor}`,
+          background: '#07101f',
+          flexShrink: 0,
+          display: 'block',
+        }}
+      />
+    );
+  }
+
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        border: `1.5px solid ${borderColor}`,
+        background: 'rgba(12, 22, 40, 0.95)',
+        color: textColor,
+        fontSize: Math.max(8, Math.round(size * 0.36)),
+        fontWeight: 800,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        letterSpacing: '0.02em',
+        flexShrink: 0,
+        userSelect: 'none',
+      }}
+    >
+      {initials}
+    </div>
+  );
 };
 
 export const TransferView: React.FC<TransferViewProps> = ({
@@ -106,6 +165,39 @@ export const TransferView: React.FC<TransferViewProps> = ({
   const activeHighlightRole: Role | undefined = isPreSpring
     ? preSpring.targetRole ?? undefined
     : preSummer.targetRole ?? undefined;
+
+  const myFormBonus = myTeam.rating.formBonus ?? myTeam.formBonus ?? 0;
+  const myFormNotes = myTeam.rating.formNotes ?? myTeam.formNotes ?? [];
+  const myCohesionBonus = myTeam.rating.cohesionBonus ?? myTeam.cohesionBonus ?? 0;
+  const myCohesionNotes = myTeam.rating.cohesionNotes ?? myTeam.cohesionNotes ?? [];
+
+  const continuityHint = isPreSpring
+    ? {
+        text: '🛡️ Keeping your draft roster awards +0.5 Cohesion OVR (and scales up if you make Playoffs!)',
+        accent: '#6ee7b7',
+        bg: 'rgba(16, 185, 129, 0.1)',
+        border: 'rgba(52, 211, 153, 0.38)',
+      }
+    : myTeam.wonMsi || myTeam.wonSpringSplit || myTeam.wonSpringRegular
+      ? {
+          text: '🛡️ Championship Core! Keeping your 5-man roster grants +1.2 Cohesion OVR (swapping halves continuity bonus)',
+          accent: '#fef08a',
+          bg: 'rgba(250, 204, 21, 0.12)',
+          border: 'rgba(250, 204, 21, 0.45)',
+        }
+      : myTeam.madeSpringPlayoffs || myTeam.msiDeepRun
+        ? {
+            text: '🛡️ Playoff Core! Keeping your roster grants +0.8 Cohesion OVR',
+            accent: '#7dd3fc',
+            bg: 'rgba(56, 189, 248, 0.12)',
+            border: 'rgba(56, 189, 248, 0.4)',
+          }
+        : {
+            text: '🛡️ Roster Continuity! Keeping your 5-man roster grants +0.5 Cohesion OVR',
+            accent: '#6ee7b7',
+            bg: 'rgba(16, 185, 129, 0.1)',
+            border: 'rgba(52, 211, 153, 0.38)',
+          };
 
   const selectedPreSummerTeam =
     !isPreSpring && !browseBackTo5 && preSummer.selectedTeamId
@@ -229,9 +321,9 @@ export const TransferView: React.FC<TransferViewProps> = ({
           style={{
             padding: '9px 14px',
             borderRadius: 8,
-            border: '1px solid rgba(148, 163, 184, 0.35)',
-            background: 'rgba(15, 23, 42, 0.75)',
-            color: '#cbd5e1',
+            border: `1px solid ${continuityHint.border}`,
+            background: continuityHint.bg,
+            color: continuityHint.accent,
             fontWeight: 700,
             fontSize: 12,
             cursor: busy ? 'not-allowed' : 'pointer',
@@ -243,6 +335,22 @@ export const TransferView: React.FC<TransferViewProps> = ({
           <SkipForward size={14} />
           Keep Current Roster (Skip)
         </button>
+      </div>
+
+      <div
+        style={{
+          marginBottom: 14,
+          padding: '9px 12px',
+          borderRadius: 8,
+          background: continuityHint.bg,
+          border: `1px solid ${continuityHint.border}`,
+          color: continuityHint.accent,
+          fontSize: 12,
+          fontWeight: 600,
+          lineHeight: 1.45,
+        }}
+      >
+        {continuityHint.text}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -419,7 +527,13 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 fontSize: 12,
               }}
             >
-              <TeamBadge logo={team.logo} tag={team.tag} size={22} />
+              <TeamBadge
+                logo={team.logo}
+                tag={team.tag}
+                teamName={team.name}
+                useOfficialLogo={!team.isHuman}
+                size={22}
+              />
               <span style={{ fontWeight: 700 }}>{team.name}</span>
               <span
                 style={{
@@ -636,29 +750,70 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 </p>
               </div>
 
-              {/* Ghost Skip Button */}
-              <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 4 }}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handlePreSummerMode('SKIP')}
+              {/* Keep Current Roster / Continuity Card */}
+              <div
+                className="hex-card"
+                onClick={() => {
+                  if (!busy) handlePreSummerMode('SKIP');
+                }}
+                style={{
+                  ...cardStyle,
+                  padding: '16px 20px',
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                  borderColor: continuityHint.border,
+                  background: `linear-gradient(145deg, ${continuityHint.bg} 0%, rgba(10, 18, 34, 0.96) 72%)`,
+                }}
+              >
+                <div
                   style={{
-                    padding: '10px 22px',
-                    borderRadius: 8,
-                    border: '1px solid rgba(148, 163, 184, 0.3)',
-                    background: 'transparent',
-                    color: '#94a3b8',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: busy ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
+                    display: 'flex',
                     alignItems: 'center',
-                    gap: 8,
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                    marginBottom: 8,
                   }}
                 >
-                  <SkipForward size={15} />
-                  Keep Current Roster (Skip)
-                </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <SkipForward size={18} color={continuityHint.accent} />
+                    <span
+                      style={{
+                        fontFamily: "'Cinzel', serif",
+                        fontWeight: 800,
+                        fontSize: 15,
+                        color: '#f0e6d2',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      KEEP CURRENT ROSTER (SKIP)
+                    </span>
+                  </div>
+                  <span
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      border: `1px solid ${continuityHint.border}`,
+                      background: continuityHint.bg,
+                      color: continuityHint.accent,
+                      fontWeight: 800,
+                      fontSize: 11,
+                      letterSpacing: '0.07em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Keep 5-Man Core →
+                  </span>
+                </div>
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: continuityHint.accent,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {continuityHint.text}
+                </div>
               </div>
             </div>
           )}
@@ -730,6 +885,7 @@ export const TransferView: React.FC<TransferViewProps> = ({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                         <HistoricalTeamCrest
+                          teamName={hTeam.teamName}
                           shortName={hTeam.shortName}
                           primaryColor={hTeam.primaryColor}
                           accentColor={hTeam.accentColor}
@@ -792,6 +948,13 @@ export const TransferView: React.FC<TransferViewProps> = ({
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                              <MiniPlayerAvatar
+                                playerId={p.id}
+                                ign={p.ign}
+                                borderColor={tier.border}
+                                textColor={tier.color}
+                                size={24}
+                              />
                               <RoleIcon role={role} size={14} />
                               <span
                                 style={{
@@ -869,6 +1032,7 @@ export const TransferView: React.FC<TransferViewProps> = ({
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <HistoricalTeamCrest
+                    teamName={selectedPreSummerTeam.teamName}
                     shortName={selectedPreSummerTeam.shortName}
                     primaryColor={selectedPreSummerTeam.primaryColor}
                     accentColor={selectedPreSummerTeam.accentColor}
@@ -964,7 +1128,13 @@ export const TransferView: React.FC<TransferViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <TeamBadge logo={myTeam.logo} tag={myTeam.tag} size={34} />
+                <TeamBadge
+                  logo={myTeam.logo}
+                  tag={myTeam.tag}
+                  teamName={myTeam.name}
+                  useOfficialLogo={!myTeam.isHuman}
+                  size={34}
+                />
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 14, color: '#f0e6d2' }}>
                     {myTeam.name}
@@ -988,7 +1158,9 @@ export const TransferView: React.FC<TransferViewProps> = ({
             <div
               style={{
                 display: 'flex',
+                flexWrap: 'wrap',
                 justifyContent: 'space-between',
+                gap: 8,
                 marginTop: 12,
                 paddingTop: 10,
                 borderTop: '1px solid rgba(200, 170, 110, 0.18)',
@@ -1000,13 +1172,23 @@ export const TransferView: React.FC<TransferViewProps> = ({
               <span style={{ color: '#0ac8b9' }}>
                 Synergy: <strong>+{myTeam.rating.synergyBonus.toFixed(1)}</strong>
               </span>
+              {myFormBonus > 0 && (
+                <span style={{ color: '#fb923c' }}>
+                  🔥 In Form: <strong>+{myFormBonus.toFixed(1)}</strong>
+                </span>
+              )}
+              {myCohesionBonus > 0 && (
+                <span style={{ color: '#7dd3fc' }}>
+                  🛡️ Cohesion: <strong>+{myCohesionBonus.toFixed(1)}</strong>
+                </span>
+              )}
             </div>
 
-            {myTeam.rating.synergyNotes.length > 0 && (
+            {(myTeam.rating.synergyNotes.length > 0 || myFormBonus > 0 || myCohesionBonus > 0) && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                 {myTeam.rating.synergyNotes.map((note, idx) => (
                   <span
-                    key={`${note}-${idx}`}
+                    key={`syn-${note}-${idx}`}
                     style={{
                       fontSize: 10,
                       fontWeight: 700,
@@ -1020,6 +1202,45 @@ export const TransferView: React.FC<TransferViewProps> = ({
                     ✦ {note}
                   </span>
                 ))}
+                {myFormBonus > 0 &&
+                  (myFormNotes.length > 0 ? myFormNotes : [`In Form (+${myFormBonus.toFixed(1)} OVR)`]).map(
+                    (note, idx) => (
+                      <span
+                        key={`form-${note}-${idx}`}
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '3px 8px',
+                          borderRadius: 999,
+                          background: 'rgba(251, 146, 60, 0.16)',
+                          border: '1px solid rgba(251, 146, 60, 0.45)',
+                          color: '#fdba74',
+                        }}
+                      >
+                        🔥 {note}
+                      </span>
+                    )
+                  )}
+                {myCohesionBonus > 0 &&
+                  (myCohesionNotes.length > 0
+                    ? myCohesionNotes
+                    : [`Roster Cohesion (+${myCohesionBonus.toFixed(1)} OVR)`]
+                  ).map((note, idx) => (
+                    <span
+                      key={`coh-${note}-${idx}`}
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: 999,
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(200, 170, 110, 0.45)',
+                        color: '#bae6fd',
+                      }}
+                    >
+                      🛡️ {note}
+                    </span>
+                  ))}
               </div>
             )}
           </div>

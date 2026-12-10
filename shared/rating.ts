@@ -1,8 +1,24 @@
 import { ProPlayer, Role, TeamRatingBreakdown } from './types.js';
 
+export interface TeamRatingExtras {
+  formBonus?: number;
+  formNotes?: string[];
+  cohesionBonus?: number;
+  cohesionNotes?: string[];
+}
+
 export function calculateTeamRating(
-  roster: Partial<Record<Role, ProPlayer>>
+  roster: Partial<Record<Role, ProPlayer>>,
+  extras?: TeamRatingExtras
 ): TeamRatingBreakdown {
+  const formBonus = Math.min(1.5, Math.max(0, Math.round((extras?.formBonus ?? 0) * 10) / 10));
+  const formNotes = formBonus > 0 ? extras?.formNotes ?? ['🔥 In Form (+1.5)'] : [];
+  const cohesionBonus = Math.min(
+    3.5,
+    Math.max(0, Math.round((extras?.cohesionBonus ?? 0) * 10) / 10)
+  );
+  const cohesionNotes = cohesionBonus > 0 ? extras?.cohesionNotes ?? [] : [];
+
   const players = Object.values(roster).filter(
     (p): p is ProPlayer => p !== undefined && p !== null
   );
@@ -13,6 +29,10 @@ export function calculateTeamRating(
       synergyBonus: 0,
       totalOvr: 0,
       synergyNotes: [],
+      formBonus,
+      formNotes,
+      cohesionBonus,
+      cohesionNotes,
     };
   }
 
@@ -23,8 +43,12 @@ export function calculateTeamRating(
     return {
       baseAvg,
       synergyBonus: 0,
-      totalOvr: baseAvg,
+      totalOvr: Math.round((baseAvg + formBonus + cohesionBonus) * 10) / 10,
       synergyNotes: [],
+      formBonus,
+      formNotes,
+      cohesionBonus,
+      cohesionNotes,
     };
   }
 
@@ -86,19 +110,46 @@ export function calculateTeamRating(
   }
 
   const synergyBonus = Math.min(3.0, Math.round(rawSynergy * 10) / 10);
-  const totalOvr = Math.round((baseAvg + synergyBonus) * 10) / 10;
+  const totalOvr =
+    Math.round((baseAvg + synergyBonus + formBonus + cohesionBonus) * 10) / 10;
 
   return {
     baseAvg,
     synergyBonus,
     totalOvr,
     synergyNotes,
+    formBonus,
+    formNotes,
+    cohesionBonus,
+    cohesionNotes,
   };
 }
 
-export function calculateSingleGameWinProb(ovrA: number, ovrB: number): number {
-  const raw = 1 / (1 + Math.pow(10, -(ovrA - ovrB) / 9.5));
-  return Math.max(0.03, Math.min(0.97, raw));
+export function calculateSingleGameWinProb(
+  ovrA: number,
+  ovrB: number,
+  bestOf: 1 | 3 | 5 = 1
+): number {
+  // Bo1 keeps real upset potential; Bo5 scales naturally through 5-game adaptation
+  const divisor = bestOf === 5 ? 10.0 : bestOf === 3 ? 11.5 : 13.5;
+  const minP = bestOf === 5 ? 0.03 : bestOf === 3 ? 0.04 : 0.06;
+  const raw = 1 / (1 + Math.pow(10, -(ovrA - ovrB) / divisor));
+  return Math.max(minP, Math.min(1 - minP, raw));
+}
+
+export function calculateSeriesWinProb(
+  ovrA: number,
+  ovrB: number,
+  bestOf: 1 | 3 | 5 = 1
+): number {
+  const p = calculateSingleGameWinProb(ovrA, ovrB, bestOf);
+  if (bestOf === 1) return p;
+  if (bestOf === 3) {
+    return p * p * (3 - 2 * p);
+  }
+  // Best of 5: P(3-0) + P(3-1) + P(3-2)
+  const q = 1 - p;
+  return p * p * p * (1 + 3 * q + 6 * q * q);
 }
 
 export function getRatingTier(rating: number): {

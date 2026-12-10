@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { CompetitorTeam, ROLE_LABELS, ROLES, RoomState } from '@shared/types';
+import { getPlayerPhotoUrl } from '@shared/mediaMap';
 import { HistoricalTeamCrest, RoleIcon, TeamBadge } from '../components/TeamBadge';
 import { PlayerCard, getTierInfo } from '../components/PlayerCard';
 import { RiftMinimap } from '../components/RiftMinimap';
@@ -27,6 +28,64 @@ const cardStyle: React.CSSProperties = {
   border: '1px solid rgba(200, 170, 110, 0.34)',
   borderRadius: 12,
   boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+};
+
+const MiniPlayerAvatar: React.FC<{
+  playerId: string;
+  ign: string;
+  borderColor: string;
+  textColor?: string;
+  size?: number;
+}> = ({ playerId, ign, borderColor, textColor = '#f0e6d2', size = 28 }) => {
+  const src = getPlayerPhotoUrl(playerId, ign);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImg = Boolean(src) && failedSrc !== src;
+  const initials = ign.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
+
+  if (showImg && src) {
+    return (
+      <img
+        src={src}
+        alt={ign}
+        referrerPolicy="no-referrer"
+        onError={() => setFailedSrc(src)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          objectFit: 'cover',
+          objectPosition: 'top center',
+          border: `1.5px solid ${borderColor}`,
+          background: '#07101f',
+          flexShrink: 0,
+          display: 'block',
+        }}
+      />
+    );
+  }
+
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        border: `1.5px solid ${borderColor}`,
+        background: 'rgba(12, 22, 40, 0.95)',
+        color: textColor,
+        fontSize: Math.max(9, Math.round(size * 0.36)),
+        fontWeight: 800,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        letterSpacing: '0.02em',
+        flexShrink: 0,
+        userSelect: 'none',
+      }}
+    >
+      {initials}
+    </div>
+  );
 };
 
 export const DraftView: React.FC<DraftViewProps> = ({
@@ -167,7 +226,13 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 fontSize: 12,
               }}
             >
-              <TeamBadge logo={team.logo} tag={team.tag} size={24} />
+              <TeamBadge
+                logo={team.logo}
+                tag={team.tag}
+                teamName={team.name}
+                useOfficialLogo={!team.isHuman}
+                size={24}
+              />
               <span style={{ fontWeight: 700 }}>{team.name}</span>
               <span
                 style={{
@@ -181,18 +246,20 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   color: teamDone ? '#6ee7b7' : '#e6cb8e',
                 }}
               >
-                {teamDone ? 'DONE ✓' : `Round ${team.draftRound}/5`}
+                {teamDone ? 'DONE ✓' : `R${team.draftRound}/5`}
               </span>
-              <span
-                style={{
-                  fontFamily: "'Bebas Neue', sans-serif",
-                  fontSize: 15,
-                  letterSpacing: '0.06em',
-                  color: '#38bdf8',
-                }}
-              >
-                {team.rating.totalOvr} OVR
-              </span>
+              {teamDone && (
+                <span
+                  style={{
+                    fontFamily: "'Bebas Neue', sans-serif",
+                    fontSize: 15,
+                    letterSpacing: '0.06em',
+                    color: '#38bdf8',
+                  }}
+                >
+                  {team.rating.totalOvr} OVR
+                </span>
+              )}
               <Eye size={13} color="#94a3b8" />
             </button>
           );
@@ -525,6 +592,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                           <HistoricalTeamCrest
+                            teamName={hTeam.teamName}
                             shortName={hTeam.shortName}
                             primaryColor={hTeam.primaryColor}
                             accentColor={hTeam.accentColor}
@@ -625,7 +693,14 @@ export const DraftView: React.FC<DraftViewProps> = ({
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                                <RoleIcon role={role} size={15} />
+                                <MiniPlayerAvatar
+                                  playerId={p.id}
+                                  ign={p.ign}
+                                  borderColor={tier.border}
+                                  textColor={tier.color}
+                                  size={28}
+                                />
+                                <RoleIcon role={role} size={14} />
                                 <div style={{ minWidth: 0 }}>
                                   <div
                                     style={{
@@ -764,6 +839,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <HistoricalTeamCrest
+                    teamName={selectedHistoricalTeam.teamName}
                     shortName={selectedHistoricalTeam.shortName}
                     primaryColor={selectedHistoricalTeam.primaryColor}
                     accentColor={selectedHistoricalTeam.accentColor}
@@ -837,7 +913,13 @@ export const DraftView: React.FC<DraftViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <TeamBadge logo={myTeam.logo} tag={myTeam.tag} size={34} />
+                <TeamBadge
+                  logo={myTeam.logo}
+                  tag={myTeam.tag}
+                  teamName={myTeam.name}
+                  useOfficialLogo={!myTeam.isHuman}
+                  size={34}
+                />
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 14, color: '#f0e6d2' }}>
                     {myTeam.name}
@@ -847,19 +929,37 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   </div>
                 </div>
               </div>
-              <span
-                style={{
-                  fontFamily: "'Bebas Neue', sans-serif",
-                  fontSize: 22,
-                  color: '#c8aa6e',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                {myTeam.rating.totalOvr} OVR
-              </span>
+              {isDone ? (
+                <span
+                  style={{
+                    fontFamily: "'Bebas Neue', sans-serif",
+                    fontSize: 22,
+                    color: '#c8aa6e',
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  {myTeam.rating.totalOvr} OVR
+                </span>
+              ) : (
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: '#94a3b8',
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    background: 'rgba(148, 163, 184, 0.12)',
+                    border: '1px solid rgba(148, 163, 184, 0.24)',
+                  }}
+                >
+                  Drafting...
+                </span>
+              )}
             </div>
 
-            <RiftMinimap allyTeam={myTeam} />
+            <RiftMinimap allyTeam={myTeam} hideRatings={!isDone} />
           </div>
 
           {/* Live Team Power Rating Card */}
@@ -882,7 +982,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, 1fr)',
                 gap: 10,
-                marginBottom: 14,
+                marginBottom: isDone ? 14 : 8,
               }}
             >
               <div
@@ -890,21 +990,38 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   padding: '10px 8px',
                   borderRadius: 8,
                   background: 'rgba(6, 13, 24, 0.78)',
-                  border: '1px solid rgba(200, 170, 110, 0.35)',
+                  border: isDone
+                    ? '1px solid rgba(200, 170, 110, 0.35)'
+                    : '1px dashed rgba(200, 170, 110, 0.28)',
                   textAlign: 'center',
                 }}
               >
                 <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>TOTAL OVR</div>
-                <div
-                  style={{
-                    fontFamily: "'Bebas Neue', sans-serif",
-                    fontSize: 30,
-                    lineHeight: 1.05,
-                    color: '#facc15',
-                  }}
-                >
-                  {myTeam.rating.totalOvr}
-                </div>
+                {isDone ? (
+                  <div
+                    style={{
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 30,
+                      lineHeight: 1.05,
+                      color: '#facc15',
+                    }}
+                  >
+                    {myTeam.rating.totalOvr}
+                  </div>
+                ) : (
+                  <div
+                    title="Revealed after Round 5"
+                    style={{
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 24,
+                      lineHeight: 1.3,
+                      color: '#94a3b8',
+                      letterSpacing: '0.08em',
+                    }}
+                  >
+                    🔒 ???
+                  </div>
+                )}
               </div>
 
               <div
@@ -912,21 +1029,38 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   padding: '10px 8px',
                   borderRadius: 8,
                   background: 'rgba(6, 13, 24, 0.78)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  border: isDone
+                    ? '1px solid rgba(148, 163, 184, 0.2)'
+                    : '1px dashed rgba(148, 163, 184, 0.22)',
                   textAlign: 'center',
                 }}
               >
                 <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>BASE AVG</div>
-                <div
-                  style={{
-                    fontFamily: "'Bebas Neue', sans-serif",
-                    fontSize: 30,
-                    lineHeight: 1.05,
-                    color: '#f0e6d2',
-                  }}
-                >
-                  {myTeam.rating.baseAvg.toFixed(1)}
-                </div>
+                {isDone ? (
+                  <div
+                    style={{
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 30,
+                      lineHeight: 1.05,
+                      color: '#f0e6d2',
+                    }}
+                  >
+                    {myTeam.rating.baseAvg.toFixed(1)}
+                  </div>
+                ) : (
+                  <div
+                    title="Revealed after Round 5"
+                    style={{
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 24,
+                      lineHeight: 1.3,
+                      color: '#94a3b8',
+                      letterSpacing: '0.08em',
+                    }}
+                  >
+                    🔒 ???
+                  </div>
+                )}
               </div>
 
               <div
@@ -951,6 +1085,20 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 </div>
               </div>
             </div>
+
+            {!isDone && (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: '#a09b8c',
+                  textAlign: 'center',
+                  marginBottom: 12,
+                  letterSpacing: '0.03em',
+                }}
+              >
+                🔒 Revealed after Round 5
+              </div>
+            )}
 
             {myTeam.rating.synergyNotes.length > 0 ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -1018,15 +1166,31 @@ export const DraftView: React.FC<DraftViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <TeamBadge logo={peekTeam.logo} tag={peekTeam.tag} size={42} />
+                <TeamBadge
+                  logo={peekTeam.logo}
+                  tag={peekTeam.tag}
+                  teamName={peekTeam.name}
+                  useOfficialLogo={!peekTeam.isHuman}
+                  size={42}
+                />
                 <div>
                   <div style={{ fontFamily: "'Cinzel', serif", fontWeight: 800, fontSize: 17, color: '#f0e6d2' }}>
                     {peekTeam.name} [{peekTeam.tag}]
                   </div>
                   <div style={{ fontSize: 12, color: '#94a3b8' }}>
                     {peekTeam.ownerName ? `Manager: ${peekTeam.ownerName} · ` : ''}
-                    Total OVR: <strong style={{ color: '#facc15' }}>{peekTeam.rating.totalOvr}</strong>{' '}
-                    (Base {peekTeam.rating.baseAvg.toFixed(1)} + Syn +{peekTeam.rating.synergyBonus.toFixed(1)})
+                    {peekTeam.draftRound > 5 ? (
+                      <>
+                        Total OVR: <strong style={{ color: '#facc15' }}>{peekTeam.rating.totalOvr}</strong>{' '}
+                        (Base {peekTeam.rating.baseAvg.toFixed(1)} + Syn +{peekTeam.rating.synergyBonus.toFixed(1)})
+                      </>
+                    ) : (
+                      <>
+                        Drafting (R{peekTeam.draftRound}/5) · Syn{' '}
+                        <strong style={{ color: '#0ac8b9' }}>+{peekTeam.rating.synergyBonus.toFixed(1)}</strong> · 🔒 OVR
+                        revealed after Round 5
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1046,7 +1210,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
               </button>
             </div>
 
-            <RiftMinimap allyTeam={peekTeam} />
+            <RiftMinimap allyTeam={peekTeam} hideRatings={peekTeam.draftRound <= 5} />
 
             {peekTeam.rating.synergyNotes.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>

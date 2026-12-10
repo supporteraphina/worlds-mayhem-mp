@@ -87,6 +87,10 @@ export interface TeamRatingBreakdown {
   synergyBonus: number;
   totalOvr: number;
   synergyNotes: string[];
+  formBonus?: number;
+  formNotes?: string[];
+  cohesionBonus?: number;
+  cohesionNotes?: string[];
 }
 
 export interface DraftRoundOffer {
@@ -146,6 +150,18 @@ export interface CompetitorTeam {
   // Season stats tracking
   mvpPoints: Record<string, number>; // player.id -> points
   titles: string[];
+  // Dynamic Hot Streaks & Roster Continuity / Cohesion
+  formBonus?: number;
+  formNotes?: string[];
+  cohesionBonus?: number;
+  cohesionNotes?: string[];
+  keptRosterPreSpring?: boolean;
+  keptRosterPreSummer?: boolean;
+  madeSpringPlayoffs?: boolean;
+  wonSpringRegular?: boolean;
+  wonSpringSplit?: boolean;
+  msiDeepRun?: boolean;
+  wonMsi?: boolean;
 }
 
 export interface NarrativeEvent {

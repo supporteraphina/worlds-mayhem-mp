@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Award } from 'lucide-react';
 import type { ProPlayer } from '@shared/types';
+import { getPlayerPhotoUrl, getTeamLogoUrl } from '@shared/mediaMap';
 import { RoleIcon } from './TeamBadge';
 
 export interface TierInfo {
@@ -106,6 +107,19 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
   const initials = getInitials(player.ign);
   const interactive = Boolean(onClick) && !disabled;
 
+  const photoUrl = getPlayerPhotoUrl(player.id, player.ign);
+  const teamLogoUrl = getTeamLogoUrl(player.teamName, player.teamShort);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [player.id, photoUrl]);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [player.id, teamLogoUrl]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!interactive) return;
     if (e.key === 'Enter' || e.key === ' ') {
@@ -155,7 +169,24 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           boxShadow: `0 0 14px ${tier.bg}`,
         }}
       >
-        <span className="wm-player-card__initials">{initials}</span>
+        {photoUrl && !photoFailed ? (
+          <img
+            src={photoUrl}
+            referrerPolicy="no-referrer"
+            alt={player.ign}
+            onError={() => setPhotoFailed(true)}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'top center',
+              borderRadius: '50%',
+              display: 'block',
+            }}
+          />
+        ) : (
+          <span className="wm-player-card__initials">{initials}</span>
+        )}
         <span
           className="wm-player-card__role-pip"
           title={player.role}
@@ -176,10 +207,26 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
 
         <div className="wm-player-card__meta">
           <span className="wm-player-card__history-pill">
-            <span
-              className="wm-player-card__team-dot"
-              style={{ backgroundColor: player.accentColor }}
-            />
+            {teamLogoUrl && !logoFailed ? (
+              <img
+                src={teamLogoUrl}
+                alt={player.teamShort}
+                referrerPolicy="no-referrer"
+                onError={() => setLogoFailed(true)}
+                style={{
+                  width: 14,
+                  height: 14,
+                  objectFit: 'contain',
+                  flexShrink: 0,
+                  display: 'block',
+                }}
+              />
+            ) : (
+              <span
+                className="wm-player-card__team-dot"
+                style={{ backgroundColor: player.accentColor }}
+              />
+            )}
             <span>
               {player.year} · {player.teamShort}
             </span>

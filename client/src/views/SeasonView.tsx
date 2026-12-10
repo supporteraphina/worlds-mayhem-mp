@@ -72,6 +72,22 @@ function formatStreak(streak: number): { text: string; color: string } {
   return { text: '—', color: '#64748b' };
 }
 
+function getFormBonus(team: CompetitorTeam): number {
+  return team.rating.formBonus ?? team.formBonus ?? 0;
+}
+
+function getFormNotes(team: CompetitorTeam): string[] {
+  return team.rating.formNotes ?? team.formNotes ?? [];
+}
+
+function getCohesionBonus(team: CompetitorTeam): number {
+  return team.rating.cohesionBonus ?? team.cohesionBonus ?? 0;
+}
+
+function getCohesionNotes(team: CompetitorTeam): string[] {
+  return team.rating.cohesionNotes ?? team.cohesionNotes ?? [];
+}
+
 export const SeasonView: React.FC<SeasonViewProps> = ({
   room,
   playerId,
@@ -350,19 +366,50 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               opacity: isCompleted && match.winnerId !== teamA.id ? 0.58 : 1,
             }}
           >
-            <TeamBadge logo={teamA.logo} tag={teamA.tag} size={compact ? 26 : 34} />
+            <TeamBadge
+              logo={teamA.logo}
+              tag={teamA.tag}
+              teamName={teamA.name}
+              useOfficialLogo={!teamA.isHuman}
+              size={compact ? 26 : 34}
+            />
             <div style={{ minWidth: 0 }}>
               <div
                 style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
                   fontWeight: 800,
                   fontSize: compact ? 12 : 14,
                   color: match.winnerId === teamA.id ? '#facc15' : '#f0e6d2',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                 }}
               >
-                {compact ? teamA.tag : teamA.name}
+                <span
+                  style={{
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {compact ? teamA.tag : teamA.name}
+                </span>
+                {getFormBonus(teamA) > 0 && (
+                  <span
+                    title={getFormNotes(teamA).join(' · ') || 'In Form (+1.5 OVR)'}
+                    style={{
+                      fontSize: compact ? 10 : 11,
+                      lineHeight: 1,
+                      padding: '1px 4px',
+                      borderRadius: 999,
+                      background: 'rgba(251, 146, 60, 0.18)',
+                      border: '1px solid rgba(251, 146, 60, 0.5)',
+                      color: '#fdba74',
+                      flexShrink: 0,
+                    }}
+                  >
+                    🔥
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 10, color: '#94a3b8' }}>
                 {match.teamAOvr} OVR{teamA.isHuman ? ` · ${teamA.ownerName || 'Human'}` : ''}
@@ -425,21 +472,53 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             <div style={{ minWidth: 0 }}>
               <div
                 style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: 4,
                   fontWeight: 800,
                   fontSize: compact ? 12 : 14,
                   color: match.winnerId === teamB.id ? '#facc15' : '#f0e6d2',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                 }}
               >
-                {compact ? teamB.tag : teamB.name}
+                {getFormBonus(teamB) > 0 && (
+                  <span
+                    title={getFormNotes(teamB).join(' · ') || 'In Form (+1.5 OVR)'}
+                    style={{
+                      fontSize: compact ? 10 : 11,
+                      lineHeight: 1,
+                      padding: '1px 4px',
+                      borderRadius: 999,
+                      background: 'rgba(251, 146, 60, 0.18)',
+                      border: '1px solid rgba(251, 146, 60, 0.5)',
+                      color: '#fdba74',
+                      flexShrink: 0,
+                    }}
+                  >
+                    🔥
+                  </span>
+                )}
+                <span
+                  style={{
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {compact ? teamB.tag : teamB.name}
+                </span>
               </div>
               <div style={{ fontSize: 10, color: '#94a3b8' }}>
                 {match.teamBOvr} OVR{teamB.isHuman ? ` · ${teamB.ownerName || 'Human'}` : ''}
               </div>
             </div>
-            <TeamBadge logo={teamB.logo} tag={teamB.tag} size={compact ? 26 : 34} />
+            <TeamBadge
+              logo={teamB.logo}
+              tag={teamB.tag}
+              teamName={teamB.name}
+              useOfficialLogo={!teamB.isHuman}
+              size={compact ? 26 : 34}
+            />
           </button>
         </div>
 
@@ -630,7 +709,13 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-            <TeamBadge logo={team.logo} tag={team.tag} size={28} />
+            <TeamBadge
+              logo={team.logo}
+              tag={team.tag}
+              teamName={team.name}
+              useOfficialLogo={!team.isHuman}
+              size={28}
+            />
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <span
@@ -645,6 +730,23 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 >
                   {team.name}
                 </span>
+                {getFormBonus(team) > 0 && (
+                  <span
+                    title={getFormNotes(team).join(' · ') || 'In Form (+1.5 OVR)'}
+                    style={{
+                      fontSize: 10,
+                      lineHeight: 1,
+                      padding: '1px 4px',
+                      borderRadius: 999,
+                      background: 'rgba(251, 146, 60, 0.18)',
+                      border: '1px solid rgba(251, 146, 60, 0.5)',
+                      color: '#fdba74',
+                      flexShrink: 0,
+                    }}
+                  >
+                    🔥
+                  </span>
+                )}
                 {showRegions && (
                   <span
                     style={{
@@ -748,50 +850,64 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-          {match.status === 'PENDING' && (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handlePlayMatch(match.id, true)}
-                style={{
-                  flex: 1,
-                  padding: '7px 10px',
-                  borderRadius: 6,
-                  border: '1px solid rgba(10, 200, 185, 0.65)',
-                  background: 'rgba(10, 200, 185, 0.16)',
-                  color: '#5eead4',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  cursor: busy ? 'not-allowed' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 5,
-                }}
-              >
-                <Tv size={12} />
-                Watch Live Bo5
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handlePlayMatch(match.id, false)}
-                style={{
-                  padding: '7px 10px',
-                  borderRadius: 6,
-                  border: '1px solid rgba(200, 170, 110, 0.45)',
-                  background: 'rgba(200, 170, 110, 0.14)',
-                  color: '#e6cb8e',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: busy ? 'not-allowed' : 'pointer',
-                }}
-              >
-                Quick Sim
-              </button>
-            </>
-          )}
+          {match.status === 'PENDING' && (() => {
+            const isWorldsKnockoutHuman =
+              (match.stage === 'WORLDS_KNOCKOUT' || room.phase === 'WORLDS_KNOCKOUT') &&
+              (teamA.isHuman || teamB.isHuman);
+            return (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handlePlayMatch(match.id, true)}
+                  style={{
+                    flex: 1,
+                    padding: isWorldsKnockoutHuman ? '9px 12px' : '7px 10px',
+                    borderRadius: 6,
+                    border: isWorldsKnockoutHuman
+                      ? '1px solid #facc15'
+                      : '1px solid rgba(10, 200, 185, 0.65)',
+                    background: isWorldsKnockoutHuman
+                      ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.24) 0%, rgba(200, 170, 110, 0.2) 100%)'
+                      : 'rgba(10, 200, 185, 0.16)',
+                    color: isWorldsKnockoutHuman ? '#fef08a' : '#5eead4',
+                    fontSize: isWorldsKnockoutHuman ? 12 : 11,
+                    fontWeight: 800,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    boxShadow: isWorldsKnockoutHuman
+                      ? '0 0 16px rgba(250, 204, 21, 0.22)'
+                      : undefined,
+                  }}
+                >
+                  <Tv size={isWorldsKnockoutHuman ? 13 : 12} />
+                  Watch Live Bo5
+                </button>
+                {!isWorldsKnockoutHuman && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handlePlayMatch(match.id, false)}
+                    style={{
+                      padding: '7px 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(200, 170, 110, 0.45)',
+                      background: 'rgba(200, 170, 110, 0.14)',
+                      color: '#e6cb8e',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: busy ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    Quick Sim
+                  </button>
+                )}
+              </>
+            );
+          })()}
           {isCompleted && (
             <button
               type="button"
@@ -882,10 +998,50 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   </td>
                   <td style={{ padding: '10px 8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                      <TeamBadge logo={team.logo} tag={team.tag} size={28} />
+                      <TeamBadge
+                        logo={team.logo}
+                        tag={team.tag}
+                        teamName={team.name}
+                        useOfficialLogo={!team.isHuman}
+                        size={28}
+                      />
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontWeight: 700, color: '#f0e6d2' }}>{team.name}</span>
+                          {getFormBonus(team) > 0 && (
+                            <span
+                              title={getFormNotes(team).join(' · ') || 'In Form (+1.5 OVR)'}
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                lineHeight: 1,
+                                padding: '2px 5px',
+                                borderRadius: 999,
+                                background: 'rgba(251, 146, 60, 0.18)',
+                                border: '1px solid rgba(251, 146, 60, 0.55)',
+                                color: '#fdba74',
+                              }}
+                            >
+                              🔥
+                            </span>
+                          )}
+                          {getCohesionBonus(team) > 0 && (
+                            <span
+                              title={getCohesionNotes(team).join(' · ') || 'Roster Cohesion'}
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                lineHeight: 1,
+                                padding: '2px 5px',
+                                borderRadius: 999,
+                                background: 'rgba(56, 189, 248, 0.15)',
+                                border: '1px solid rgba(200, 170, 110, 0.48)',
+                                color: '#bae6fd',
+                              }}
+                            >
+                              🛡️
+                            </span>
+                          )}
                           {showRegion && (
                             <span
                               style={{
@@ -1133,6 +1289,24 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               <Sparkles size={16} />
               {stageMeta.advanceLabel}
             </button>
+          ) : room.phase === 'WORLDS_KNOCKOUT' ? (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '9px 16px',
+                borderRadius: 999,
+                border: '1px solid rgba(250, 204, 21, 0.58)',
+                background: 'rgba(250, 204, 21, 0.14)',
+                color: '#fef08a',
+                fontWeight: 800,
+                fontSize: 12,
+                letterSpacing: '0.04em',
+              }}
+            >
+              🏆 Play each Worlds Knockout Bo5 individually
+            </div>
           ) : (
             <>
               <button
@@ -1293,6 +1467,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 <TeamBadge
                   logo={room.teams[activeSplit.playoffs.championId].logo}
                   tag={room.teams[activeSplit.playoffs.championId].tag}
+                  teamName={room.teams[activeSplit.playoffs.championId].name}
+                  useOfficialLogo={!room.teams[activeSplit.playoffs.championId].isHuman}
                   size={48}
                 />
                 <div>
@@ -1329,7 +1505,13 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                           fontWeight: 700,
                         }}
                       >
-                        <TeamBadge logo={qt.logo} tag={qt.tag} size={18} />
+                        <TeamBadge
+                          logo={qt.logo}
+                          tag={qt.tag}
+                          teamName={qt.name}
+                          useOfficialLogo={!qt.isHuman}
+                          size={18}
+                        />
                         {qt.tag}
                       </span>
                     );
@@ -1389,6 +1571,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               <TeamBadge
                 logo={room.teams[room.msi.championId].logo}
                 tag={room.teams[room.msi.championId].tag}
+                teamName={room.teams[room.msi.championId].name}
+                useOfficialLogo={!room.teams[room.msi.championId].isHuman}
                 size={48}
               />
               <div>
@@ -1540,6 +1724,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 <TeamBadge
                   logo={room.teams[room.worlds.championId].logo}
                   tag={room.teams[room.worlds.championId].tag}
+                  teamName={room.teams[room.worlds.championId].name}
+                  useOfficialLogo={!room.teams[room.worlds.championId].isHuman}
                   size={56}
                 />
                 <div>
@@ -1654,7 +1840,13 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <TeamBadge logo={inspectTeam.logo} tag={inspectTeam.tag} size={50} />
+                <TeamBadge
+                  logo={inspectTeam.logo}
+                  tag={inspectTeam.tag}
+                  teamName={inspectTeam.name}
+                  useOfficialLogo={!inspectTeam.isHuman}
+                  size={50}
+                />
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <h2
@@ -1681,10 +1873,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     </span>
                   </div>
                   <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                    {inspectTeam.isHuman ? `Manager: ${inspectTeam.ownerName || 'Human'} · ` : 'AI Roster · '}
-                    Total OVR: <strong style={{ color: '#facc15' }}>{inspectTeam.rating.totalOvr}</strong>{' '}
-                    (Base {inspectTeam.rating.baseAvg.toFixed(1)} + Synergy +
-                    {inspectTeam.rating.synergyBonus.toFixed(1)})
+                    {inspectTeam.isHuman ? `Manager: ${inspectTeam.ownerName || 'Human'}` : 'AI Roster'}
                   </div>
                 </div>
               </div>
@@ -1705,26 +1894,227 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               </button>
             </div>
 
-            {inspectTeam.rating.synergyNotes.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
-                {inspectTeam.rating.synergyNotes.map((note, idx) => (
-                  <span
-                    key={`${note}-${idx}`}
+            {/* Complete Rating Breakdown Bar */}
+            {(() => {
+              const inspectFormBonus = getFormBonus(inspectTeam);
+              const inspectFormNotes = getFormNotes(inspectTeam);
+              const inspectCohesionBonus = getCohesionBonus(inspectTeam);
+              const inspectCohesionNotes = getCohesionNotes(inspectTeam);
+              const hasAnyPills =
+                inspectTeam.rating.synergyNotes.length > 0 ||
+                inspectFormBonus > 0 ||
+                inspectFormNotes.length > 0 ||
+                inspectCohesionBonus > 0 ||
+                inspectCohesionNotes.length > 0;
+
+              return (
+                <>
+                  <div
                     style={{
-                      fontSize: 11,
-                      fontWeight: 700,
-                      padding: '4px 10px',
-                      borderRadius: 999,
-                      background: 'rgba(10, 200, 185, 0.14)',
-                      border: '1px solid rgba(10, 200, 185, 0.38)',
-                      color: '#5eead4',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+                      gap: 10,
+                      marginBottom: 14,
                     }}
                   >
-                    ✦ {note}
-                  </span>
-                ))}
-              </div>
-            )}
+                    <div
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border: '1px solid rgba(148, 163, 184, 0.22)',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8' }}>BASE AVG</div>
+                      <div
+                        style={{
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: '#f0e6d2',
+                        }}
+                      >
+                        {inspectTeam.rating.baseAvg.toFixed(1)}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border: '1px solid rgba(10, 200, 185, 0.35)',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#5eead4' }}>SYNERGY</div>
+                      <div
+                        style={{
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: inspectTeam.rating.synergyBonus > 0 ? '#0ac8b9' : '#64748b',
+                        }}
+                      >
+                        +{inspectTeam.rating.synergyBonus.toFixed(1)}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border:
+                          inspectFormBonus > 0
+                            ? '1px solid rgba(251, 146, 60, 0.5)'
+                            : '1px solid rgba(148, 163, 184, 0.18)',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: inspectFormBonus > 0 ? '#fdba74' : '#94a3b8',
+                        }}
+                      >
+                        🔥 FORM
+                      </div>
+                      <div
+                        style={{
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: inspectFormBonus > 0 ? '#fb923c' : '#64748b',
+                        }}
+                      >
+                        +{inspectFormBonus.toFixed(1)}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border:
+                          inspectCohesionBonus > 0
+                            ? '1px solid rgba(56, 189, 248, 0.48)'
+                            : '1px solid rgba(148, 163, 184, 0.18)',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: inspectCohesionBonus > 0 ? '#bae6fd' : '#94a3b8',
+                        }}
+                      >
+                        🛡️ COHESION
+                      </div>
+                      <div
+                        style={{
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: inspectCohesionBonus > 0 ? '#38bdf8' : '#64748b',
+                        }}
+                      >
+                        +{inspectCohesionBonus.toFixed(1)}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(250, 204, 21, 0.1)',
+                        border: '1px solid rgba(250, 204, 21, 0.5)',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#fef08a' }}>TOTAL OVR</div>
+                      <div
+                        style={{
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 26,
+                          lineHeight: 1.05,
+                          color: '#facc15',
+                        }}
+                      >
+                        {inspectTeam.rating.totalOvr}
+                      </div>
+                    </div>
+                  </div>
+
+                  {hasAnyPills && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+                      {inspectTeam.rating.synergyNotes.map((note, idx) => (
+                        <span
+                          key={`syn-${note}-${idx}`}
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            background: 'rgba(10, 200, 185, 0.14)',
+                            border: '1px solid rgba(10, 200, 185, 0.38)',
+                            color: '#5eead4',
+                          }}
+                        >
+                          ✦ {note}
+                        </span>
+                      ))}
+                      {(inspectFormNotes.length > 0
+                        ? inspectFormNotes
+                        : inspectFormBonus > 0
+                          ? [`In Form (+${inspectFormBonus.toFixed(1)} OVR)`]
+                          : []
+                      ).map((note, idx) => (
+                        <span
+                          key={`form-${note}-${idx}`}
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            background: 'rgba(251, 146, 60, 0.16)',
+                            border: '1px solid rgba(251, 146, 60, 0.48)',
+                            color: '#fdba74',
+                          }}
+                        >
+                          🔥 {note}
+                        </span>
+                      ))}
+                      {(inspectCohesionNotes.length > 0
+                        ? inspectCohesionNotes
+                        : inspectCohesionBonus > 0
+                          ? [`Roster Cohesion (+${inspectCohesionBonus.toFixed(1)} OVR)`]
+                          : []
+                      ).map((note, idx) => (
+                        <span
+                          key={`coh-${note}-${idx}`}
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(200, 170, 110, 0.48)',
+                            color: '#bae6fd',
+                          }}
+                        >
+                          🛡️ {note}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             <div
               style={{

@@ -159,7 +159,13 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
             GOLDEN ROAD ACHIEVED
           </div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
-            <TeamBadge logo={goldenRoadTeam.logo} tag={goldenRoadTeam.tag} size={56} />
+            <TeamBadge
+              logo={goldenRoadTeam.logo}
+              tag={goldenRoadTeam.tag}
+              teamName={goldenRoadTeam.name}
+              useOfficialLogo={!goldenRoadTeam.isHuman}
+              size={56}
+            />
             <div style={{ textAlign: 'left' }}>
               <div style={{ fontFamily: "'Cinzel', serif", fontSize: 22, fontWeight: 800, color: '#fffbeb' }}>
                 {goldenRoadTeam.name} [{goldenRoadTeam.tag}]
@@ -215,7 +221,13 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
 
               {team ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-                  <TeamBadge logo={team.logo} tag={team.tag} size={64} />
+                  <TeamBadge
+                    logo={team.logo}
+                    tag={team.tag}
+                    teamName={team.name}
+                    useOfficialLogo={!team.isHuman}
+                    size={64}
+                  />
                   <div>
                     <div
                       style={{
@@ -409,7 +421,13 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                        <TeamBadge logo={teamA.logo} tag={teamA.tag} size={36} />
+                        <TeamBadge
+                          logo={teamA.logo}
+                          tag={teamA.tag}
+                          teamName={teamA.name}
+                          useOfficialLogo={!teamA.isHuman}
+                          size={36}
+                        />
                         <div style={{ minWidth: 0 }}>
                           <div
                             style={{
@@ -481,7 +499,13 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                             {teamB.ownerName || teamB.tag}
                           </div>
                         </div>
-                        <TeamBadge logo={teamB.logo} tag={teamB.tag} size={36} />
+                        <TeamBadge
+                          logo={teamB.logo}
+                          tag={teamB.tag}
+                          teamName={teamB.name}
+                          useOfficialLogo={!teamB.isHuman}
+                          size={36}
+                        />
                       </div>
                     </div>
                   </div>
@@ -538,7 +562,13 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                    <TeamBadge logo={team.logo} tag={team.tag} size={44} />
+                    <TeamBadge
+                      logo={team.logo}
+                      tag={team.tag}
+                      teamName={team.name}
+                      useOfficialLogo={!team.isHuman}
+                      size={44}
+                    />
                     <div style={{ minWidth: 0 }}>
                       <div
                         style={{

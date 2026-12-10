@@ -65,6 +65,26 @@ const labelStyle: React.CSSProperties = {
   marginBottom: 6,
 };
 
+function deriveTeamTag(name: string): string {
+  const cleaned = name.replace(/[^A-Za-z0-9 ]/g, '').trim();
+  if (!cleaned) return '';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 5) {
+    return words
+      .slice(0, 4)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase();
+  }
+  if (words.length >= 2) {
+    return words
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase();
+  }
+  return words[0].slice(0, 3).toUpperCase();
+}
+
 export const LobbyView: React.FC<LobbyViewProps> = ({
   room,
   playerId,
@@ -85,6 +105,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const [teamName, setTeamName] = useState<string>('');
   const [teamTag, setTeamTag] = useState<string>('');
+  const [tagTouched, setTagTouched] = useState<boolean>(false);
   const [managerName, setManagerName] = useState<string>('');
   const [logo, setLogo] = useState<TeamLogo>({
     icon: 'dragon',
@@ -103,13 +124,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   // Sync local customization inputs when entering a room or when team changes
   useEffect(() => {
+    setTagTouched(false);
     if (!myTeam) return;
     setTeamName(myTeam.name);
     setTeamTag(myTeam.tag);
     setManagerName(myTeam.ownerName ?? '');
     setLogo(myTeam.logo);
     setCustomUrl(myTeam.logo.customUrl ?? '');
-  }, [myTeam?.id]);
+  }, [room?.code, myTeam?.id]);
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,15 +172,19 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const pushTeamIdentity = async (nextLogo: TeamLogo, flashSaved = false) => {
     if (!room) return;
-    const cleanTag = teamTag.trim().toUpperCase().slice(0, 4);
     const cleanName = teamName.trim();
+    const cleanTag = teamTag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    const resolvedTag = cleanTag.length >= 2 ? cleanTag : deriveTeamTag(cleanName);
     const cleanOwner = managerName.trim();
     if (cleanOwner) savePlayerName(cleanOwner);
+    if (!tagTouched && resolvedTag && resolvedTag !== teamTag) {
+      setTeamTag(resolvedTag);
+    }
     const ok = await onAction('lobby:updateTeam', {
       code: room.code,
       playerId,
       name: cleanName || undefined,
-      tag: cleanTag.length >= 2 ? cleanTag : undefined,
+      tag: resolvedTag.length >= 2 ? resolvedTag : undefined,
       ownerName: cleanOwner || undefined,
       logo: nextLogo,
     });
@@ -915,14 +941,20 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 flexWrap: 'wrap',
               }}
             >
-              <TeamBadge logo={previewLogo} tag={teamTag || myTeam.tag} size={74} />
+              <TeamBadge logo={previewLogo} tag={teamTag || deriveTeamTag(teamName) || myTeam.tag} size={74} />
               <div style={{ flex: 1, minWidth: 200, display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
                 <div>
                   <label style={labelStyle}>Team Name</label>
                   <input
                     style={inputStyle}
                     value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setTeamName(nextName);
+                      if (!tagTouched) {
+                        setTeamTag(deriveTeamTag(nextName));
+                      }
+                    }}
                     maxLength={28}
                     placeholder="Team Name"
                   />
@@ -932,9 +964,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   <input
                     style={{ ...inputStyle, textTransform: 'uppercase', fontWeight: 800, textAlign: 'center' }}
                     value={teamTag}
-                    onChange={(e) =>
-                      setTeamTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))
-                    }
+                    onChange={(e) => {
+                      setTagTouched(true);
+                      setTeamTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4));
+                    }}
                     maxLength={4}
                     placeholder="TAG"
                   />
@@ -996,7 +1029,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           primaryColor: logo.primaryColor,
                           accentColor: logo.accentColor,
                         }}
-                        tag={teamTag || myTeam.tag}
+                        tag={teamTag || deriveTeamTag(teamName) || myTeam.tag}
                         size={32}
                       />
                       <span

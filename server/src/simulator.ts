@@ -7,7 +7,10 @@ import {
   Role,
   SimulatedGame,
 } from '../../shared/types.js';
-import { calculateSingleGameWinProb } from '../../shared/rating.js';
+import {
+  calculateSeriesWinProb,
+  calculateSingleGameWinProb,
+} from '../../shared/rating.js';
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -248,7 +251,8 @@ export function simulateMatchSeries(
 ): MatchSeries {
   const teamAOvr = teamA.rating.totalOvr;
   const teamBOvr = teamB.rating.totalOvr;
-  const teamAWinProb = calculateSingleGameWinProb(teamAOvr, teamBOvr);
+  const gameProbA = calculateSingleGameWinProb(teamAOvr, teamBOvr, series.bestOf);
+  const teamAWinProb = calculateSeriesWinProb(teamAOvr, teamBOvr, series.bestOf);
 
   const winsNeeded = Math.ceil(series.bestOf / 2);
   let scoreA = 0;
@@ -258,16 +262,26 @@ export function simulateMatchSeries(
   const rosterA = getRosterList(teamA);
   const rosterB = getRosterList(teamB);
 
+  const maxLaneNudge = series.bestOf === 5 ? 0.015 : series.bestOf === 3 ? 0.02 : 0.03;
+  const laneNudgeScale = series.bestOf === 5 ? 0.0015 : series.bestOf === 3 ? 0.002 : 0.003;
+  const minGameProb = series.bestOf === 5 ? 0.015 : series.bestOf === 3 ? 0.02 : 0.04;
+
   let gameNumber = 1;
   while (scoreA < winsNeeded && scoreB < winsNeeded) {
-    // Add slight lane-matchup momentum flavor grounded in real player ratings
+    // Add subtle lane-matchup momentum flavor grounded in real player ratings
+    // Kept tight in Bo5 (+/- 0.015 max) and subtle in Bo1 (+/- 0.03 max)
     const spotlightRole = pickRandom(ROLES);
     const pA = getPlayer(teamA, spotlightRole);
     const pB = getPlayer(teamB, spotlightRole);
     const laneDiff = pA.rating - pB.rating;
-    // Small bounded nudge (+/- 0.04 max) so series win probability stays faithful to overall rating
-    const laneNudge = Math.max(-0.04, Math.min(0.04, laneDiff * 0.004));
-    const effectiveProbA = Math.max(0.03, Math.min(0.97, teamAWinProb + laneNudge));
+    const laneNudge = Math.max(
+      -maxLaneNudge,
+      Math.min(maxLaneNudge, laneDiff * laneNudgeScale)
+    );
+    const effectiveProbA = Math.max(
+      minGameProb,
+      Math.min(1 - minGameProb, gameProbA + laneNudge)
+    );
 
     const aWins = Math.random() < effectiveProbA;
     const winnerSide: 'A' | 'B' = aWins ? 'A' : 'B';

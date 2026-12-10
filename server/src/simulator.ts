@@ -2,6 +2,7 @@ import {
   CompetitorTeam,
   MatchSeries,
   NarrativeEvent,
+  PatchMeta,
   ProPlayer,
   ROLES,
   Role,
@@ -11,6 +12,7 @@ import {
   calculateSeriesWinProb,
   calculateSingleGameWinProb,
 } from '../../shared/rating.js';
+import { hasCoachPerk } from '../../shared/coaches.js';
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -244,15 +246,64 @@ function buildLateEvent(
   };
 }
 
+function computeMetaEdge(
+  team: CompetitorTeam,
+  activeMeta?: PatchMeta | null
+): number {
+  if (!activeMeta || !activeMeta.featuredRoles.length) return 0;
+  const featuredRatings = activeMeta.featuredRoles
+    .map((r) => team.roster[r]?.rating)
+    .filter((v): v is number => typeof v === 'number');
+  if (featuredRatings.length === 0) return 0;
+  const featuredAvg =
+    featuredRatings.reduce((a, b) => a + b, 0) / featuredRatings.length;
+  const baseAvg = team.rating.baseAvg || featuredAvg;
+  const scale = hasCoachPerk(team.coach, 'META_ADAPTATION') ? 0.24 : 0.12;
+  const raw = (featuredAvg - baseAvg) * scale;
+  return Math.max(-0.6, Math.min(0.6, raw));
+}
+
 export function simulateMatchSeries(
   series: MatchSeries,
   teamA: CompetitorTeam,
-  teamB: CompetitorTeam
+  teamB: CompetitorTeam,
+  activeMeta?: PatchMeta | null
 ): MatchSeries {
   const teamAOvr = teamA.rating.totalOvr;
   const teamBOvr = teamB.rating.totalOvr;
-  const gameProbA = calculateSingleGameWinProb(teamAOvr, teamBOvr, series.bestOf);
-  const teamAWinProb = calculateSeriesWinProb(teamAOvr, teamBOvr, series.bestOf);
+
+  const isPlayoffOrKnockout =
+    series.stage === 'SPRING_PLAYOFFS' ||
+    series.stage === 'SUMMER_PLAYOFFS' ||
+    series.stage === 'MSI' ||
+    series.stage === 'WORLDS_KNOCKOUT';
+
+  const metaEdgeA = computeMetaEdge(teamA, activeMeta);
+  const metaEdgeB = computeMetaEdge(teamB, activeMeta);
+
+  const playoffBonusA =
+    isPlayoffOrKnockout && hasCoachPerk(teamA.coach, 'PLAYOFF_PREP') ? 0.5 : 0;
+  const playoffBonusB =
+    isPlayoffOrKnockout && hasCoachPerk(teamB.coach, 'PLAYOFF_PREP') ? 0.5 : 0;
+
+  const underdogBonusA =
+    teamAOvr < teamBOvr && hasCoachPerk(teamA.coach, 'UNDERDOG_SPIRIT') ? 0.7 : 0;
+  const underdogBonusB =
+    teamBOvr < teamAOvr && hasCoachPerk(teamB.coach, 'UNDERDOG_SPIRIT') ? 0.7 : 0;
+
+  const effectiveAOvr = teamAOvr + metaEdgeA + playoffBonusA + underdogBonusA;
+  const effectiveBOvr = teamBOvr + metaEdgeB + playoffBonusB + underdogBonusB;
+
+  const gameProbA = calculateSingleGameWinProb(
+    effectiveAOvr,
+    effectiveBOvr,
+    series.bestOf
+  );
+  const teamAWinProb = calculateSeriesWinProb(
+    effectiveAOvr,
+    effectiveBOvr,
+    series.bestOf
+  );
 
   const winsNeeded = Math.ceil(series.bestOf / 2);
   let scoreA = 0;
@@ -268,6 +319,20 @@ export function simulateMatchSeries(
 
   let gameNumber = 1;
   while (scoreA < winsNeeded && scoreB < winsNeeded) {
+    // Game 5 Clutch coach perk (+0.8 effective OVR in Game 5 of a Bo5)
+    let currentGameProbA = gameProbA;
+    if (series.bestOf === 5 && scoreA === 2 && scoreB === 2) {
+      const clutchA = hasCoachPerk(teamA.coach, 'GAME5_CLUTCH') ? 0.8 : 0;
+      const clutchB = hasCoachPerk(teamB.coach, 'GAME5_CLUTCH') ? 0.8 : 0;
+      if (clutchA !== 0 || clutchB !== 0) {
+        currentGameProbA = calculateSingleGameWinProb(
+          effectiveAOvr + clutchA,
+          effectiveBOvr + clutchB,
+          series.bestOf
+        );
+      }
+    }
+
     // Add subtle lane-matchup momentum flavor grounded in real player ratings
     // Kept tight in Bo5 (+/- 0.015 max) and subtle in Bo1 (+/- 0.03 max)
     const spotlightRole = pickRandom(ROLES);
@@ -280,7 +345,7 @@ export function simulateMatchSeries(
     );
     const effectiveProbA = Math.max(
       minGameProb,
-      Math.min(1 - minGameProb, gameProbA + laneNudge)
+      Math.min(1 - minGameProb, currentGameProbA + laneNudge)
     );
 
     const aWins = Math.random() < effectiveProbA;

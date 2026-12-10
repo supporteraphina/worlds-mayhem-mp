@@ -14,6 +14,7 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Upload,
   Users,
 } from 'lucide-react';
 import { HOME_LEAGUES, HomeLeague, LogoIconId, RoomState, TeamLogo } from '@shared/types';
@@ -96,6 +97,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [playerName, setPlayerName] = useState<string>(() => getSavedPlayerName() || '');
   const [initialTeamName, setInitialTeamName] = useState<string>('');
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
 
   // Lobby customization state
   const myTeam = room
@@ -155,6 +157,30 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       playerId,
       playerName: cleanName,
     });
+  };
+
+  const handleLoadSnapshotFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSnapshotError(null);
+    try {
+      const text = await file.text();
+      const snapshot = JSON.parse(text) as Record<string, unknown>;
+      if (!snapshot || typeof snapshot !== 'object' || !('teams' in snapshot) || !('phase' in snapshot)) {
+        setSnapshotError('Invalid Dynasty snapshot file. Please select a Worlds Mayhem .json save.');
+        return;
+      }
+      const cleanName = playerName.trim() || 'Summoner';
+      savePlayerName(cleanName);
+      await onAction('dynasty:loadSnapshot', {
+        playerId,
+        playerName: cleanName,
+        snapshot,
+      });
+    } catch {
+      setSnapshotError('Could not read JSON file. Please check the file and try again.');
+    }
   };
 
   const handleCopyInvite = async () => {
@@ -584,6 +610,95 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               {busy ? 'Joining Room...' : 'Join Room'}
             </button>
           </form>
+        </div>
+
+        {/* Resume Saved Dynasty Snapshot Card */}
+        <div
+          className="hex-card"
+          style={{
+            ...cardStyle,
+            marginTop: 22,
+            padding: '20px 26px',
+            borderColor: 'rgba(52, 211, 153, 0.42)',
+            background:
+              'linear-gradient(100deg, rgba(16, 27, 46, 0.95) 0%, rgba(16, 185, 129, 0.1) 55%, rgba(8, 15, 28, 0.98) 100%)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 240, flex: 1 }}>
+            <div
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 10,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1px solid rgba(52, 211, 153, 0.5)',
+                color: '#6ee7b7',
+                flexShrink: 0,
+              }}
+            >
+              <Upload size={20} />
+            </div>
+            <div>
+              <h2
+                style={{
+                  margin: 0,
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 17,
+                  color: '#f0e6d2',
+                  letterSpacing: '0.05em',
+                }}
+              >
+                RESUME SAVED DYNASTY
+              </h2>
+              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+                Import an exported <code style={{ color: '#6ee7b7' }}>.json</code> Dynasty snapshot
+                to restore your exact multi-year room, rosters, and history immediately.
+              </div>
+              {snapshotError && (
+                <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 6, fontWeight: 600 }}>
+                  {snapshotError}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <label
+            style={{
+              padding: '11px 20px',
+              borderRadius: 8,
+              border: '1px solid rgba(52, 211, 153, 0.7)',
+              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.24) 0%, rgba(10, 200, 185, 0.18) 100%)',
+              color: '#6ee7b7',
+              fontWeight: 800,
+              fontSize: 13,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              cursor: busy ? 'not-allowed' : 'pointer',
+              opacity: busy ? 0.6 : 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Upload size={15} />
+            {busy ? 'Restoring...' : 'Load Dynasty .JSON'}
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={busy}
+              onChange={handleLoadSnapshotFile}
+              style={{ display: 'none' }}
+            />
+          </label>
         </div>
       </div>
     );

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  AllProAward,
   AuctionResultItem,
   CompetitorTeam,
   GmDilemma,
@@ -11,6 +12,9 @@ import {
   LeagueStandingRow,
   MatchSeries,
   MsiState,
+  NewsItem,
+  OfferSheet,
+  PowerRankingRow,
   PreSpringTransferState,
   PreSummerTransferState,
   ProPlayer,
@@ -24,6 +28,13 @@ import {
   WorldsState,
 } from '../../shared/types.js';
 import { DEFAULT_HUMAN_LOGOS, LOGO_ICONS } from '../../shared/logos.js';
+import {
+  LEGENDARY_COACHES,
+  PATCH_METAS,
+  SPONSOR_TEMPLATES,
+  getCoachById,
+  hasCoachPerk,
+} from '../../shared/coaches.js';
 import {
   ALL_PLAYERS,
   HISTORICAL_TEAMS,
@@ -360,6 +371,30 @@ export class RoomManager {
     this.loadPersistedRooms();
   }
 
+  private hydrateRoomState(st: RoomState): void {
+    st.seasonYear = st.seasonYear ?? 1;
+    st.auction = st.auction ?? null;
+    st.dynastyHistory = st.dynastyHistory ?? [];
+    st.hallOfFame = st.hallOfFame ?? [];
+    st.activeMeta = st.activeMeta ?? null;
+    st.newsFeed = st.newsFeed ?? [];
+    st.allProHistory = st.allProHistory ?? [];
+    st.powerRankings = st.powerRankings ?? null;
+    st.offerSheets = st.offerSheets ?? [];
+    st.h2hRecords = st.h2hRecords ?? [];
+    st.chatLog = st.chatLog ?? [];
+    for (const t of Object.values(st.teams ?? {})) {
+      t.bench = t.bench ?? [];
+      t.benchScoutOffer = t.benchScoutOffer ?? null;
+      t.coach = t.coach ?? null;
+      t.sponsor = t.sponsor ?? null;
+      t.budget = typeof t.budget === 'number' ? t.budget : STARTING_BUDGET_M;
+      t.activeDilemma = t.activeDilemma ?? null;
+      t.dilemmaHistory = t.dilemmaHistory ?? [];
+      t.dynastyTitles = t.dynastyTitles ?? defaultDynastyTitles();
+    }
+  }
+
   private loadPersistedRooms(): void {
     try {
       if (!fs.existsSync(this.persistPath)) return;
@@ -371,18 +406,7 @@ export class RoomManager {
       for (const entry of parsed.rooms ?? []) {
         if (entry?.state?.code && entry.savedAt > cutoff) {
           const st = entry.state;
-          st.seasonYear = st.seasonYear ?? 1;
-          st.auction = st.auction ?? null;
-          st.dynastyHistory = st.dynastyHistory ?? [];
-          st.hallOfFame = st.hallOfFame ?? [];
-          for (const t of Object.values(st.teams ?? {})) {
-            t.bench = t.bench ?? [];
-            t.benchScoutOffer = t.benchScoutOffer ?? null;
-            t.budget = typeof t.budget === 'number' ? t.budget : STARTING_BUDGET_M;
-            t.activeDilemma = t.activeDilemma ?? null;
-            t.dilemmaHistory = t.dilemmaHistory ?? [];
-            t.dynastyTitles = t.dynastyTitles ?? defaultDynastyTitles();
-          }
+          this.hydrateRoomState(st);
           this.rooms.set(st.code, st);
         }
       }
@@ -460,12 +484,32 @@ export class RoomManager {
   }
 
   private recalcTeamRating(team: CompetitorTeam): void {
-    team.rating = calculateTeamRating(team.roster, {
+    const rating = calculateTeamRating(team.roster, {
       formBonus: team.formBonus,
       formNotes: team.formNotes,
       cohesionBonus: team.cohesionBonus,
       cohesionNotes: team.cohesionNotes,
     });
+    if (hasCoachPerk(team.coach, 'SYNERGY_MASTER') && rating.baseAvg > 0) {
+      const nextSynergy = Math.round((rating.synergyBonus + 0.5) * 10) / 10;
+      const nextTotal = Math.min(
+        99.0,
+        Math.round(
+          (rating.baseAvg +
+            nextSynergy +
+            (rating.formBonus ?? 0) +
+            (rating.cohesionBonus ?? 0)) *
+            10
+        ) / 10
+      );
+      rating.synergyBonus = nextSynergy;
+      rating.totalOvr = nextTotal;
+      rating.synergyNotes = [
+        ...rating.synergyNotes,
+        `🧠 Coach ${team.coach!.name} Synergy (+0.5)`,
+      ];
+    }
+    team.rating = rating;
   }
 
   private resetDynamicTeamState(team: CompetitorTeam): void {
@@ -526,6 +570,11 @@ export class RoomManager {
         raw = Math.round(raw * 0.5 * 10) / 10;
         notes.push('Roster Swap (-50% continuity)');
       }
+    }
+
+    if (hasCoachPerk(team.coach, 'COHESION_BOOST')) {
+      raw += 0.4;
+      notes.push(`🧠 Coach ${team.coach!.name} Cohesion (+0.4)`);
     }
 
     team.cohesionBonus = Math.min(1.0, Math.round(raw * 10) / 10);
@@ -730,6 +779,228 @@ export class RoomManager {
     });
     if (room.chatLog.length > 60) {
       room.chatLog = room.chatLog.slice(-60);
+    }
+  }
+
+  private pushNews(
+    room: RoomState,
+    category: NewsItem['category'],
+    headline: string
+  ): void {
+    room.newsFeed = room.newsFeed ?? [];
+    room.newsFeed.unshift({
+      id: uid('news'),
+      seasonYear: room.seasonYear,
+      category,
+      headline,
+      timestamp: Date.now(),
+    });
+    if (room.newsFeed.length > 40) {
+      room.newsFeed = room.newsFeed.slice(0, 40);
+    }
+  }
+
+  private rollActiveMeta(room: RoomState, contextLabel: string): void {
+    const prevId = room.activeMeta?.id;
+    const pool = PATCH_METAS.filter((m) => m.id !== prevId);
+    const candidates = pool.length > 0 ? pool : PATCH_METAS;
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    room.activeMeta = { ...chosen, featuredRoles: [...chosen.featuredRoles] };
+    this.pushNews(
+      room,
+      'META',
+      `[META] ${chosen.patch} drops for ${contextLabel}: ${chosen.name} (${chosen.featuredRoles.join(' & ')} spotlight)!`
+    );
+  }
+
+  private paySponsorIfEligible(
+    room: RoomState,
+    team: CompetitorTeam | undefined,
+    tier: 'SAFE' | 'CONTENDER' | 'DYNASTY',
+    reason: string
+  ): void {
+    if (!team || !team.isHuman || !team.sponsor) return;
+    if (team.sponsor.status !== 'ACTIVE' || team.sponsor.tier !== tier) return;
+    team.sponsor.status = 'PAID';
+    this.awardBudget(team, team.sponsor.payoutM);
+    this.addSystemMessage(
+      room,
+      `💼 Sponsor Goal Met! ${team.name} earned +$${team.sponsor.payoutM.toFixed(1)}M from ${team.sponsor.name} (${reason})!`
+    );
+    this.pushNews(
+      room,
+      'AWARD',
+      `[SOURCES] ${team.name} cashes in $${team.sponsor.payoutM.toFixed(1)}M from ${team.sponsor.name} (${reason})!`
+    );
+  }
+
+  private computeAndRecordAllPro(room: RoomState, split: SplitState): void {
+    const splitPoints = new Map<string, number>();
+    const addPts = (teamId: string, playerId: string, pts: number) => {
+      const key = `${teamId}::${playerId}`;
+      splitPoints.set(key, (splitPoints.get(key) ?? 0) + pts);
+    };
+
+    for (const rd of split.schedule) {
+      for (const m of rd) {
+        if (m.status !== 'COMPLETED') continue;
+        for (const g of m.games) {
+          addPts(g.mvpTeamId, g.mvpPlayerId, 1);
+        }
+        if (m.mvpPlayer) {
+          addPts(m.mvpPlayer.teamId, m.mvpPlayer.id, 1);
+        }
+      }
+    }
+
+    const players = {} as AllProAward['players'];
+    for (const role of ROLES) {
+      let best: {
+        player: ProPlayer;
+        teamId: string;
+        teamName: string;
+        teamTag: string;
+        mvpPoints: number;
+        score: number;
+      } | null = null;
+
+      for (const teamId of room.homeLeagueTeamIds) {
+        const team = room.teams[teamId];
+        if (!team) continue;
+        const p = team.roster[role];
+        if (!p) continue;
+        const mvpPts =
+          splitPoints.get(`${teamId}::${p.id}`) ?? team.mvpPoints[p.id] ?? 0;
+        const score = mvpPts * 3 + p.rating;
+        if (
+          !best ||
+          score > best.score ||
+          (score === best.score && p.rating > best.player.rating)
+        ) {
+          best = {
+            player: clonePlayer(p),
+            teamId: team.id,
+            teamName: team.name,
+            teamTag: team.tag,
+            mvpPoints: mvpPts,
+            score,
+          };
+        }
+      }
+
+      if (best) {
+        players[role] = {
+          player: best.player,
+          teamId: best.teamId,
+          teamName: best.teamName,
+          teamTag: best.teamTag,
+          mvpPoints: best.mvpPoints,
+        };
+      }
+    }
+
+    if (ROLES.every((r) => Boolean(players[r]))) {
+      const award: AllProAward = {
+        split: split.name,
+        seasonYear: room.seasonYear,
+        players,
+      };
+      room.allProHistory = room.allProHistory ?? [];
+      room.allProHistory.push(award);
+      const summary = ROLES.map(
+        (r) => `${players[r].player.ign} (${players[r].teamTag})`
+      ).join(', ');
+      this.pushNews(
+        room,
+        'AWARD',
+        `[AWARDS] ${room.settings.homeLeague} ${split.name === 'SPRING' ? 'Spring' : 'Summer'} All-Pro 1st Team: ${summary}!`
+      );
+    }
+  }
+
+  private computePowerRankings(
+    room: RoomState,
+    tournament: 'MSI' | 'WORLDS',
+    participantIds: string[],
+    groups?: WorldsGroup[]
+  ): void {
+    const teamToGroup = new Map<string, 'A' | 'B' | 'C' | 'D'>();
+    if (groups) {
+      for (const g of groups) {
+        for (const tid of g.teamIds) {
+          teamToGroup.set(tid, g.name);
+        }
+      }
+    }
+
+    const sorted = participantIds
+      .map((id) => room.teams[id])
+      .filter((t): t is CompetitorTeam => Boolean(t))
+      .sort((a, b) => b.rating.totalOvr - a.rating.totalOvr);
+
+    const n = sorted.length;
+    const q1 = Math.ceil(n * 0.25);
+    const q2 = Math.ceil(n * 0.5);
+    const q3 = Math.ceil(n * 0.75);
+
+    const rows: PowerRankingRow[] = sorted.map((t, idx) => {
+      const rank = idx + 1;
+      const tagLabel: PowerRankingRow['tagLabel'] =
+        rank <= q1
+          ? 'Title Favorite'
+          : rank <= q2
+          ? 'Contender'
+          : rank <= q3
+          ? 'Dark Horse'
+          : 'Underdog';
+      const groupName = teamToGroup.get(t.id);
+      return {
+        rank,
+        teamId: t.id,
+        teamName: t.name,
+        tag: t.tag,
+        region: t.region,
+        ovr: t.rating.totalOvr,
+        tagLabel,
+        ...(groupName ? { groupName } : {}),
+      };
+    });
+
+    let groupOfDeath: 'A' | 'B' | 'C' | 'D' | undefined;
+    if (tournament === 'WORLDS' && groups && groups.length > 0) {
+      let bestAvg = -1;
+      for (const g of groups) {
+        const ovrs = g.teamIds
+          .map((id) => room.teams[id]?.rating.totalOvr ?? 0)
+          .filter((v) => v > 0);
+        const avg =
+          ovrs.length > 0 ? ovrs.reduce((a, b) => a + b, 0) / ovrs.length : 0;
+        if (avg > bestAvg) {
+          bestAvg = avg;
+          groupOfDeath = g.name;
+        }
+      }
+    }
+
+    room.powerRankings = {
+      tournament,
+      rows,
+      ...(groupOfDeath ? { groupOfDeath } : {}),
+    };
+
+    const topTeam = rows[0];
+    if (tournament === 'WORLDS') {
+      this.pushNews(
+        room,
+        'AWARD',
+        `[MEDIA] Worlds Global Power Rankings released — Group ${groupOfDeath ?? 'A'} named Group of Death! #1 ${topTeam?.teamName ?? 'TBD'} (${topTeam?.ovr ?? 0} OVR).`
+      );
+    } else {
+      this.pushNews(
+        room,
+        'AWARD',
+        `[MEDIA] MSI Global Power Rankings released — #1 ${topTeam?.teamName ?? 'TBD'} (${topTeam?.ovr ?? 0} OVR) named Title Favorite!`
+      );
     }
   }
 
@@ -1059,6 +1330,13 @@ export class RoomManager {
       room,
       `📋 GM Dilemma for ${team.name}: ${dilemma.title}`
     );
+    if (dilemma.type === 'TRADE_REQUEST' && dilemma.playerIgn) {
+      this.pushNews(
+        room,
+        'DRAMA',
+        `[DRAMA] ${dilemma.playerIgn} has requested a trade out of ${team.name}!`
+      );
+    }
   }
 
   public createRoom(
@@ -1086,6 +1364,8 @@ export class RoomManager {
       roster: {},
       bench: [],
       benchScoutOffer: null,
+      coach: null,
+      sponsor: null,
       budget: STARTING_BUDGET_M,
       rating: calculateTeamRating({}),
       draftRound: 1,
@@ -1137,6 +1417,11 @@ export class RoomManager {
       h2hRecords: [],
       dynastyHistory: [],
       hallOfFame: [],
+      activeMeta: null,
+      newsFeed: [],
+      allProHistory: [],
+      powerRankings: null,
+      offerSheets: [],
       chatLog: [],
     };
 
@@ -1166,6 +1451,28 @@ export class RoomManager {
     }
 
     if (room.phase !== 'LOBBY') {
+      // Allow friends to claim a disconnected human seat (e.g., after loading a Dynasty Save)
+      const disconnectedSeats = room.humanTeamIds
+        .map((id) => room.teams[id])
+        .filter((t): t is CompetitorTeam => Boolean(t && !t.connected));
+      const matchedSeat =
+        disconnectedSeats.find(
+          (t) =>
+            t.ownerName &&
+            t.ownerName.trim().toLowerCase() === cleanPlayer.toLowerCase()
+        ) ?? disconnectedSeats[0];
+
+      if (matchedSeat) {
+        matchedSeat.ownerPlayerId = playerId;
+        matchedSeat.ownerName = cleanPlayer;
+        matchedSeat.connected = true;
+        this.addSystemMessage(
+          room,
+          `${cleanPlayer} took over ${matchedSeat.name}'s seat.`
+        );
+        return room;
+      }
+
       throw new Error('This season has already started. Only existing players can reconnect.');
     }
 
@@ -1191,6 +1498,8 @@ export class RoomManager {
       roster: {},
       bench: [],
       benchScoutOffer: null,
+      coach: null,
+      sponsor: null,
       budget: STARTING_BUDGET_M,
       rating: calculateTeamRating({}),
       draftRound: 1,
@@ -1369,6 +1678,8 @@ export class RoomManager {
       team.roster = {};
       team.bench = [];
       team.benchScoutOffer = null;
+      team.coach = null;
+      team.sponsor = null;
       team.budget = STARTING_BUDGET_M;
       team.activeDilemma = null;
       team.dilemmaHistory = [];
@@ -1399,6 +1710,11 @@ export class RoomManager {
     room.h2hRecords = [];
     room.dynastyHistory = [];
     room.hallOfFame = [];
+    room.activeMeta = null;
+    room.newsFeed = [];
+    room.allProHistory = [];
+    room.powerRankings = null;
+    room.offerSheets = [];
     room.seasonAwards = undefined;
     room.phase = 'DRAFT';
 
@@ -1567,7 +1883,11 @@ export class RoomManager {
     contractYears: 1 | 2 | 3 = 1
   ): void {
     const years: 1 | 2 | 3 = contractYears === 3 ? 3 : contractYears === 2 ? 2 : 1;
-    const cost = getContractCost(player.rating, years);
+    const rawCost = getContractCost(player.rating, years);
+    const cost =
+      years >= 2 && hasCoachPerk(team.coach, 'CONTRACT_NEGOTIATOR')
+        ? Math.round(rawCost * 0.85 * 10) / 10
+        : rawCost;
     const remainingOpenAfter = ROLES.filter(
       (r) => !team.roster[r] && r !== role
     ).length;
@@ -1725,6 +2045,8 @@ export class RoomManager {
       isHuman: false,
       roster,
       bench: [],
+      coach: null,
+      sponsor: null,
       budget: 10.0,
       rating: calculateTeamRating({}),
       draftRound: 6,
@@ -2024,6 +2346,7 @@ export class RoomManager {
     if (allDone) {
       room.spring = createSplitState('SPRING', room.homeLeagueTeamIds, room.teams);
       room.phase = 'SPRING_REGULAR';
+      this.rollActiveMeta(room, `${room.settings.homeLeague} Spring Split`);
       this.addSystemMessage(
         room,
         `${room.settings.homeLeague} Spring Split is live! 7 rounds of regular season action.`
@@ -2049,6 +2372,7 @@ export class RoomManager {
 
       room.summer = createSplitState('SUMMER', room.homeLeagueTeamIds, room.teams);
       room.phase = 'SUMMER_REGULAR';
+      this.rollActiveMeta(room, `${room.settings.homeLeague} Summer Split`);
       this.addSystemMessage(
         room,
         `${room.settings.homeLeague} Summer Split is live! Top 4 qualify for Worlds!`
@@ -2382,6 +2706,31 @@ export class RoomManager {
         rec.seriesWinsB += 1;
       }
     }
+
+    // Coach WIN_BONUS perk (+$0.3M extra budget on every match win)
+    if (match.winnerId) {
+      const winnerTeam = room.teams[match.winnerId];
+      const loserId =
+        match.winnerId === match.teamAId ? match.teamBId : match.teamAId;
+      const loserTeam = room.teams[loserId];
+
+      if (winnerTeam?.isHuman && hasCoachPerk(winnerTeam.coach, 'WIN_BONUS')) {
+        this.awardBudget(winnerTeam, 0.3);
+      }
+
+      // Breaking News for major upsets (underdog < 35% win probability wins)
+      if (winnerTeam && loserTeam) {
+        const aWon = match.winnerId === match.teamAId;
+        const winnerProb = aWon ? match.teamAWinProb : 1 - match.teamAWinProb;
+        if (winnerProb < 0.35) {
+          this.pushNews(
+            room,
+            'UPSET',
+            `[UPSET] ${winnerTeam.name} (${Math.round(winnerProb * 100)}% odds) shocks ${loserTeam.name} (${match.scoreA}-${match.scoreB}) in ${match.label}!`
+          );
+        }
+      }
+    }
   }
 
   private isHumanVsHuman(room: RoomState, match: MatchSeries): boolean {
@@ -2407,7 +2756,8 @@ export class RoomManager {
           const completed = simulateMatchSeries(
             current,
             room.teams[current.teamAId],
-            room.teams[current.teamBId]
+            room.teams[current.teamBId],
+            room.activeMeta
           );
           sp.schedule[r][idx] = completed;
           sp.standings = applyMatchToStandings(sp.standings, completed, room.teams);
@@ -2452,7 +2802,8 @@ export class RoomManager {
           const completed = simulateMatchSeries(
             current,
             room.teams[current.teamAId],
-            room.teams[current.teamBId]
+            room.teams[current.teamBId],
+            room.activeMeta
           );
           su.schedule[r][idx] = completed;
           su.standings = applyMatchToStandings(su.standings, completed, room.teams);
@@ -2491,7 +2842,8 @@ export class RoomManager {
           const completed = simulateMatchSeries(
             current,
             room.teams[current.teamAId],
-            room.teams[current.teamBId]
+            room.teams[current.teamBId],
+            room.activeMeta
           );
           group.matches[idx] = completed;
           group.standings = applyMatchToStandings(
@@ -2555,7 +2907,8 @@ export class RoomManager {
       p.semifinal1 = simulateMatchSeries(
         p.semifinal1,
         room.teams[p.semifinal1.teamAId],
-        room.teams[p.semifinal1.teamBId]
+        room.teams[p.semifinal1.teamBId],
+        room.activeMeta
       );
       this.recordMvpAndH2H(room, p.semifinal1);
       this.maybeCreateSplitFinals(room, split, stage, prefix);
@@ -2569,7 +2922,8 @@ export class RoomManager {
       p.semifinal2 = simulateMatchSeries(
         p.semifinal2,
         room.teams[p.semifinal2.teamAId],
-        room.teams[p.semifinal2.teamBId]
+        room.teams[p.semifinal2.teamBId],
+        room.activeMeta
       );
       this.recordMvpAndH2H(room, p.semifinal2);
       this.maybeCreateSplitFinals(room, split, stage, prefix);
@@ -2583,7 +2937,8 @@ export class RoomManager {
       p.finals = simulateMatchSeries(
         p.finals,
         room.teams[p.finals.teamAId],
-        room.teams[p.finals.teamBId]
+        room.teams[p.finals.teamBId],
+        room.activeMeta
       );
       this.recordMvpAndH2H(room, p.finals);
 
@@ -2650,6 +3005,13 @@ export class RoomManager {
           isSpring ? 'Spring' : 'Summer'
         } Championship (${p.finals.scoreA}-${p.finals.scoreB})!`
       );
+      this.pushNews(
+        room,
+        'AWARD',
+        `[CHAMPION] ${champTeam.name} lifts the ${room.settings.homeLeague} ${
+          isSpring ? 'Spring' : 'Summer'
+        } Trophy (${p.finals.scoreA}-${p.finals.scoreB})!`
+      );
 
       return { match: p.finals, wasAlreadyCompleted: false };
     }
@@ -2697,7 +3059,8 @@ export class RoomManager {
       const completed = simulateMatchSeries(
         current,
         room.teams[current.teamAId],
-        room.teams[current.teamBId]
+        room.teams[current.teamBId],
+        room.activeMeta
       );
       msi.quarterfinals[qfIdx] = completed;
       this.recordMvpAndH2H(room, completed);
@@ -2749,7 +3112,8 @@ export class RoomManager {
       const completed = simulateMatchSeries(
         current,
         room.teams[current.teamAId],
-        room.teams[current.teamBId]
+        room.teams[current.teamBId],
+        room.activeMeta
       );
       msi.semifinals[sfIdx] = completed;
       this.recordMvpAndH2H(room, completed);
@@ -2802,7 +3166,8 @@ export class RoomManager {
       msi.finals = simulateMatchSeries(
         msi.finals,
         room.teams[msi.finals.teamAId],
-        room.teams[msi.finals.teamBId]
+        room.teams[msi.finals.teamBId],
+        room.activeMeta
       );
       this.recordMvpAndH2H(room, msi.finals);
 
@@ -2841,6 +3206,11 @@ export class RoomManager {
         room,
         `${champTeam.name} lifts the MSI Trophy (${msi.finals.scoreA}-${msi.finals.scoreB})!`
       );
+      this.pushNews(
+        room,
+        'AWARD',
+        `[CHAMPION] ${champTeam.name} conquers MSI (${msi.finals.scoreA}-${msi.finals.scoreB})!`
+      );
       return { match: msi.finals, wasAlreadyCompleted: false };
     }
 
@@ -2861,7 +3231,8 @@ export class RoomManager {
       const completed = simulateMatchSeries(
         current,
         room.teams[current.teamAId],
-        room.teams[current.teamBId]
+        room.teams[current.teamBId],
+        room.activeMeta
       );
       worlds.quarterfinals[qfIdx] = completed;
       this.recordMvpAndH2H(room, completed);
@@ -2915,7 +3286,8 @@ export class RoomManager {
       const completed = simulateMatchSeries(
         current,
         room.teams[current.teamAId],
-        room.teams[current.teamBId]
+        room.teams[current.teamBId],
+        room.activeMeta
       );
       worlds.semifinals[sfIdx] = completed;
       this.recordMvpAndH2H(room, completed);
@@ -2957,7 +3329,8 @@ export class RoomManager {
       worlds.finals = simulateMatchSeries(
         worlds.finals,
         room.teams[worlds.finals.teamAId],
-        room.teams[worlds.finals.teamBId]
+        room.teams[worlds.finals.teamBId],
+        room.activeMeta
       );
       this.recordMvpAndH2H(room, worlds.finals);
       this.applyWorldsKnockoutForm(room, worlds.finals);
@@ -2982,6 +3355,12 @@ export class RoomManager {
             room,
             `💰 ${champTeam.name} earned +$10.0M for winning the World Championship!`
           );
+          this.paySponsorIfEligible(
+            room,
+            champTeam,
+            'DYNASTY',
+            'Worlds Championship'
+          );
         }
       }
       this.applyChampionshipDynamicRatings(room, champTeam, worlds.finals);
@@ -2991,6 +3370,11 @@ export class RoomManager {
       this.addSystemMessage(
         room,
         `${champTeam.name} ARE YOUR WORLD CHAMPIONS (${worlds.finals.scoreA}-${worlds.finals.scoreB})!`
+      );
+      this.pushNews(
+        room,
+        'AWARD',
+        `[CHAMPION] ${champTeam.name} ARE WORLD CHAMPIONS (${worlds.finals.scoreA}-${worlds.finals.scoreB})!`
       );
       return { match: worlds.finals, wasAlreadyCompleted: false };
     }
@@ -3463,6 +3847,7 @@ export class RoomManager {
         // Apply regular season hot streaks / form, dynamic player ratings, payouts & Spring cohesion milestones
         this.applyRegularSeasonDynamicRatings(room, sp);
         this.applyRegularSeasonForm(room, sp);
+        this.computeAndRecordAllPro(room, sp);
         for (const teamId of room.homeLeagueTeamIds) {
           const team = room.teams[teamId];
           if (!team) continue;
@@ -3529,6 +3914,15 @@ export class RoomManager {
         }
 
         const homeTop2 = sp.playoffs.qualifiedIds.slice(0, 2);
+        // Evaluate SAFE sponsors at the end of Spring Split
+        for (const hid of room.humanTeamIds) {
+          this.paySponsorIfEligible(
+            room,
+            room.teams[hid],
+            'SAFE',
+            'Spring Split completed'
+          );
+        }
         for (const tid of homeTop2) {
           const t = room.teams[tid];
           if (t?.isHuman) {
@@ -3537,6 +3931,7 @@ export class RoomManager {
               room,
               `💰 ${t.name} earned +$1.5M for qualifying for MSI!`
             );
+            this.paySponsorIfEligible(room, t, 'CONTENDER', 'MSI Qualification');
           }
         }
         const intl6 = this.buildInternationalTeamsForMsi(room);
@@ -3611,6 +4006,7 @@ export class RoomManager {
 
         room.phase = 'MSI';
         room.activeMatchId = null;
+        this.computePowerRankings(room, 'MSI', room.msi.participantIds);
         this.addSystemMessage(
           room,
           `Mid-Season Invitational (MSI) is live! 8 international titans battle in Bo5 knockouts.`
@@ -3658,6 +4054,7 @@ export class RoomManager {
         // Apply Summer regular season dynamic ratings, payouts & hot streaks / form before creating playoffs
         this.applyRegularSeasonDynamicRatings(room, su);
         this.applyRegularSeasonForm(room, su);
+        this.computeAndRecordAllPro(room, su);
         for (const teamId of room.homeLeagueTeamIds) {
           const team = room.teams[teamId];
           if (!team?.isHuman) continue;
@@ -3777,6 +4174,13 @@ export class RoomManager {
 
         room.phase = 'WORLDS_GROUPS';
         room.activeMatchId = null;
+        this.rollActiveMeta(room, 'Worlds Championship');
+        this.computePowerRankings(
+          room,
+          'WORLDS',
+          room.worlds.participantIds,
+          room.worlds.groups
+        );
         this.addSystemMessage(
           room,
           `The World Championship Group Stage is live! 16 teams across Groups A–D, top 2 per group advance.`
@@ -3805,6 +4209,12 @@ export class RoomManager {
               this.addSystemMessage(
                 room,
                 `💰 ${t.name} earned +$2.5M for reaching Worlds Knockouts!`
+              );
+              this.paySponsorIfEligible(
+                room,
+                t,
+                'CONTENDER',
+                'Worlds Knockout Stage'
               );
             }
           }
@@ -3942,6 +4352,19 @@ export class RoomManager {
 
         if (goldenRoadTeamId && room.teams[goldenRoadTeamId]) {
           room.teams[goldenRoadTeamId].dynastyTitles.goldenRoads += 1;
+          this.pushNews(
+            room,
+            'AWARD',
+            `[DYNASTY] HISTORIC GOLDEN ROAD! ${room.teams[goldenRoadTeamId].name} sweeps Spring, MSI, Summer & Worlds!`
+          );
+        }
+
+        // Mark any unpaid active sponsor contracts as FAILED at Season Summary
+        for (const hid of room.humanTeamIds) {
+          const t = room.teams[hid];
+          if (t?.sponsor && t.sponsor.status === 'ACTIVE') {
+            t.sponsor.status = 'FAILED';
+          }
         }
 
         if (!room.dynastyHistory.some((r) => r.seasonYear === room.seasonYear)) {
@@ -4038,6 +4461,8 @@ export class RoomManager {
         roster: {},
         bench: [],
         benchScoutOffer: null,
+        coach: null,
+        sponsor: null,
         budget: STARTING_BUDGET_M,
         rating: calculateTeamRating({}),
         draftRound: 1,
@@ -4070,6 +4495,11 @@ export class RoomManager {
     room.h2hRecords = [];
     room.dynastyHistory = [];
     room.hallOfFame = [];
+    room.activeMeta = null;
+    room.newsFeed = [];
+    room.allProHistory = [];
+    room.powerRankings = null;
+    room.offerSheets = [];
     room.seasonAwards = undefined;
     room.phase = 'LOBBY';
 
@@ -4432,6 +4862,30 @@ export class RoomManager {
             room,
             `🔨 ${winnerTeam.name} won ${wonPlayer.ign} (${wonPlayer.role}, ${wonPlayer.rating} OVR, ${wonPlayer.contractYearsLeft}yr) for $${winningBidEntry.amount.toFixed(1)}M!`
           );
+          const originStr = auction.candidateOrigins?.[cand.id] ?? '';
+          const expiringFrom = originStr.startsWith('Expiring from ')
+            ? originStr.slice('Expiring from '.length)
+            : null;
+          const runnerUpBid = allBids.find((b) => b.teamId !== winnerTeam.id);
+          if (expiringFrom && expiringFrom !== winnerTeam.name) {
+            this.pushNews(
+              room,
+              'TRANSFER',
+              `[SOURCES] ${winnerTeam.name} STEALS ${wonPlayer.ign} '${String(wonPlayer.year).slice(-2)} from ${expiringFrom} for $${winningBidEntry.amount.toFixed(1)}M!`
+            );
+          } else if (runnerUpBid) {
+            this.pushNews(
+              room,
+              'TRANSFER',
+              `[SOURCES] ${winnerTeam.name} outbids ${runnerUpBid.teamName} to sign ${wonPlayer.ign} '${String(wonPlayer.year).slice(-2)} for $${winningBidEntry.amount.toFixed(1)}M!`
+            );
+          } else {
+            this.pushNews(
+              room,
+              'TRANSFER',
+              `[SOURCES] ${winnerTeam.name} signs free agent ${wonPlayer.ign} '${String(wonPlayer.year).slice(-2)} for $${winningBidEntry.amount.toFixed(1)}M!`
+            );
+          }
         }
       }
 
@@ -4469,7 +4923,7 @@ export class RoomManager {
             retiredPlayers: [],
             progressionNotes: [],
             currentOffer: null,
-            rerollsLeft: 2,
+            rerollsLeft: 2 + (hasCoachPerk(team.coach, 'EXTRA_REROLL') ? 1 : 0),
           };
         }
         const allFilled = ROLES.every((r) => Boolean(team.roster[r]));
@@ -4726,16 +5180,19 @@ export class RoomManager {
 
       const processPlayer = (
         p: ProPlayer,
-        removeFromTeam: () => void
+        removeFromTeam: () => void,
+        isBench = false
       ): boolean => {
         p.seasonGrowthApplied = 0;
         p.seasonsPlayed = (p.seasonsPlayed ?? 0) + 1;
 
+        const hasProspectDev = hasCoachPerk(team.coach, 'PROSPECT_DEV');
         if (p.isProspect) {
-          const actual = adjustPlayerRating(p, 2, true);
+          const growth = hasProspectDev ? 3 : 2;
+          const actual = adjustPlayerRating(p, growth, true);
           if (actual > 0) {
             progressionNotes.push(
-              `🌟 ${p.ign} (Prospect) developed +${actual} OVR → ${p.rating} OVR!`
+              `🌟 ${p.ign} (Prospect${hasProspectDev ? ` · ${team.coach!.name}` : ''}) developed +${actual} OVR → ${p.rating} OVR!`
             );
           }
         } else if (
@@ -4781,6 +5238,13 @@ export class RoomManager {
               `🔥 ${p.ign} breakout season +${actual} OVR → ${p.rating} OVR!`
             );
           }
+        } else if (isBench && hasProspectDev) {
+          const actual = adjustPlayerRating(p, 1, true);
+          if (actual > 0) {
+            progressionNotes.push(
+              `🧠 ${p.ign} (Bench Dev · ${team.coach!.name}) grew +${actual} OVR → ${p.rating} OVR!`
+            );
+          }
         }
 
         if (missedWorlds && p.rating >= 90 && Math.random() < 0.3) {
@@ -4821,9 +5285,13 @@ export class RoomManager {
 
       for (let i = team.bench.length - 1; i >= 0; i--) {
         const bp = team.bench[i];
-        processPlayer(bp, () => {
-          team.bench.splice(i, 1);
-        });
+        processPlayer(
+          bp,
+          () => {
+            team.bench.splice(i, 1);
+          },
+          true
+        );
       }
 
       team.formBonus = 0;
@@ -4839,7 +5307,7 @@ export class RoomManager {
         retiredPlayers,
         progressionNotes,
         currentOffer: null,
-        rerollsLeft: 2,
+        rerollsLeft: 2 + (hasCoachPerk(team.coach, 'EXTRA_REROLL') ? 1 : 0),
       };
     }
 
@@ -5205,6 +5673,7 @@ export class RoomManager {
       team.mvpPoints = {};
       team.activeDilemma = null;
       team.benchScoutOffer = null;
+      team.sponsor = null;
       team.offseason = undefined;
       for (const r of ROLES) {
         const sp = team.roster[r];
@@ -5214,17 +5683,467 @@ export class RoomManager {
         bp.seasonGrowthApplied = 0;
       }
       this.resetDynamicTeamState(team);
-      this.recalcTeamRating(team);
+      this.recomputeCohesion(team);
     }
 
     room.spring = createSplitState('SPRING', room.homeLeagueTeamIds, room.teams);
     room.phase = 'SPRING_REGULAR';
     room.activeMatchId = null;
     room.activeMatchRevealStep = 0;
+    this.rollActiveMeta(room, `Year ${room.seasonYear} ${room.settings.homeLeague} Spring Split`);
 
     this.addSystemMessage(
       room,
       `🚀 Year ${room.seasonYear} ${room.settings.homeLeague} Spring Split is live!`
     );
+  }
+
+  // ==================== GM EXPANSION: COACHES, SPONSORS, CONTRACTS, OFFER SHEETS, SAVE/LOAD ====================
+
+  public signCoach(code: string, playerId: string, coachId: string): RoomState {
+    const room = this.requireRoom(code);
+    const team = this.requireHumanTeam(room, playerId);
+
+    const coach = getCoachById(coachId);
+    if (!coach) {
+      throw new Error(`Head coach "${coachId}" not found.`);
+    }
+
+    if (team.coach?.id === coach.id) {
+      throw new Error(`${coach.name} is already your head coach.`);
+    }
+
+    const takenByOther = room.humanTeamIds.some((hid) => {
+      if (hid === team.id) return false;
+      return room.teams[hid]?.coach?.id === coach.id;
+    });
+    if (takenByOther) {
+      throw new Error(`${coach.name} has already been signed by another team.`);
+    }
+
+    if (team.budget < coach.cost - 0.001) {
+      throw new Error(
+        `Not enough budget to sign ${coach.name} ($${coach.cost.toFixed(1)}M required, you have $${team.budget.toFixed(1)}M).`
+      );
+    }
+
+    this.awardBudget(team, -coach.cost);
+    team.coach = { ...coach };
+
+    if (hasCoachPerk(team.coach, 'EXTRA_REROLL')) {
+      team.rerollsLeft += 1;
+      if (team.offseason) {
+        team.offseason.rerollsLeft += 1;
+      }
+    }
+
+    this.recomputeCohesion(team);
+    this.refreshPendingMatchesAndStandings(room);
+
+    this.pushNews(
+      room,
+      'TRANSFER',
+      `[SOURCES] ${team.name} signs legendary coach ${coach.name}!`
+    );
+    this.addSystemMessage(
+      room,
+      `🧠 ${team.name} signed Head Coach ${coach.name} (-$${coach.cost.toFixed(1)}M): ${coach.perkLabel}!`
+    );
+    return room;
+  }
+
+  public selectSponsor(
+    code: string,
+    playerId: string,
+    sponsorId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const team = this.requireHumanTeam(room, playerId);
+
+    if (team.sponsor) {
+      throw new Error(
+        `You already have an active sponsor (${team.sponsor.name}) for Year ${room.seasonYear}.`
+      );
+    }
+
+    const tpl = SPONSOR_TEMPLATES.find((s) => s.id === sponsorId);
+    if (!tpl) {
+      throw new Error(`Sponsor "${sponsorId}" not found.`);
+    }
+
+    team.sponsor = { ...tpl, status: 'ACTIVE' };
+    this.pushNews(
+      room,
+      'TRANSFER',
+      `[SOURCES] ${team.name} signs ${tpl.name} sponsorship deal ($${tpl.payoutM.toFixed(1)}M — ${tpl.goalLabel}).`
+    );
+    this.addSystemMessage(
+      room,
+      `💼 ${team.name} signed ${tpl.name} sponsor ($${tpl.payoutM.toFixed(1)}M): ${tpl.goalLabel}.`
+    );
+    return room;
+  }
+
+  public extendContract(
+    code: string,
+    playerId: string,
+    targetPlayerId: string,
+    extraYears: 1 | 2
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const team = this.requireHumanTeam(room, playerId);
+
+    if (extraYears !== 1 && extraYears !== 2) {
+      throw new Error('Contract extension must be 1 or 2 extra years.');
+    }
+
+    let target: ProPlayer | undefined;
+    for (const r of ROLES) {
+      if (team.roster[r]?.id === targetPlayerId) {
+        target = team.roster[r];
+        break;
+      }
+    }
+    if (!target) {
+      target = team.bench.find((b) => b.id === targetPlayerId);
+    }
+    if (!target) {
+      throw new Error('Player not found on your roster or bench.');
+    }
+
+    const currentYears = target.contractYearsLeft ?? 1;
+    if (currentYears >= 3) {
+      throw new Error(`${target.ign} is already locked on a maximum 3-year contract.`);
+    }
+
+    const effectiveExtra = Math.min(extraYears, 3 - currentYears);
+    const coachMult = hasCoachPerk(team.coach, 'CONTRACT_NEGOTIATOR') ? 0.85 : 1.0;
+    const cost =
+      Math.round(
+        getPlayerAnnualSalary(target.rating) * 0.9 * effectiveExtra * coachMult * 10
+      ) / 10;
+
+    if (team.budget < cost - 0.001) {
+      throw new Error(
+        `Not enough budget to extend ${target.ign} ($${cost.toFixed(1)}M required, you have $${team.budget.toFixed(1)}M).`
+      );
+    }
+
+    this.awardBudget(team, -cost);
+    target.contractYearsLeft = Math.min(3, currentYears + effectiveExtra);
+    target.annualSalary = getPlayerAnnualSalary(target.rating);
+    target.wantsTrade = false;
+
+    this.pushNews(
+      room,
+      'TRANSFER',
+      `[SOURCES] ${team.name} extends ${target.ign} for +${effectiveExtra}Y ($${cost.toFixed(1)}M) — now locked for ${target.contractYearsLeft}Y!`
+    );
+    this.addSystemMessage(
+      room,
+      `✍️ ${team.name} extended ${target.ign} (+${effectiveExtra}Y → ${target.contractYearsLeft}Y total) for $${cost.toFixed(1)}M.`
+    );
+    return room;
+  }
+
+  public sendOfferSheet(
+    code: string,
+    playerId: string,
+    targetTeamId: string,
+    targetPlayerId: string,
+    offerAmountM: number,
+    contractYears: 2 | 3
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const allowedPhases = new Set([
+      'SUMMER_REGULAR',
+      'SUMMER_PLAYOFFS',
+      'WORLDS_GROUPS',
+      'WORLDS_KNOCKOUT',
+      'SEASON_SUMMARY',
+      'OFFSEASON_AUCTION',
+    ]);
+    if (!allowedPhases.has(room.phase)) {
+      throw new Error(
+        'Offer sheets can only be sent from Summer Split through the Offseason Auction.'
+      );
+    }
+
+    if (contractYears !== 2 && contractYears !== 3) {
+      throw new Error('Offer sheet contract length must be 2 or 3 years.');
+    }
+
+    const myTeam = this.requireHumanTeam(room, playerId);
+    if (targetTeamId === myTeam.id) {
+      throw new Error('You cannot send an offer sheet to your own team.');
+    }
+    if (!room.humanTeamIds.includes(targetTeamId)) {
+      throw new Error('Offer sheets can only target rival human teams.');
+    }
+
+    const targetTeam = room.teams[targetTeamId];
+    if (!targetTeam) {
+      throw new Error('Target rival team not found.');
+    }
+
+    let targetPlayer: ProPlayer | undefined;
+    for (const r of ROLES) {
+      if (targetTeam.roster[r]?.id === targetPlayerId) {
+        targetPlayer = targetTeam.roster[r];
+        break;
+      }
+    }
+    if (!targetPlayer) {
+      targetPlayer = targetTeam.bench.find((b) => b.id === targetPlayerId);
+    }
+    if (!targetPlayer) {
+      throw new Error('Target player not found on rival team.');
+    }
+
+    if ((targetPlayer.contractYearsLeft ?? 1) > 1) {
+      throw new Error(
+        `${targetPlayer.ign} still has ${targetPlayer.contractYearsLeft} years left — only expiring (1Y) players can receive offer sheets.`
+      );
+    }
+
+    room.offerSheets = room.offerSheets ?? [];
+    const hasPending = room.offerSheets.some(
+      (s) => s.status === 'PENDING' && s.player.id === targetPlayer!.id
+    );
+    if (hasPending) {
+      throw new Error(
+        `There is already a pending offer sheet for ${targetPlayer.ign}.`
+      );
+    }
+
+    const cleanOffer = Math.round(Number(offerAmountM) * 10) / 10;
+    const minOffer =
+      Math.round(getPlayerAnnualSalary(targetPlayer.rating) * 1.3 * 10) / 10;
+    if (!Number.isFinite(cleanOffer) || cleanOffer < minOffer - 0.001) {
+      throw new Error(
+        `Offer sheet must be at least $${minOffer.toFixed(1)}M (1.3x annual salary).`
+      );
+    }
+
+    if (myTeam.budget < cleanOffer - 0.001) {
+      throw new Error(
+        `Not enough budget for this offer sheet ($${cleanOffer.toFixed(1)}M required, you have $${myTeam.budget.toFixed(1)}M).`
+      );
+    }
+
+    const sheet: OfferSheet = {
+      id: uid('os'),
+      fromTeamId: myTeam.id,
+      fromTeamName: myTeam.name,
+      targetTeamId: targetTeam.id,
+      targetTeamName: targetTeam.name,
+      player: clonePlayer(targetPlayer),
+      offerAmountM: cleanOffer,
+      contractYears,
+      status: 'PENDING',
+    };
+    room.offerSheets.unshift(sheet);
+
+    this.pushNews(
+      room,
+      'OFFER_SHEET',
+      `[SOURCES] POISON-PILL OFFER SHEET! ${myTeam.name} tenders $${cleanOffer.toFixed(1)}M (${contractYears}Y) for ${targetTeam.name}'s ${targetPlayer.ign}!`
+    );
+    this.addSystemMessage(
+      room,
+      `💣 ${myTeam.name} sent a $${cleanOffer.toFixed(1)}M (${contractYears}Y) poison-pill offer sheet for ${targetTeam.name}'s ${targetPlayer.ign}!`
+    );
+    return room;
+  }
+
+  public respondOfferSheet(
+    code: string,
+    playerId: string,
+    offerSheetId: string,
+    decision: 'MATCH' | 'LET_WALK'
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const targetTeam = this.requireHumanTeam(room, playerId);
+
+    if (decision !== 'MATCH' && decision !== 'LET_WALK') {
+      throw new Error('Decision must be "MATCH" or "LET_WALK".');
+    }
+
+    room.offerSheets = room.offerSheets ?? [];
+    const sheet = room.offerSheets.find((s) => s.id === offerSheetId);
+    if (!sheet || sheet.status !== 'PENDING') {
+      throw new Error('Pending offer sheet not found.');
+    }
+    if (sheet.targetTeamId !== targetTeam.id) {
+      throw new Error('Only the targeted team owner can respond to this offer sheet.');
+    }
+
+    let starterRole: Role | null = null;
+    let benchIdx = -1;
+    let player: ProPlayer | undefined;
+    for (const r of ROLES) {
+      if (targetTeam.roster[r]?.id === sheet.player.id) {
+        starterRole = r;
+        player = targetTeam.roster[r];
+        break;
+      }
+    }
+    if (!player) {
+      benchIdx = targetTeam.bench.findIndex((b) => b.id === sheet.player.id);
+      if (benchIdx !== -1) {
+        player = targetTeam.bench[benchIdx];
+      }
+    }
+
+    if (!player) {
+      sheet.status = 'EXPIRED';
+      throw new Error(`${sheet.player.ign} is no longer on your roster.`);
+    }
+
+    if (decision === 'MATCH') {
+      if (targetTeam.budget < sheet.offerAmountM - 0.001) {
+        throw new Error(
+          `Not enough budget to match ($${sheet.offerAmountM.toFixed(1)}M required, you have $${targetTeam.budget.toFixed(1)}M).`
+        );
+      }
+      this.awardBudget(targetTeam, -sheet.offerAmountM);
+      player.contractYearsLeft = sheet.contractYears;
+      player.annualSalary = getPlayerAnnualSalary(player.rating);
+      player.wantsTrade = false;
+      sheet.status = 'MATCHED';
+
+      this.pushNews(
+        room,
+        'OFFER_SHEET',
+        `[SOURCES] ${targetTeam.name} MATCHES ${sheet.fromTeamName}'s $${sheet.offerAmountM.toFixed(1)}M offer sheet to retain ${player.ign} (${sheet.contractYears}Y)!`
+      );
+      this.addSystemMessage(
+        room,
+        `🛡️ ${targetTeam.name} matched ${sheet.fromTeamName}'s $${sheet.offerAmountM.toFixed(1)}M offer sheet — ${player.ign} stays (${sheet.contractYears}Y)!`
+      );
+      return room;
+    }
+
+    // LET_WALK -> poach completes
+    const fromTeam = room.teams[sheet.fromTeamId];
+    if (!fromTeam) {
+      sheet.status = 'EXPIRED';
+      throw new Error('Offering team no longer exists.');
+    }
+
+    this.awardBudget(fromTeam, -sheet.offerAmountM);
+
+    // Remove player from targetTeam & promote a bench replacement if available
+    if (starterRole) {
+      delete targetTeam.roster[starterRole];
+      let bestBenchIdx = -1;
+      for (let i = 0; i < targetTeam.bench.length; i++) {
+        if (targetTeam.bench[i].role === starterRole) {
+          if (
+            bestBenchIdx === -1 ||
+            targetTeam.bench[i].rating > targetTeam.bench[bestBenchIdx].rating
+          ) {
+            bestBenchIdx = i;
+          }
+        }
+      }
+      if (bestBenchIdx !== -1) {
+        const [replacement] = targetTeam.bench.splice(bestBenchIdx, 1);
+        targetTeam.roster[starterRole] = replacement;
+      }
+    } else if (benchIdx !== -1) {
+      targetTeam.bench.splice(benchIdx, 1);
+    }
+
+    // Move poached player to fromTeam with new multi-year contract
+    player.contractYearsLeft = sheet.contractYears;
+    player.annualSalary = getPlayerAnnualSalary(player.rating);
+    player.wantsTrade = false;
+
+    const existingStarter = fromTeam.roster[player.role];
+    const dupInOtherRole = ROLES.filter((r) => r !== player!.role).some(
+      (r) => fromTeam.roster[r]?.ign.toLowerCase() === player!.ign.toLowerCase()
+    );
+
+    if (!dupInOtherRole && !existingStarter) {
+      fromTeam.roster[player.role] = player;
+    } else if (
+      !dupInOtherRole &&
+      existingStarter &&
+      player.rating > existingStarter.rating
+    ) {
+      fromTeam.roster[player.role] = player;
+      this.addToBenchIfRoom(fromTeam, existingStarter);
+    } else if (fromTeam.bench.length < 2) {
+      this.addToBenchIfRoom(fromTeam, player);
+    } else if (!dupInOtherRole) {
+      fromTeam.roster[player.role] = player;
+    }
+
+    sheet.status = 'POACHED';
+    this.recalcTeamRating(targetTeam);
+    this.recalcTeamRating(fromTeam);
+    this.refreshPendingMatchesAndStandings(room);
+
+    this.pushNews(
+      room,
+      'OFFER_SHEET',
+      `[BREAKING] OFFER SHEET UNMATCHED — STEAL COMPLETE! ${fromTeam.name} poaches ${player.ign} from ${targetTeam.name} for $${sheet.offerAmountM.toFixed(1)}M!`
+    );
+    this.addSystemMessage(
+      room,
+      `💥 ${fromTeam.name} poached ${player.ign} from ${targetTeam.name} on an unmatched $${sheet.offerAmountM.toFixed(1)}M (${sheet.contractYears}Y) offer sheet!`
+    );
+    return room;
+  }
+
+  public loadDynastySnapshot(
+    playerId: string,
+    playerName: string,
+    snapshot: RoomState
+  ): RoomState {
+    if (
+      !snapshot ||
+      typeof snapshot !== 'object' ||
+      !snapshot.teams ||
+      typeof snapshot.teams !== 'object' ||
+      !Array.isArray(snapshot.humanTeamIds) ||
+      snapshot.humanTeamIds.length < 1
+    ) {
+      throw new Error('Invalid dynasty save snapshot.');
+    }
+
+    const cloned = JSON.parse(JSON.stringify(snapshot)) as RoomState;
+    const code = this.generateRoomCode();
+    const cleanPlayer = playerName.trim().slice(0, 20) || 'Player 1';
+
+    cloned.code = code;
+    cloned.hostPlayerId = playerId;
+    this.hydrateRoomState(cloned);
+
+    const firstHumanId = cloned.humanTeamIds[0];
+    const firstTeam = cloned.teams[firstHumanId];
+    if (!firstTeam) {
+      throw new Error('Dynasty save snapshot is missing its primary human team.');
+    }
+
+    firstTeam.ownerPlayerId = playerId;
+    firstTeam.ownerName = cleanPlayer;
+    firstTeam.connected = true;
+
+    for (let i = 1; i < cloned.humanTeamIds.length; i++) {
+      const other = cloned.teams[cloned.humanTeamIds[i]];
+      if (other) {
+        other.connected = false;
+      }
+    }
+
+    this.rooms.set(code, cloned);
+    this.addSystemMessage(
+      cloned,
+      `💾 Dynasty Snapshot loaded into room ${code} by ${cleanPlayer}!`
+    );
+    this.schedulePersist();
+    return cloned;
   }
 }

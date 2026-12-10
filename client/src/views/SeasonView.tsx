@@ -24,6 +24,7 @@ import {
 import { TeamBadge } from '../components/TeamBadge';
 import { PlayerCard } from '../components/PlayerCard';
 import { RiftMinimap } from '../components/RiftMinimap';
+import { PowerRankingsModal } from '../components/PowerRankingsModal';
 
 interface SeasonViewProps {
   room: RoomState;
@@ -103,6 +104,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 }) => {
   const [inspectTeamId, setInspectTeamId] = useState<string | null>(null);
   const [selectedRoundIdx, setSelectedRoundIdx] = useState<number>(0);
+  const [rankingsOpen, setRankingsOpen] = useState<boolean>(false);
 
   const activeSplit: SplitState | null =
     room.phase === 'SPRING_REGULAR' || room.phase === 'SPRING_PLAYOFFS'
@@ -1243,6 +1245,57 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         })}
       </div>
 
+      {/* Active Patch Meta Banner */}
+      {room.activeMeta && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '10px 16px',
+            marginBottom: 16,
+            borderRadius: 10,
+            background:
+              'linear-gradient(90deg, rgba(168, 85, 247, 0.14) 0%, rgba(10, 200, 185, 0.1) 55%, rgba(8, 15, 28, 0.92) 100%)',
+            border: '1px solid rgba(168, 85, 247, 0.42)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                color: '#e9d5ff',
+                letterSpacing: '0.04em',
+              }}
+            >
+              ⚡ Patch {room.activeMeta.patch} · {room.activeMeta.name}
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                padding: '2px 9px',
+                borderRadius: 999,
+                background: 'rgba(10, 200, 185, 0.16)',
+                border: '1px solid rgba(10, 200, 185, 0.48)',
+                color: '#5eead4',
+                letterSpacing: '0.05em',
+              }}
+            >
+              Featured: {room.activeMeta.featuredRoles.join(', ')}
+            </span>
+          </div>
+          {room.activeMeta.description && (
+            <span style={{ fontSize: 11, color: '#cbd5e1' }}>
+              {room.activeMeta.description}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Stage Action Toolbar */}
       <div
         className="hex-card"
@@ -1289,6 +1342,33 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {(room.phase === 'MSI' || room.phase === 'WORLDS_GROUPS') && room.powerRankings && (
+            <button
+              type="button"
+              onClick={() => setRankingsOpen(true)}
+              style={{
+                padding: '9px 15px',
+                borderRadius: 999,
+                border: '1px solid rgba(168, 85, 247, 0.6)',
+                background:
+                  'linear-gradient(135deg, rgba(168, 85, 247, 0.22) 0%, rgba(250, 204, 21, 0.14) 100%)',
+                color: '#f3e8ff',
+                fontWeight: 800,
+                fontSize: 12,
+                letterSpacing: '0.04em',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                boxShadow: '0 0 18px rgba(168, 85, 247, 0.2)',
+              }}
+            >
+              📊 Global Power Rankings
+              {room.powerRankings.groupOfDeath
+                ? ` · Group ${room.powerRankings.groupOfDeath} of Death`
+                : ''}
+            </button>
+          )}
           {stageMeta.canAdvance ? (
             <button
               type="button"
@@ -1951,6 +2031,113 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               </button>
             </div>
 
+            {/* Head Coach & Season Sponsor Strip */}
+            {(inspectTeam.coach || inspectTeam.sponsor) && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                  marginBottom: 14,
+                }}
+              >
+                {inspectTeam.coach && (
+                  <div
+                    style={{
+                      flex: '1 1 240px',
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(10, 200, 185, 0.08)',
+                      border: `1px solid ${inspectTeam.coach.accentColor || 'rgba(10, 200, 185, 0.4)'}66`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: '#94a3b8', letterSpacing: '0.08em' }}>
+                        HEAD COACH
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: '#f0e6d2' }}>
+                        {inspectTeam.coach.name}
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: 999,
+                        background: 'rgba(10, 200, 185, 0.14)',
+                        border: '1px solid rgba(10, 200, 185, 0.4)',
+                        color: '#5eead4',
+                      }}
+                    >
+                      {inspectTeam.coach.perkLabel}
+                    </span>
+                  </div>
+                )}
+
+                {inspectTeam.sponsor && (
+                  <div
+                    style={{
+                      flex: '1 1 240px',
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(200, 170, 110, 0.08)',
+                      border: '1px solid rgba(200, 170, 110, 0.35)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: '#94a3b8', letterSpacing: '0.08em' }}>
+                        SEASON SPONSOR
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: '#f5dfa4' }}>
+                        {inspectTeam.sponsor.name}
+                      </div>
+                      <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                        {inspectTeam.sponsor.goalLabel} (+${inspectTeam.sponsor.payoutM}M)
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 900,
+                        letterSpacing: '0.08em',
+                        padding: '3px 8px',
+                        borderRadius: 999,
+                        background:
+                          inspectTeam.sponsor.status === 'PAID'
+                            ? 'rgba(16, 185, 129, 0.2)'
+                            : inspectTeam.sponsor.status === 'FAILED'
+                              ? 'rgba(239, 68, 68, 0.2)'
+                              : 'rgba(250, 204, 21, 0.16)',
+                        border:
+                          inspectTeam.sponsor.status === 'PAID'
+                            ? '1px solid rgba(52, 211, 153, 0.55)'
+                            : inspectTeam.sponsor.status === 'FAILED'
+                              ? '1px solid rgba(248, 113, 113, 0.55)'
+                              : '1px solid rgba(250, 204, 21, 0.5)',
+                        color:
+                          inspectTeam.sponsor.status === 'PAID'
+                            ? '#6ee7b7'
+                            : inspectTeam.sponsor.status === 'FAILED'
+                              ? '#fca5a5'
+                              : '#fef08a',
+                      }}
+                    >
+                      {inspectTeam.sponsor.status}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Complete Rating Breakdown Bar */}
             {(() => {
               const inspectFormBonus = getFormBonus(inspectTeam);
@@ -2242,6 +2429,11 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* GLOBAL POWER RANKINGS MODAL */}
+      {rankingsOpen && room.powerRankings && (
+        <PowerRankingsModal room={room} onClose={() => setRankingsOpen(false)} />
       )}
     </div>
   );

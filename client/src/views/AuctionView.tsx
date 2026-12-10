@@ -371,6 +371,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
       {!auction.resolved && (
         <>
           <div
+            className="wm-auction-grid"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
@@ -734,6 +735,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
       {auction.resolved && (
         <>
           <div
+            className="wm-auction-grid"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',

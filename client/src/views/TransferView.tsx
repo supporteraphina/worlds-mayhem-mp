@@ -574,27 +574,72 @@ export const TransferView: React.FC<TransferViewProps> = ({
             : 'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(200, 170, 110, 0.16) 55%, rgba(16, 27, 46, 0.96) 100%)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-          <ArrowRightLeft size={22} color={isPreSpring ? '#0ac8b9' : '#facc15'} />
-          <h1
-            style={{
-              margin: 0,
-              fontFamily: "'Cinzel', serif",
-              fontSize: 'clamp(18px, 2.4vw, 24px)',
-              fontWeight: 800,
-              letterSpacing: '0.07em',
-              color: '#f0e6d2',
-            }}
-          >
-            {isPreSpring
-              ? 'PRE-SPRING TRANSFER MARKET · 5 PLAYER OPTIONS'
-              : 'POST-MSI / PRE-SUMMER TRANSFER WINDOW · 5 OPTIONS'}
-          </h1>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 6,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <ArrowRightLeft size={22} color={isPreSpring ? '#0ac8b9' : '#facc15'} />
+            <h1
+              style={{
+                margin: 0,
+                fontFamily: "'Cinzel', serif",
+                fontSize: 'clamp(18px, 2.4vw, 24px)',
+                fontWeight: 800,
+                letterSpacing: '0.07em',
+                color: '#f0e6d2',
+              }}
+            >
+              {isPreSpring
+                ? 'PRE-SPRING TRANSFER MARKET · 5 PLAYER OPTIONS'
+                : 'POST-MSI / PRE-SUMMER TRANSFER WINDOW · 5 OPTIONS'}
+            </h1>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                padding: '4px 11px',
+                borderRadius: 999,
+                background: 'rgba(16, 185, 129, 0.15)',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                color: '#6ee7b7',
+              }}
+            >
+              Budget: ${myTeam.budget.toFixed(1)}M
+            </span>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                padding: '4px 11px',
+                borderRadius: 999,
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#bae6fd',
+              }}
+            >
+              Bench: {myTeam.bench.length}/2
+            </span>
+          </div>
         </div>
         <div style={{ fontSize: 13, color: '#cbd5e1' }}>
           {isPreSpring
             ? "Pick 1 starter to upgrade from the league's other RNG-drafted teams (5 options) — or keep your roster."
             : 'Upgrade 1 slot before Summer Split! Spin 5 Worlds Teams (Worlds Mayhem style) or poach from 5 League Players.'}
+        </div>
+        <div style={{ fontSize: 12, color: '#93c5fd', marginTop: 6 }}>
+          {myTeam.bench.length < 2
+            ? `Open bench space (${2 - myTeam.bench.length} slot${2 - myTeam.bench.length === 1 ? '' : 's'} free): replaced starters during Worlds Spin swaps will automatically move to your bench.`
+            : 'Your bench is currently full (2/2) — replaced starters during Worlds Spin swaps will be released unless you free a bench slot first.'}
         </div>
       </div>
 

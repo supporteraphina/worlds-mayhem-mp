@@ -23,12 +23,14 @@ export type GamePhase =
   | 'SPRING_REGULAR'
   | 'SPRING_PLAYOFFS'
   | 'MSI'
+  | 'PRE_SUMMER_AUCTION'
   | 'PRE_SUMMER_TRANSFER'
   | 'SUMMER_REGULAR'
   | 'SUMMER_PLAYOFFS'
   | 'WORLDS_GROUPS'
   | 'WORLDS_KNOCKOUT'
-  | 'SEASON_SUMMARY';
+  | 'SEASON_SUMMARY'
+  | 'OFFSEASON';
 
 export type LogoIconId =
   | 'dragon'
@@ -64,7 +66,14 @@ export interface ProPlayer {
   teamName: string;
   teamShort: string;
   region: Region;
-  rating: number; // 58 - 99, year-specific
+  rating: number; // 58 - 99, year-specific + dynamicDelta
+  baseRating?: number; // original historical rating before dynamic progression
+  dynamicDelta?: number; // cumulative +/- rating change from MVP runs, slumps, aging, prospects
+  seasonsPlayed?: number; // seasons played in this dynasty
+  isProspect?: boolean; // academy prospect that grows fast across years
+  wantsTrade?: boolean; // player is unhappy and wants out
+  careerTitles?: number;
+  careerMvps?: number;
   primaryColor: string;
   accentColor: string;
   accolade?: string; // e.g. "Worlds Champion", "Worlds MVP", "Finalist"
@@ -128,6 +137,93 @@ export interface PreSummerTransferState {
   swappedOut?: ProPlayer;
 }
 
+export type GmDilemmaType =
+  | 'TRADE_REQUEST'
+  | 'BOOTCAMP'
+  | 'ACADEMY_PROSPECT'
+  | 'EGO_CLASH';
+
+export interface GmDilemma {
+  id: string;
+  type: GmDilemmaType;
+  title: string;
+  description: string;
+  playerId?: string;
+  playerIgn?: string;
+  prospectPlayer?: ProPlayer;
+  tradeOfferPlayer?: ProPlayer;
+  choiceA: {
+    label: string;
+    detail: string;
+    cost?: number;
+  };
+  choiceB: {
+    label: string;
+    detail: string;
+    cost?: number;
+  };
+  resolved?: boolean;
+  outcomeText?: string;
+}
+
+export interface AuctionResultItem {
+  player: ProPlayer;
+  winnerTeamId: string | null;
+  winnerTeamName?: string;
+  winningBid: number;
+  allBids: Array<{ teamId: string; teamName: string; amount: number }>;
+}
+
+export interface PreSummerAuctionState {
+  candidates: ProPlayer[]; // 4 shared free-agent stars
+  bidsByTeam: Record<string, Record<string, number>>; // teamId -> { [playerId]: bidAmountM }
+  lockedTeamIds: string[];
+  resolved: boolean;
+  results: AuctionResultItem[];
+}
+
+export interface HallOfFameEntry {
+  id: string;
+  playerId: string;
+  ign: string;
+  year: number;
+  role: Role;
+  teamShort: string;
+  teamName: string;
+  peakOvr: number;
+  seasonsPlayed: number;
+  titles: number;
+  mvps: number;
+  retiredInYear: number;
+  orgName: string;
+}
+
+export interface OffseasonTeamState {
+  status: 'KEEPERS' | 'REDRAFT' | 'DONE';
+  maxKeepers: number; // 3 core players
+  keptPlayerIds: string[];
+  retiredPlayers: HallOfFameEntry[];
+  progressionNotes: string[];
+  currentOffer: DraftRoundOffer | null;
+  rerollsLeft: number;
+}
+
+export interface DynastySeasonRecord {
+  seasonYear: number;
+  homeLeague: HomeLeague;
+  springChampId: string | null;
+  springChampName: string | null;
+  msiChampId: string | null;
+  msiChampName: string | null;
+  summerChampId: string | null;
+  summerChampName: string | null;
+  worldsChampId: string | null;
+  worldsChampName: string | null;
+  goldenRoadTeamId: string | null;
+  seasonMvpIgn?: string;
+  worldsMvpIgn?: string;
+}
+
 export interface CompetitorTeam {
   id: string;
   name: string;
@@ -139,6 +235,8 @@ export interface CompetitorTeam {
   ownerName?: string;
   connected?: boolean;
   roster: Partial<Record<Role, ProPlayer>>;
+  bench: ProPlayer[]; // up to 2 bench players
+  budget: number; // in $M (e.g. 10.0 = $10.0M), everyone starts equal at 10.0
   rating: TeamRatingBreakdown;
   // Draft state (for human teams)
   draftRound: number; // 1..5, 6 when done
@@ -147,9 +245,20 @@ export interface CompetitorTeam {
   // Transfer states
   preSpringTransfer: PreSpringTransferState;
   preSummerTransfer: PreSummerTransferState;
+  // Interactive GM Dilemmas & Offseason Dynasty
+  activeDilemma: GmDilemma | null;
+  dilemmaHistory: string[];
+  offseason?: OffseasonTeamState;
   // Season stats tracking
   mvpPoints: Record<string, number>; // player.id -> points
   titles: string[];
+  dynastyTitles: {
+    spring: number;
+    msi: number;
+    summer: number;
+    worlds: number;
+    goldenRoads: number;
+  };
   // Dynamic Hot Streaks & Roster Continuity / Cohesion
   formBonus?: number;
   formNotes?: string[];
@@ -295,6 +404,7 @@ export interface RoomState {
   code: string;
   hostPlayerId: string;
   phase: GamePhase;
+  seasonYear: number; // 1, 2, 3...
   settings: RoomSettings;
   teams: Record<string, CompetitorTeam>; // all active teams (human + home league AI + international AI)
   homeLeagueTeamIds: string[]; // 8 teams in the home league
@@ -303,9 +413,12 @@ export interface RoomState {
   msi: MsiState | null;
   summer: SplitState | null;
   worlds: WorldsState | null;
+  auction: PreSummerAuctionState | null;
   activeMatchId: string | null; // Live match currently being watched by the room
   activeMatchRevealStep: number; // for synchronized replay / pacing
   h2hRecords: H2HRecord[];
+  dynastyHistory: DynastySeasonRecord[];
+  hallOfFame: HallOfFameEntry[];
   seasonAwards?: {
     springChampId: string | null;
     msiChampId: string | null;

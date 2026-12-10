@@ -519,6 +519,206 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'bench:swapStarter',
+    (
+      payload: { code: string; playerId: string; benchPlayerId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.swapBenchStarter(
+            payload.code,
+            payload.playerId,
+            payload.benchPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'bench:release',
+    (
+      payload: { code: string; playerId: string; benchPlayerId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.releaseBenchPlayer(
+            payload.code,
+            payload.playerId,
+            payload.benchPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'dilemma:resolve',
+    (
+      payload: { code: string; playerId: string; choice: 'A' | 'B' },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.resolveDilemma(
+            payload.code,
+            payload.playerId,
+            payload.choice
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'auction:submitBids',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        bids: Record<string, number>;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.submitAuctionBids(
+            payload.code,
+            payload.playerId,
+            payload.bids
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'auction:continue',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.continueFromAuction(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'dynasty:startOffseason',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.startOffseason(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offseason:confirmKeepers',
+    (
+      payload: { code: string; playerId: string; keptPlayerIds: string[] },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.offseasonConfirmKeepers(
+            payload.code,
+            payload.playerId,
+            payload.keptPlayerIds
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offseason:spin',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.offseasonSpin(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offseason:reroll',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.offseasonReroll(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offseason:selectTeam',
+    (
+      payload: { code: string; playerId: string; historicalTeamId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.offseasonSelectTeam(
+            payload.code,
+            payload.playerId,
+            payload.historicalTeamId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offseason:pickPlayer',
+    (payload: { code: string; playerId: string; role: Role }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.offseasonPickPlayer(
+            payload.code,
+            payload.playerId,
+            payload.role
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
     'chat:send',
     (payload: { code: string; playerId: string; text: string }, ack?: AckFn) => {
       handleAction(

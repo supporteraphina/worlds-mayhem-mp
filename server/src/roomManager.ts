@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  AuctionResultItem,
   CompetitorTeam,
+  GmDilemma,
+  HallOfFameEntry,
   HOME_LEAGUES,
   HistoricalTeam,
   HomeLeague,
@@ -22,6 +25,7 @@ import {
 } from '../../shared/types.js';
 import { DEFAULT_HUMAN_LOGOS, LOGO_ICONS } from '../../shared/logos.js';
 import {
+  ALL_PLAYERS,
   HISTORICAL_TEAMS,
   PLAYERS_BY_ROLE,
 } from '../../shared/playersDb.js';
@@ -52,6 +56,30 @@ function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}${Date.now()
     .toString(36)
     .slice(-4)}`;
+}
+
+function clonePlayer(p: ProPlayer): ProPlayer {
+  return {
+    ...p,
+    baseRating: p.baseRating ?? p.rating,
+    dynamicDelta: p.dynamicDelta ?? 0,
+    seasonsPlayed: p.seasonsPlayed ?? 0,
+    careerTitles: p.careerTitles ?? 0,
+    careerMvps: p.careerMvps ?? 0,
+  };
+}
+
+function adjustPlayerRating(player: ProPlayer, delta: number): number {
+  player.baseRating = player.baseRating ?? player.rating;
+  const prev = player.rating;
+  const nextRating = Math.max(58, Math.min(99, player.rating + delta));
+  player.dynamicDelta = nextRating - player.baseRating;
+  player.rating = nextRating;
+  return nextRating - prev;
+}
+
+function defaultDynastyTitles() {
+  return { spring: 0, msi: 0, summer: 0, worlds: 0, goldenRoads: 0 };
 }
 
 export function deriveTeamTag(teamName: string): string {
@@ -311,7 +339,19 @@ export class RoomManager {
       const cutoff = Date.now() - 24 * 60 * 60 * 1000;
       for (const entry of parsed.rooms ?? []) {
         if (entry?.state?.code && entry.savedAt > cutoff) {
-          this.rooms.set(entry.state.code, entry.state);
+          const st = entry.state;
+          st.seasonYear = st.seasonYear ?? 1;
+          st.auction = st.auction ?? null;
+          st.dynastyHistory = st.dynastyHistory ?? [];
+          st.hallOfFame = st.hallOfFame ?? [];
+          for (const t of Object.values(st.teams ?? {})) {
+            t.bench = t.bench ?? [];
+            t.budget = typeof t.budget === 'number' ? t.budget : 10.0;
+            t.activeDilemma = t.activeDilemma ?? null;
+            t.dilemmaHistory = t.dilemmaHistory ?? [];
+            t.dynastyTitles = t.dynastyTitles ?? defaultDynastyTitles();
+          }
+          this.rooms.set(st.code, st);
         }
       }
       if (this.rooms.size > 0) {
@@ -661,6 +701,339 @@ export class RoomManager {
     }
   }
 
+  private awardBudget(team: CompetitorTeam, amountM: number): void {
+    team.budget = Math.max(0, Math.round((team.budget + amountM) * 10) / 10);
+  }
+
+  private addToBenchIfRoom(
+    team: CompetitorTeam,
+    outgoing: ProPlayer | undefined
+  ): boolean {
+    if (!outgoing) return false;
+    if (team.bench.length >= 2) return false;
+    const dup = team.bench.some(
+      (b) => b.ign.toLowerCase() === outgoing.ign.toLowerCase()
+    );
+    if (dup) return false;
+    team.bench.push(outgoing);
+    return true;
+  }
+
+  private applyRegularSeasonDynamicRatings(
+    room: RoomState,
+    split: SplitState
+  ): void {
+    const scoreByKey = new Map<
+      string,
+      { teamId: string; playerId: string; points: number }
+    >();
+
+    const addPoints = (teamId: string, playerId: string, pts: number) => {
+      const key = `${teamId}::${playerId}`;
+      const existing = scoreByKey.get(key);
+      if (existing) {
+        existing.points += pts;
+      } else {
+        scoreByKey.set(key, { teamId, playerId, points: pts });
+      }
+    };
+
+    for (const rd of split.schedule) {
+      for (const m of rd) {
+        if (m.status !== 'COMPLETED') continue;
+        for (const g of m.games) {
+          addPoints(g.mvpTeamId, g.mvpPlayerId, 1);
+        }
+        if (m.mvpPlayer) {
+          addPoints(m.mvpPlayer.teamId, m.mvpPlayer.id, 1);
+        }
+      }
+    }
+
+    const sortedEntries = Array.from(scoreByKey.values())
+      .filter((e) => room.homeLeagueTeamIds.includes(e.teamId))
+      .sort((a, b) => {
+        if (b.points !== a.points) return b.points - a.points;
+        const pA = Object.values(room.teams[a.teamId]?.roster ?? {}).find(
+          (p) => p && p.id === a.playerId
+        );
+        const pB = Object.values(room.teams[b.teamId]?.roster ?? {}).find(
+          (p) => p && p.id === b.playerId
+        );
+        return (pB?.rating ?? 0) - (pA?.rating ?? 0);
+      });
+
+    const boostedKeys = new Set<string>();
+    const top2 = sortedEntries.slice(0, 2);
+    const highScorers = sortedEntries.filter((e) => e.points >= 3);
+    const boostedNotes: string[] = [];
+
+    for (const entry of [...top2, ...highScorers]) {
+      const key = `${entry.teamId}::${entry.playerId}`;
+      if (boostedKeys.has(key)) continue;
+      boostedKeys.add(key);
+
+      const team = room.teams[entry.teamId];
+      if (!team) continue;
+      const player = Object.values(team.roster).find(
+        (p) => p && p.id === entry.playerId
+      );
+      if (!player) continue;
+
+      const delta = adjustPlayerRating(player, 1);
+      player.careerMvps = (player.careerMvps ?? 0) + 1;
+      this.recalcTeamRating(team);
+      if (team.isHuman && delta > 0) {
+        boostedNotes.push(`${player.ign} (${team.tag}) +1 OVR`);
+      }
+    }
+
+    // Bottom-2 teams with <= 2 wins: 40% chance a random starter dips -1 OVR
+    const bottom2 = split.standings.slice(-2);
+    for (const row of bottom2) {
+      if (row.wins > 2) continue;
+      if (Math.random() >= 0.4) continue;
+      const team = room.teams[row.teamId];
+      if (!team) continue;
+      const starters = ROLES.map((r) => team.roster[r]).filter(
+        (p): p is ProPlayer => Boolean(p)
+      );
+      if (starters.length === 0) continue;
+      const victim = starters[Math.floor(Math.random() * starters.length)];
+      const delta = adjustPlayerRating(victim, -1);
+      this.recalcTeamRating(team);
+      if (team.isHuman && delta < 0) {
+        this.addSystemMessage(
+          room,
+          `📉 Slump: ${victim.ign} (${team.name}) dipped -1 OVR (${victim.rating}) after a rough split.`
+        );
+      }
+    }
+
+    if (boostedNotes.length > 0) {
+      this.addSystemMessage(
+        room,
+        `⭐ Split MVP Surge: ${boostedNotes.join(', ')}!`
+      );
+    }
+
+    this.refreshPendingMatchesAndStandings(room);
+  }
+
+  private applyChampionshipDynamicRatings(
+    room: RoomState,
+    champTeam: CompetitorTeam | undefined,
+    finalsMatch: MatchSeries
+  ): void {
+    if (!champTeam) return;
+    for (const role of ROLES) {
+      const p = champTeam.roster[role];
+      if (p) {
+        p.careerTitles = (p.careerTitles ?? 0) + 1;
+      }
+    }
+    if (finalsMatch.mvpPlayer && finalsMatch.mvpPlayer.teamId === champTeam.id) {
+      const mvpPlayer = Object.values(champTeam.roster).find(
+        (p) => p && p.id === finalsMatch.mvpPlayer?.id
+      );
+      if (mvpPlayer) {
+        const delta = adjustPlayerRating(mvpPlayer, 1);
+        mvpPlayer.careerMvps = (mvpPlayer.careerMvps ?? 0) + 1;
+        if (champTeam.isHuman && delta > 0) {
+          this.addSystemMessage(
+            room,
+            `🏆 Finals MVP ${mvpPlayer.ign} (${champTeam.tag}) surged +1 OVR → ${mvpPlayer.rating}!`
+          );
+        }
+      }
+    }
+    this.recalcTeamRating(champTeam);
+    this.refreshPendingMatchesAndStandings(room);
+  }
+
+  private maybeTriggerDilemma(
+    room: RoomState,
+    team: CompetitorTeam,
+    stage: 'SPRING_MID' | 'SUMMER_MID' | 'POST_MSI'
+  ): void {
+    if (!team.isHuman) return;
+    if (team.activeDilemma && !team.activeDilemma.resolved) return;
+
+    const starters = ROLES.map((r) => team.roster[r]).filter(
+      (p): p is ProPlayer => Boolean(p)
+    );
+    if (starters.length === 0) return;
+
+    const split = stage === 'SUMMER_MID' ? room.summer : room.spring;
+    const row = split?.standings.find((s) => s.teamId === team.id);
+    const currentWins = row?.wins ?? 0;
+
+    const sortedByOvrDesc = [...starters].sort((a, b) => b.rating - a.rating);
+    const highestStarter = sortedByOvrDesc[0];
+    const lowestStarter = sortedByOvrDesc[sortedByOvrDesc.length - 1];
+
+    const eliteCount = starters.filter((p) => p.rating >= 92).length;
+    const canTradeRequest =
+      (stage === 'POST_MSI' && !team.madeSpringPlayoffs) ||
+      ((stage === 'SPRING_MID' || stage === 'SUMMER_MID') && currentWins <= 3);
+    const canEgoClash = eliteCount >= 2 && starters.length >= 2;
+
+    const teamIgns = new Set<string>([
+      ...starters.map((p) => p.ign.toLowerCase()),
+      ...team.bench.map((p) => p.ign.toLowerCase()),
+    ]);
+    const usedIds = this.getUsedPlayerIds(room);
+
+    const buildTradeRequest = (): GmDilemma | null => {
+      const star = highestStarter;
+      const rolePool = PLAYERS_BY_ROLE[star.role].filter(
+        (p) =>
+          !usedIds.has(p.id) &&
+          !teamIgns.has(p.ign.toLowerCase()) &&
+          Math.abs(p.rating - star.rating) <= 4
+      );
+      const fallbackPool = PLAYERS_BY_ROLE[star.role].filter(
+        (p) => !teamIgns.has(p.ign.toLowerCase()) && p.id !== star.id
+      );
+      const pool = rolePool.length > 0 ? rolePool : fallbackPool;
+      if (pool.length === 0) return null;
+
+      const offer = clonePlayer(pool[Math.floor(Math.random() * pool.length)]);
+      star.wantsTrade = true;
+
+      return {
+        id: uid('dil'),
+        type: 'TRADE_REQUEST',
+        title: `Trade Request: ${star.ign} Wants Out`,
+        description: `${star.ign} (${star.rating} OVR) is frustrated with the team's form and requested a trade. A rival org offered ${offer.ign} '${String(offer.year).slice(-2)} (${offer.rating} OVR) + $2.0M cash.`,
+        playerId: star.id,
+        playerIgn: star.ign,
+        tradeOfferPlayer: offer,
+        choiceA: {
+          label: 'Honor Trade',
+          detail: `Swap ${star.ign} for ${offer.ign} (${offer.rating} OVR) + $2.0M cash`,
+          cost: 0,
+        },
+        choiceB: {
+          label: 'Convince to Stay',
+          detail:
+            'Pay $1.5M loyalty bonus to keep them happy (or -2 OVR morale if unaffordable)',
+          cost: 1.5,
+        },
+      };
+    };
+
+    const buildEgoClash = (): GmDilemma => ({
+      id: uid('dil'),
+      type: 'EGO_CLASH',
+      title: 'Superstar Ego Clash',
+      description: `Multiple 92+ OVR superstars on ${team.name} are clashing over draft priority and carry resources.`,
+      playerId: highestStarter.id,
+      playerIgn: highestStarter.ign,
+      choiceA: {
+        label: 'Back Primary Carry',
+        detail: `${highestStarter.ign} +1 OVR, ${lowestStarter.ign} -1 OVR`,
+        cost: 0,
+      },
+      choiceB: {
+        label: 'Team Mediation',
+        detail: 'Spend $1.0M for +0.3 Cohesion and keep everyone focused',
+        cost: 1.0,
+      },
+    });
+
+    const buildBootcamp = (): GmDilemma => ({
+      id: uid('dil'),
+      type: 'BOOTCAMP',
+      title: 'Emergency Korea Bootcamp',
+      description: `An opportunity opened for an intensive Seoul scrim block. It will sharpen ${lowestStarter.ign} and fire up the whole roster.`,
+      playerId: lowestStarter.id,
+      playerIgn: lowestStarter.ign,
+      choiceA: {
+        label: 'Fund Korea Bootcamp',
+        detail: `Spend $2.0M: 🔥 In Form (+1.0) & ${lowestStarter.ign} +1 OVR`,
+        cost: 2.0,
+      },
+      choiceB: {
+        label: 'Stay Home',
+        detail: 'Save $2.0M and gain +0.3 Cohesion',
+        cost: 0,
+      },
+    });
+
+    const buildAcademyProspect = (): GmDilemma => {
+      const role = ROLES[Math.floor(Math.random() * ROLES.length)];
+      const candidates = PLAYERS_BY_ROLE[role].filter(
+        (p) => !usedIds.has(p.id) && !teamIgns.has(p.ign.toLowerCase())
+      );
+      const base =
+        candidates.length > 0
+          ? candidates[Math.floor(Math.random() * candidates.length)]
+          : PLAYERS_BY_ROLE[role][
+              Math.floor(Math.random() * PLAYERS_BY_ROLE[role].length)
+            ];
+      const prospectRating = 81 + Math.floor(Math.random() * 4); // 81-84
+      const prospect: ProPlayer = {
+        ...clonePlayer(base),
+        id: `prospect-${uid('p')}`,
+        rating: prospectRating,
+        baseRating: prospectRating,
+        dynamicDelta: 0,
+        seasonsPlayed: 0,
+        isProspect: true,
+        accolade: 'Academy Wonderkid',
+      };
+
+      return {
+        id: uid('dil'),
+        type: 'ACADEMY_PROSPECT',
+        title: `Academy Wonderkid: ${prospect.ign}`,
+        description: `Your scouts uncovered a generational ${prospect.role} prospect (${prospect.ign}, ${prospect.rating} OVR) who grows +2 to +3 OVR every Dynasty year!`,
+        playerId: prospect.id,
+        playerIgn: prospect.ign,
+        prospectPlayer: prospect,
+        choiceA: {
+          label: 'Promote to Bench',
+          detail: `Sign ${prospect.ign} (${prospect.role}, ${prospect.rating} OVR) to your Bench`,
+          cost: 0,
+        },
+        choiceB: {
+          label: 'Sell Contract',
+          detail: 'Sell prospect rights for +$2.5M to your budget',
+          cost: 0,
+        },
+      };
+    };
+
+    let dilemma: GmDilemma | null = null;
+    const roll = Math.random();
+    if (canTradeRequest && roll < 0.55) {
+      dilemma = buildTradeRequest();
+    } else if (canEgoClash && roll < 0.45) {
+      dilemma = buildEgoClash();
+    }
+
+    if (!dilemma) {
+      const options: Array<() => GmDilemma | null> = [
+        buildBootcamp,
+        buildAcademyProspect,
+      ];
+      if (canTradeRequest) options.push(buildTradeRequest);
+      if (canEgoClash) options.push(buildEgoClash);
+      dilemma = options[Math.floor(Math.random() * options.length)]();
+    }
+
+    if (!dilemma) {
+      dilemma = buildBootcamp();
+    }
+
+    team.activeDilemma = dilemma;
+    this.addSystemMessage(
+      room,
+      `📋 GM Dilemma for ${team.name}: ${dilemma.title}`
+    );
+  }
+
   public createRoom(
     playerId: string,
     playerName: string,
@@ -684,14 +1057,19 @@ export class RoomManager {
       ownerName: cleanPlayer,
       connected: true,
       roster: {},
+      bench: [],
+      budget: 10.0,
       rating: calculateTeamRating({}),
       draftRound: 1,
       rerollsLeft: 3,
       currentDraftOffer: null,
       preSpringTransfer: defaultPreSpringState(),
       preSummerTransfer: defaultPreSummerState(),
+      activeDilemma: null,
+      dilemmaHistory: [],
       mvpPoints: {},
       titles: [],
+      dynastyTitles: defaultDynastyTitles(),
       formBonus: 0,
       formNotes: [],
       cohesionBonus: 0,
@@ -710,6 +1088,7 @@ export class RoomManager {
       code,
       hostPlayerId: playerId,
       phase: 'LOBBY',
+      seasonYear: 1,
       settings: {
         homeLeague: 'LEC',
         rerollsPerPlayer: 3,
@@ -724,9 +1103,12 @@ export class RoomManager {
       msi: null,
       summer: null,
       worlds: null,
+      auction: null,
       activeMatchId: null,
       activeMatchRevealStep: 0,
       h2hRecords: [],
+      dynastyHistory: [],
+      hallOfFame: [],
       chatLog: [],
     };
 
@@ -779,14 +1161,19 @@ export class RoomManager {
       ownerName: cleanPlayer,
       connected: true,
       roster: {},
+      bench: [],
+      budget: 10.0,
       rating: calculateTeamRating({}),
       draftRound: 1,
       rerollsLeft: room.settings.rerollsPerPlayer,
       currentDraftOffer: null,
       preSpringTransfer: defaultPreSpringState(),
       preSummerTransfer: defaultPreSummerState(),
+      activeDilemma: null,
+      dilemmaHistory: [],
       mvpPoints: {},
       titles: [],
+      dynastyTitles: defaultDynastyTitles(),
       formBonus: 0,
       formNotes: [],
       cohesionBonus: 0,
@@ -951,6 +1338,12 @@ export class RoomManager {
       if (!team) continue;
       team.region = room.settings.homeLeague;
       team.roster = {};
+      team.bench = [];
+      team.budget = 10.0;
+      team.activeDilemma = null;
+      team.dilemmaHistory = [];
+      team.offseason = undefined;
+      team.dynastyTitles = defaultDynastyTitles();
       this.resetDynamicTeamState(team);
       this.recalcTeamRating(team);
       team.draftRound = 1;
@@ -965,13 +1358,17 @@ export class RoomManager {
 
     room.teams = cleanTeams;
     room.homeLeagueTeamIds = [...room.humanTeamIds];
+    room.seasonYear = 1;
     room.spring = null;
     room.msi = null;
     room.summer = null;
     room.worlds = null;
+    room.auction = null;
     room.activeMatchId = null;
     room.activeMatchRevealStep = 0;
     room.h2hRecords = [];
+    room.dynastyHistory = [];
+    room.hallOfFame = [];
     room.seasonAwards = undefined;
     room.phase = 'DRAFT';
 
@@ -1160,7 +1557,7 @@ export class RoomManager {
       throw new Error('Selected team not found in current offer.');
     }
 
-    const player = selectedTeam.players[role];
+    const player = clonePlayer(selectedTeam.players[role]);
     const duplicateIgn = Object.values(team.roster).some(
       (p) => p && p.ign.toLowerCase() === player.ign.toLowerCase()
     );
@@ -1189,6 +1586,9 @@ export class RoomManager {
     for (const team of Object.values(room.teams)) {
       for (const p of Object.values(team.roster)) {
         if (p) used.add(p.id);
+      }
+      for (const b of team.bench ?? []) {
+        if (b) used.add(b.id);
       }
     }
     return used;
@@ -1236,7 +1636,7 @@ export class RoomManager {
         chosen = candidates[Math.floor(Math.random() * candidates.length)];
       }
 
-      roster[role] = chosen;
+      roster[role] = clonePlayer(chosen);
       teamIgns.add(chosen.ign.toLowerCase());
       usedPlayerIds.add(chosen.id);
     }
@@ -1259,6 +1659,8 @@ export class RoomManager {
       region: org.region,
       isHuman: false,
       roster,
+      bench: [],
+      budget: 10.0,
       rating: calculateTeamRating({}),
       draftRound: 6,
       rerollsLeft: 0,
@@ -1272,8 +1674,11 @@ export class RoomManager {
         targetRole: null,
         playerOptions: [],
       },
+      activeDilemma: null,
+      dilemmaHistory: [],
       mvpPoints: {},
       titles: [],
+      dynastyTitles: defaultDynastyTitles(),
       formBonus: 0,
       formNotes: [],
       cohesionBonus: 0,
@@ -1484,7 +1889,9 @@ export class RoomManager {
       }
 
       const swappedOut = team.roster[targetRole];
-      const swappedIn = option.player;
+      const swappedIn = option.sourceTeamId
+        ? option.player
+        : clonePlayer(option.player);
       team.roster[targetRole] = swappedIn;
       team.keptRosterPreSpring = false;
       this.recomputeCohesion(team);
@@ -1500,6 +1907,8 @@ export class RoomManager {
           sourceTeam.roster[targetRole] = swappedOut;
           this.recalcTeamRating(sourceTeam);
         }
+      } else {
+        this.addToBenchIfRoom(team, swappedOut);
       }
 
       team.preSpringTransfer = {
@@ -1677,7 +2086,7 @@ export class RoomManager {
       throw new Error('Selected team not found.');
     }
 
-    const incoming = selectedTeam.players[role];
+    const incoming = clonePlayer(selectedTeam.players[role]);
     const duplicateInOtherRole = ROLES.filter((r) => r !== role).some(
       (r) => team.roster[r]?.ign.toLowerCase() === incoming.ign.toLowerCase()
     );
@@ -1687,6 +2096,7 @@ export class RoomManager {
 
     const swappedOut = team.roster[role];
     team.roster[role] = incoming;
+    this.addToBenchIfRoom(team, swappedOut);
     team.keptRosterPreSummer = false;
     this.recomputeCohesion(team);
 
@@ -1777,7 +2187,9 @@ export class RoomManager {
       }
 
       const swappedOut = team.roster[targetRole];
-      const swappedIn = option.player;
+      const swappedIn = option.sourceTeamId
+        ? option.player
+        : clonePlayer(option.player);
       team.roster[targetRole] = swappedIn;
       team.keptRosterPreSummer = false;
       this.recomputeCohesion(team);
@@ -1793,6 +2205,8 @@ export class RoomManager {
           sourceTeam.roster[targetRole] = swappedOut;
           this.recalcTeamRating(sourceTeam);
         }
+      } else {
+        this.addToBenchIfRoom(team, swappedOut);
       }
 
       team.preSummerTransfer = {
@@ -1900,6 +2314,18 @@ export class RoomManager {
           sp.schedule[r][idx] = completed;
           sp.standings = applyMatchToStandings(sp.standings, completed, room.teams);
           this.recordMvpAndH2H(room, completed);
+          if (completed.winnerId) {
+            const winTeam = room.teams[completed.winnerId];
+            if (winTeam?.isHuman) {
+              this.awardBudget(winTeam, 0.5);
+            }
+          }
+          if (r === 3 && sp.schedule[3].every((m) => m.status === 'COMPLETED')) {
+            for (const hid of room.humanTeamIds) {
+              const ht = room.teams[hid];
+              if (ht) this.maybeTriggerDilemma(room, ht, 'SPRING_MID');
+            }
+          }
           this.syncSplitCurrentRound(sp);
           return { match: completed, wasAlreadyCompleted: false };
         }
@@ -1933,6 +2359,18 @@ export class RoomManager {
           su.schedule[r][idx] = completed;
           su.standings = applyMatchToStandings(su.standings, completed, room.teams);
           this.recordMvpAndH2H(room, completed);
+          if (completed.winnerId) {
+            const winTeam = room.teams[completed.winnerId];
+            if (winTeam?.isHuman) {
+              this.awardBudget(winTeam, 0.5);
+            }
+          }
+          if (r === 3 && su.schedule[3].every((m) => m.status === 'COMPLETED')) {
+            for (const hid of room.humanTeamIds) {
+              const ht = room.teams[hid];
+              if (ht) this.maybeTriggerDilemma(room, ht, 'SUMMER_MID');
+            }
+          }
           this.syncSplitCurrentRound(su);
           return { match: completed, wasAlreadyCompleted: false };
         }
@@ -2061,9 +2499,32 @@ export class RoomManager {
         isSpring ? 'Spring' : 'Summer'
       } Champion`;
       const champTeam = room.teams[champId];
+      const runnerTeam = room.teams[runnerId];
       if (champTeam && !champTeam.titles.includes(title)) {
         champTeam.titles.push(title);
       }
+      if (champTeam) {
+        if (isSpring) {
+          champTeam.dynastyTitles.spring += 1;
+        } else {
+          champTeam.dynastyTitles.summer += 1;
+        }
+        if (champTeam.isHuman) {
+          this.awardBudget(champTeam, 3.0);
+          this.addSystemMessage(
+            room,
+            `💰 ${champTeam.name} earned +$3.0M for winning ${isSpring ? 'Spring' : 'Summer'} Playoffs!`
+          );
+        }
+      }
+      if (runnerTeam?.isHuman) {
+        this.awardBudget(runnerTeam, 1.5);
+        this.addSystemMessage(
+          room,
+          `💰 ${runnerTeam.name} earned +$1.5M as ${isSpring ? 'Spring' : 'Summer'} Playoffs Runner-Up.`
+        );
+      }
+      this.applyChampionshipDynamicRatings(room, champTeam, p.finals);
 
       if (isSpring) {
         p.qualifiedIds = [champId, runnerId];
@@ -2167,6 +2628,16 @@ export class RoomManager {
             teamB: room.teams[msi.quarterfinals[3].winnerId!],
           }),
         ];
+        for (const qf of msi.quarterfinals) {
+          const wt = qf.winnerId ? room.teams[qf.winnerId] : undefined;
+          if (wt?.isHuman) {
+            this.awardBudget(wt, 2.0);
+            this.addSystemMessage(
+              room,
+              `💰 ${wt.name} earned +$2.0M for reaching MSI Semifinals!`
+            );
+          }
+        }
       }
       return { match: completed, wasAlreadyCompleted: false };
     }
@@ -2211,6 +2682,16 @@ export class RoomManager {
           teamA: room.teams[msi.semifinals[0].winnerId!],
           teamB: room.teams[msi.semifinals[1].winnerId!],
         });
+        for (const sf of msi.semifinals) {
+          const wt = sf.winnerId ? room.teams[sf.winnerId] : undefined;
+          if (wt?.isHuman) {
+            this.awardBudget(wt, 3.0);
+            this.addSystemMessage(
+              room,
+              `💰 ${wt.name} earned +$3.0M for reaching MSI Grand Finals!`
+            );
+          }
+        }
       }
       this.refreshPendingMatchesAndStandings(room);
       return { match: completed, wasAlreadyCompleted: false };
@@ -2238,10 +2719,19 @@ export class RoomManager {
         champTeam.titles.push('MSI Champion');
       }
       if (champTeam) {
+        champTeam.dynastyTitles.msi += 1;
         champTeam.msiDeepRun = true;
         champTeam.wonMsi = true;
         this.recomputeCohesion(champTeam);
+        if (champTeam.isHuman) {
+          this.awardBudget(champTeam, 5.0);
+          this.addSystemMessage(
+            room,
+            `💰 ${champTeam.name} earned +$5.0M for winning MSI!`
+          );
+        }
       }
+      this.applyChampionshipDynamicRatings(room, champTeam, msi.finals);
       const runnerTeam = room.teams[runnerId];
       if (runnerTeam) {
         runnerTeam.msiDeepRun = true;
@@ -2303,6 +2793,16 @@ export class RoomManager {
             teamB: room.teams[worlds.quarterfinals[3].winnerId!],
           }),
         ];
+        for (const qf of worlds.quarterfinals) {
+          const wt = qf.winnerId ? room.teams[qf.winnerId] : undefined;
+          if (wt?.isHuman) {
+            this.awardBudget(wt, 4.0);
+            this.addSystemMessage(
+              room,
+              `💰 ${wt.name} earned +$4.0M for reaching Worlds Semifinals!`
+            );
+          }
+        }
       }
       this.refreshPendingMatchesAndStandings(room);
       return { match: completed, wasAlreadyCompleted: false };
@@ -2337,6 +2837,16 @@ export class RoomManager {
           teamA: room.teams[worlds.semifinals[0].winnerId!],
           teamB: room.teams[worlds.semifinals[1].winnerId!],
         });
+        for (const sf of worlds.semifinals) {
+          const wt = sf.winnerId ? room.teams[sf.winnerId] : undefined;
+          if (wt?.isHuman) {
+            this.awardBudget(wt, 6.0);
+            this.addSystemMessage(
+              room,
+              `💰 ${wt.name} earned +$6.0M for reaching Worlds Grand Finals!`
+            );
+          }
+        }
       }
       this.refreshPendingMatchesAndStandings(room);
       return { match: completed, wasAlreadyCompleted: false };
@@ -2366,6 +2876,17 @@ export class RoomManager {
       if (champTeam && !champTeam.titles.includes('Worlds Champion')) {
         champTeam.titles.push('Worlds Champion');
       }
+      if (champTeam) {
+        champTeam.dynastyTitles.worlds += 1;
+        if (champTeam.isHuman) {
+          this.awardBudget(champTeam, 10.0);
+          this.addSystemMessage(
+            room,
+            `💰 ${champTeam.name} earned +$10.0M for winning the World Championship!`
+          );
+        }
+      }
+      this.applyChampionshipDynamicRatings(room, champTeam, worlds.finals);
 
       worlds.worldsMvp = this.computeWorldsMvp(room, worlds);
 
@@ -2841,13 +3362,30 @@ export class RoomManager {
         const top4Set = new Set(top4);
         const firstPlaceId = sp.standings[0]?.teamId ?? null;
 
-        // Apply regular season hot streaks / form & Spring cohesion milestones
+        // Apply regular season hot streaks / form, dynamic player ratings, payouts & Spring cohesion milestones
+        this.applyRegularSeasonDynamicRatings(room, sp);
         this.applyRegularSeasonForm(room, sp);
         for (const teamId of room.homeLeagueTeamIds) {
           const team = room.teams[teamId];
           if (!team) continue;
           team.madeSpringPlayoffs = top4Set.has(teamId);
           team.wonSpringRegular = firstPlaceId === teamId;
+          if (team.isHuman) {
+            if (firstPlaceId === teamId) {
+              this.awardBudget(team, 2.0);
+              this.addSystemMessage(
+                room,
+                `💰 ${team.name} earned +$2.0M for finishing #1 in Spring Regular Season!`
+              );
+            }
+            if (top4Set.has(teamId)) {
+              this.awardBudget(team, 1.0);
+              this.addSystemMessage(
+                room,
+                `💰 ${team.name} earned +$1.0M for qualifying for Spring Playoffs.`
+              );
+            }
+          }
           this.recomputeCohesion(team);
         }
         this.refreshPendingMatchesAndStandings(room);
@@ -2893,6 +3431,16 @@ export class RoomManager {
         }
 
         const homeTop2 = sp.playoffs.qualifiedIds.slice(0, 2);
+        for (const tid of homeTop2) {
+          const t = room.teams[tid];
+          if (t?.isHuman) {
+            this.awardBudget(t, 1.5);
+            this.addSystemMessage(
+              room,
+              `💰 ${t.name} earned +$1.5M for qualifying for MSI!`
+            );
+          }
+        }
         const intl6 = this.buildInternationalTeamsForMsi(room);
 
         // Spring Champion carries momentum into MSI; reset others
@@ -2977,18 +3525,20 @@ export class RoomManager {
           throw new Error('Finish the MSI Grand Finals first.');
         }
 
-        for (const hid of room.humanTeamIds) {
-          const team = room.teams[hid];
-          if (team) {
-            team.preSummerTransfer = defaultPreSummerState();
-          }
-        }
+        const candidates = this.buildPreSummerAuctionCandidates(room);
+        room.auction = {
+          candidates,
+          bidsByTeam: {},
+          lockedTeamIds: [],
+          resolved: false,
+          results: [],
+        };
 
-        room.phase = 'PRE_SUMMER_TRANSFER';
+        room.phase = 'PRE_SUMMER_AUCTION';
         room.activeMatchId = null;
         this.addSystemMessage(
           room,
-          `Pre-Summer Transfer Window is open! Choose Worlds Spin (5 teams!) or League Poach.`
+          `🔨 Pre-Summer Secret Auction is open! Bid blindly from your budget on 4 superstar free agents.`
         );
         return room;
       }
@@ -3004,9 +3554,30 @@ export class RoomManager {
         }
 
         const top4 = su.standings.slice(0, 4).map((s) => s.teamId);
+        const top4Set = new Set(top4);
+        const firstPlaceId = su.standings[0]?.teamId ?? null;
 
-        // Apply Summer regular season hot streaks / form before creating playoffs
+        // Apply Summer regular season dynamic ratings, payouts & hot streaks / form before creating playoffs
+        this.applyRegularSeasonDynamicRatings(room, su);
         this.applyRegularSeasonForm(room, su);
+        for (const teamId of room.homeLeagueTeamIds) {
+          const team = room.teams[teamId];
+          if (!team?.isHuman) continue;
+          if (firstPlaceId === teamId) {
+            this.awardBudget(team, 2.0);
+            this.addSystemMessage(
+              room,
+              `💰 ${team.name} earned +$2.0M for finishing #1 in Summer Regular Season!`
+            );
+          }
+          if (top4Set.has(teamId)) {
+            this.awardBudget(team, 1.0);
+            this.addSystemMessage(
+              room,
+              `💰 ${team.name} earned +$1.0M for qualifying for Summer Playoffs.`
+            );
+          }
+        }
         this.refreshPendingMatchesAndStandings(room);
 
         su.playoffs = {
@@ -3050,6 +3621,16 @@ export class RoomManager {
         }
 
         const homeTop4 = su.playoffs.qualifiedIds.slice(0, 4);
+        for (const tid of homeTop4) {
+          const t = room.teams[tid];
+          if (t?.isHuman) {
+            this.awardBudget(t, 2.0);
+            this.addSystemMessage(
+              room,
+              `💰 ${t.name} earned +$2.0M for qualifying for Worlds!`
+            );
+          }
+        }
         const intl12 = this.buildInternationalTeamsForWorlds(room);
 
         // Summer Champion enters Worlds Groups in form; reset others
@@ -3118,6 +3699,16 @@ export class RoomManager {
         for (const g of w.groups) {
           if (g.advancingIds.length < 2) {
             g.advancingIds = g.standings.slice(0, 2).map((s) => s.teamId);
+          }
+          for (const advId of g.advancingIds) {
+            const t = room.teams[advId];
+            if (t?.isHuman) {
+              this.awardBudget(t, 2.5);
+              this.addSystemMessage(
+                room,
+                `💰 ${t.name} earned +$2.5M for reaching Worlds Knockouts!`
+              );
+            }
           }
         }
 
@@ -3251,6 +3842,34 @@ export class RoomManager {
           seasonMvp,
         };
 
+        if (goldenRoadTeamId && room.teams[goldenRoadTeamId]) {
+          room.teams[goldenRoadTeamId].dynastyTitles.goldenRoads += 1;
+        }
+
+        if (!room.dynastyHistory.some((r) => r.seasonYear === room.seasonYear)) {
+          room.dynastyHistory.push({
+            seasonYear: room.seasonYear,
+            homeLeague: room.settings.homeLeague,
+            springChampId,
+            springChampName: springChampId
+              ? room.teams[springChampId]?.name ?? null
+              : null,
+            msiChampId,
+            msiChampName: msiChampId ? room.teams[msiChampId]?.name ?? null : null,
+            summerChampId,
+            summerChampName: summerChampId
+              ? room.teams[summerChampId]?.name ?? null
+              : null,
+            worldsChampId,
+            worldsChampName: worldsChampId
+              ? room.teams[worldsChampId]?.name ?? null
+              : null,
+            goldenRoadTeamId,
+            seasonMvpIgn: seasonMvp?.player.ign,
+            worldsMvpIgn: w.worldsMvp?.player.ign,
+          });
+        }
+
         room.phase = 'SEASON_SUMMARY';
         room.activeMatchId = null;
         this.addSystemMessage(
@@ -3319,14 +3938,20 @@ export class RoomManager {
         ...team,
         region: room.settings.homeLeague,
         roster: {},
+        bench: [],
+        budget: 10.0,
         rating: calculateTeamRating({}),
         draftRound: 1,
         rerollsLeft: room.settings.rerollsPerPlayer,
         currentDraftOffer: null,
         preSpringTransfer: defaultPreSpringState(),
         preSummerTransfer: defaultPreSummerState(),
+        activeDilemma: null,
+        dilemmaHistory: [],
+        offseason: undefined,
         mvpPoints: {},
         titles: [],
+        dynastyTitles: defaultDynastyTitles(),
       };
       this.resetDynamicTeamState(resetTeam);
       this.recalcTeamRating(resetTeam);
@@ -3335,13 +3960,17 @@ export class RoomManager {
 
     room.teams = preservedHumans;
     room.homeLeagueTeamIds = [...room.humanTeamIds];
+    room.seasonYear = 1;
     room.spring = null;
     room.msi = null;
     room.summer = null;
     room.worlds = null;
+    room.auction = null;
     room.activeMatchId = null;
     room.activeMatchRevealStep = 0;
     room.h2hRecords = [];
+    room.dynastyHistory = [];
+    room.hallOfFame = [];
     room.seasonAwards = undefined;
     room.phase = 'LOBBY';
 
@@ -3351,5 +3980,896 @@ export class RoomManager {
     );
 
     return room;
+  }
+
+  // ==================== 2-PLAYER BENCH & SWITCHING ====================
+
+  public swapBenchStarter(
+    code: string,
+    playerId: string,
+    benchPlayerId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase === 'LOBBY' || room.phase === 'DRAFT') {
+      throw new Error('Cannot swap bench players during Lobby or Draft.');
+    }
+    if (room.activeMatchId !== null) {
+      throw new Error('Cannot swap bench players while a live match is playing.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    const benchIdx = team.bench.findIndex((p) => p.id === benchPlayerId);
+    if (benchIdx === -1) {
+      throw new Error('Player not found on your bench.');
+    }
+
+    const benchPlayer = team.bench[benchIdx];
+    const dupInOtherRole = ROLES.filter((r) => r !== benchPlayer.role).some(
+      (r) => team.roster[r]?.ign.toLowerCase() === benchPlayer.ign.toLowerCase()
+    );
+    if (dupInOtherRole) {
+      throw new Error(
+        `${benchPlayer.ign} is already starting in another role!`
+      );
+    }
+
+    const oldStarter = team.roster[benchPlayer.role];
+    team.roster[benchPlayer.role] = benchPlayer;
+    if (oldStarter) {
+      team.bench[benchIdx] = oldStarter;
+    } else {
+      team.bench.splice(benchIdx, 1);
+    }
+
+    this.recalcTeamRating(team);
+    this.refreshPendingMatchesAndStandings(room);
+    this.addSystemMessage(
+      room,
+      `🔄 ${team.name} subbed in ${benchPlayer.ign} (${benchPlayer.role}, ${benchPlayer.rating} OVR)${
+        oldStarter ? ` for ${oldStarter.ign}` : ''
+      }.`
+    );
+
+    return room;
+  }
+
+  public releaseBenchPlayer(
+    code: string,
+    playerId: string,
+    benchPlayerId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const team = this.requireHumanTeam(room, playerId);
+    const benchIdx = team.bench.findIndex((p) => p.id === benchPlayerId);
+    if (benchIdx === -1) {
+      throw new Error('Player not found on your bench.');
+    }
+
+    const [removed] = team.bench.splice(benchIdx, 1);
+    this.addSystemMessage(
+      room,
+      `${team.name} released ${removed.ign} from the bench.`
+    );
+    return room;
+  }
+
+  // ==================== PRE-SUMMER SECRET BIDDING WAR ====================
+
+  private buildPreSummerAuctionCandidates(room: RoomState): ProPlayer[] {
+    const humanPlayerIds = new Set<string>();
+    const humanIgns = new Set<string>();
+    for (const hid of room.humanTeamIds) {
+      const t = room.teams[hid];
+      if (!t) continue;
+      for (const p of Object.values(t.roster)) {
+        if (p) {
+          humanPlayerIds.add(p.id);
+          humanIgns.add(p.ign.toLowerCase());
+        }
+      }
+      for (const b of t.bench) {
+        humanPlayerIds.add(b.id);
+        humanIgns.add(b.ign.toLowerCase());
+      }
+    }
+
+    const chosenRoles = shuffle(ROLES).slice(0, 4);
+    const candidates: ProPlayer[] = [];
+    const usedCandidateIgns = new Set<string>();
+
+    for (const role of chosenRoles) {
+      const starPool = ALL_PLAYERS.filter(
+        (p) =>
+          p.role === role &&
+          p.rating >= 85 &&
+          p.rating <= 97 &&
+          !humanPlayerIds.has(p.id) &&
+          !humanIgns.has(p.ign.toLowerCase()) &&
+          !usedCandidateIgns.has(p.ign.toLowerCase())
+      );
+      const fallbackPool = ALL_PLAYERS.filter(
+        (p) =>
+          p.role === role &&
+          !humanPlayerIds.has(p.id) &&
+          !usedCandidateIgns.has(p.ign.toLowerCase())
+      );
+      const pool = starPool.length > 0 ? starPool : fallbackPool;
+      if (pool.length === 0) continue;
+
+      const pick = clonePlayer(pool[Math.floor(Math.random() * pool.length)]);
+      candidates.push(pick);
+      usedCandidateIgns.add(pick.ign.toLowerCase());
+    }
+
+    return candidates;
+  }
+
+  public submitAuctionBids(
+    code: string,
+    playerId: string,
+    bids: Record<string, number>
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'PRE_SUMMER_AUCTION' || !room.auction) {
+      throw new Error('Not currently in the Pre-Summer Secret Auction.');
+    }
+    if (room.auction.resolved) {
+      throw new Error('This auction has already been resolved.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    const auction = room.auction;
+
+    const sanitized: Record<string, number> = {};
+    let totalBid = 0;
+    for (const cand of auction.candidates) {
+      const raw = Number(bids?.[cand.id] ?? 0);
+      if (!Number.isFinite(raw) || raw < 0) {
+        throw new Error('All auction bids must be non-negative numbers.');
+      }
+      const clean = Math.round(raw * 10) / 10;
+      sanitized[cand.id] = clean;
+      totalBid += clean;
+    }
+    totalBid = Math.round(totalBid * 10) / 10;
+
+    if (totalBid > team.budget + 0.001) {
+      throw new Error(
+        `Total bids ($${totalBid.toFixed(1)}M) exceed your budget ($${team.budget.toFixed(1)}M).`
+      );
+    }
+
+    auction.bidsByTeam[team.id] = sanitized;
+    if (!auction.lockedTeamIds.includes(team.id)) {
+      auction.lockedTeamIds.push(team.id);
+    }
+
+    const allLocked = room.humanTeamIds.every((hid) =>
+      auction.lockedTeamIds.includes(hid)
+    );
+
+    if (allLocked) {
+      const results: AuctionResultItem[] = [];
+
+      for (const cand of auction.candidates) {
+        const allBids: Array<{
+          teamId: string;
+          teamName: string;
+          amount: number;
+        }> = [];
+        for (const hid of room.humanTeamIds) {
+          const amt = auction.bidsByTeam[hid]?.[cand.id] ?? 0;
+          if (amt > 0) {
+            allBids.push({
+              teamId: hid,
+              teamName: room.teams[hid]?.name ?? hid,
+              amount: amt,
+            });
+          }
+        }
+        allBids.sort((a, b) => b.amount - a.amount);
+
+        if (allBids.length === 0) {
+          results.push({
+            player: cand,
+            winnerTeamId: null,
+            winningBid: 0,
+            allBids: [],
+          });
+          continue;
+        }
+
+        const topAmount = allBids[0].amount;
+        const tiedTop = allBids.filter(
+          (b) => Math.abs(b.amount - topAmount) < 0.001
+        );
+        const winningBidEntry =
+          tiedTop[Math.floor(Math.random() * tiedTop.length)];
+        const winnerTeam = room.teams[winningBidEntry.teamId];
+
+        if (winnerTeam) {
+          this.awardBudget(winnerTeam, -winningBidEntry.amount);
+          const wonPlayer = clonePlayer(cand);
+          const currentStarter = winnerTeam.roster[wonPlayer.role];
+          const dupInOtherRole = ROLES.filter((r) => r !== wonPlayer.role).some(
+            (r) =>
+              winnerTeam.roster[r]?.ign.toLowerCase() ===
+              wonPlayer.ign.toLowerCase()
+          );
+
+          if (
+            !dupInOtherRole &&
+            (!currentStarter || wonPlayer.rating > currentStarter.rating)
+          ) {
+            winnerTeam.roster[wonPlayer.role] = wonPlayer;
+            this.addToBenchIfRoom(winnerTeam, currentStarter);
+          } else if (winnerTeam.bench.length < 2) {
+            this.addToBenchIfRoom(winnerTeam, wonPlayer);
+          } else if (!dupInOtherRole) {
+            winnerTeam.roster[wonPlayer.role] = wonPlayer;
+          }
+
+          this.recalcTeamRating(winnerTeam);
+          results.push({
+            player: wonPlayer,
+            winnerTeamId: winnerTeam.id,
+            winnerTeamName: winnerTeam.name,
+            winningBid: winningBidEntry.amount,
+            allBids,
+          });
+          this.addSystemMessage(
+            room,
+            `🔨 ${winnerTeam.name} won ${wonPlayer.ign} (${wonPlayer.role}, ${wonPlayer.rating} OVR) for $${winningBidEntry.amount.toFixed(1)}M!`
+          );
+        }
+      }
+
+      auction.results = results;
+      auction.resolved = true;
+      this.refreshPendingMatchesAndStandings(room);
+    }
+
+    return room;
+  }
+
+  public continueFromAuction(code: string, playerId: string): RoomState {
+    const room = this.requireRoom(code);
+    this.requireHumanTeam(room, playerId);
+    if (room.phase !== 'PRE_SUMMER_AUCTION' || !room.auction?.resolved) {
+      throw new Error('Wait until the Pre-Summer Auction is resolved.');
+    }
+
+    for (const hid of room.humanTeamIds) {
+      const team = room.teams[hid];
+      if (team) {
+        team.preSummerTransfer = defaultPreSummerState();
+      }
+    }
+
+    room.phase = 'PRE_SUMMER_TRANSFER';
+    room.activeMatchId = null;
+    this.addSystemMessage(
+      room,
+      `Pre-Summer Transfer Window is open! Choose Worlds Spin (5 teams!) or League Poach.`
+    );
+    return room;
+  }
+
+  // ==================== INTERACTIVE GM DILEMMAS ====================
+
+  public resolveDilemma(
+    code: string,
+    playerId: string,
+    choice: 'A' | 'B'
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const team = this.requireHumanTeam(room, playerId);
+    const dilemma = team.activeDilemma;
+    if (!dilemma) {
+      throw new Error('You have no active GM dilemma to resolve.');
+    }
+    if (choice !== 'A' && choice !== 'B') {
+      throw new Error('Choice must be "A" or "B".');
+    }
+
+    let outcomeText = '';
+
+    switch (dilemma.type) {
+      case 'TRADE_REQUEST': {
+        const targetId = dilemma.playerId;
+        let starterRole: Role | null = null;
+        let benchIdx = -1;
+        for (const r of ROLES) {
+          if (team.roster[r]?.id === targetId) {
+            starterRole = r;
+            break;
+          }
+        }
+        if (!starterRole) {
+          benchIdx = team.bench.findIndex((p) => p.id === targetId);
+        }
+
+        if (choice === 'A') {
+          const incoming = dilemma.tradeOfferPlayer
+            ? clonePlayer(dilemma.tradeOfferPlayer)
+            : null;
+          if (incoming) {
+            if (starterRole) {
+              team.roster[starterRole] = incoming;
+            } else if (benchIdx !== -1) {
+              team.bench.splice(benchIdx, 1);
+              const existingStarter = team.roster[incoming.role];
+              if (!existingStarter || incoming.rating > existingStarter.rating) {
+                team.roster[incoming.role] = incoming;
+                this.addToBenchIfRoom(team, existingStarter);
+              } else {
+                this.addToBenchIfRoom(team, incoming);
+              }
+            } else {
+              const existingStarter = team.roster[incoming.role];
+              team.roster[incoming.role] = incoming;
+              this.addToBenchIfRoom(team, existingStarter);
+            }
+          }
+          this.awardBudget(team, 2.0);
+          outcomeText = `Honored trade: sent ${dilemma.playerIgn ?? 'star'} away for ${
+            incoming ? `${incoming.ign} (${incoming.rating} OVR)` : 'assets'
+          } + $2.0M.`;
+        } else {
+          const player = starterRole
+            ? team.roster[starterRole]
+            : benchIdx !== -1
+            ? team.bench[benchIdx]
+            : undefined;
+          if (team.budget >= 1.5) {
+            this.awardBudget(team, -1.5);
+            if (player) player.wantsTrade = false;
+            outcomeText = `Paid $1.5M loyalty bonus — ${
+              dilemma.playerIgn ?? 'star'
+            } committed to ${team.name}.`;
+          } else {
+            if (player) {
+              adjustPlayerRating(player, -2);
+              player.wantsTrade = false;
+            }
+            outcomeText = `Could not afford $1.5M bonus — ${
+              dilemma.playerIgn ?? 'star'
+            } suffered -2 OVR morale drop.`;
+          }
+        }
+        break;
+      }
+
+      case 'BOOTCAMP': {
+        if (choice === 'A') {
+          if (team.budget < 2.0) {
+            throw new Error(
+              'Insufficient budget ($2.0M required) to fund Korea Bootcamp.'
+            );
+          }
+          this.awardBudget(team, -2.0);
+          team.formBonus = Math.max(team.formBonus ?? 0, 1.0);
+          const notes = new Set(team.formNotes ?? []);
+          notes.add('🔥 Korea Bootcamp (+1.0)');
+          team.formNotes = Array.from(notes);
+
+          const starters = ROLES.map((r) => team.roster[r]).filter(
+            (p): p is ProPlayer => Boolean(p)
+          );
+          const target =
+            starters.find((p) => p.id === dilemma.playerId) ??
+            [...starters].sort((a, b) => a.rating - b.rating)[0];
+          if (target) {
+            adjustPlayerRating(target, 1);
+          }
+          outcomeText = `Funded Korea Bootcamp (-$2.0M): 🔥 In Form (+1.0)${
+            target ? ` & ${target.ign} +1 OVR` : ''
+          }!`;
+        } else {
+          team.cohesionBonus = Math.min(
+            2.0,
+            Math.round(((team.cohesionBonus ?? 0) + 0.3) * 10) / 10
+          );
+          team.cohesionNotes = [
+            ...(team.cohesionNotes ?? []),
+            '🏠 Home Preparation (+0.3)',
+          ];
+          outcomeText = `Stayed home to save $2.0M (+0.3 Cohesion).`;
+        }
+        break;
+      }
+
+      case 'ACADEMY_PROSPECT': {
+        if (choice === 'A') {
+          if (!dilemma.prospectPlayer) {
+            throw new Error('Prospect data missing.');
+          }
+          const prospect = clonePlayer(dilemma.prospectPlayer);
+          prospect.isProspect = true;
+          if (team.bench.length < 2) {
+            team.bench.push(prospect);
+            outcomeText = `Promoted wonderkid ${prospect.ign} (${prospect.role}, ${prospect.rating} OVR) to the Bench!`;
+          } else {
+            let lowestIdx = 0;
+            for (let i = 1; i < team.bench.length; i++) {
+              if (team.bench[i].rating < team.bench[lowestIdx].rating) {
+                lowestIdx = i;
+              }
+            }
+            const dropped = team.bench[lowestIdx];
+            team.bench[lowestIdx] = prospect;
+            outcomeText = `Promoted wonderkid ${prospect.ign} (${prospect.role}, ${prospect.rating} OVR) to the Bench (released ${dropped.ign}).`;
+          }
+        } else {
+          this.awardBudget(team, 2.5);
+          outcomeText = `Sold ${
+            dilemma.prospectPlayer?.ign ?? 'prospect'
+          }'s contract for +$2.5M!`;
+        }
+        break;
+      }
+
+      case 'EGO_CLASH': {
+        if (choice === 'A') {
+          const starters = ROLES.map((r) => team.roster[r]).filter(
+            (p): p is ProPlayer => Boolean(p)
+          );
+          const sorted = [...starters].sort((a, b) => b.rating - a.rating);
+          const highest = sorted[0];
+          const lowest = sorted[sorted.length - 1];
+          if (highest) adjustPlayerRating(highest, 1);
+          if (lowest && lowest.id !== highest?.id) adjustPlayerRating(lowest, -1);
+          outcomeText = `Backed primary carry: ${highest?.ign ?? 'Carry'} +1 OVR${
+            lowest && lowest.id !== highest?.id ? `, ${lowest.ign} -1 OVR` : ''
+          }.`;
+        } else {
+          if (team.budget < 1.0) {
+            throw new Error(
+              'Insufficient budget ($1.0M required) for Team Mediation.'
+            );
+          }
+          this.awardBudget(team, -1.0);
+          team.cohesionBonus = Math.min(
+            2.0,
+            Math.round(((team.cohesionBonus ?? 0) + 0.3) * 10) / 10
+          );
+          team.cohesionNotes = [
+            ...(team.cohesionNotes ?? []),
+            '🤝 Team Mediation (+0.3)',
+          ];
+          outcomeText = `Hosted Team Mediation (-$1.0M): +0.3 Cohesion.`;
+        }
+        break;
+      }
+    }
+
+    team.activeDilemma = null;
+    team.dilemmaHistory.push(outcomeText);
+    this.recalcTeamRating(team);
+    this.refreshPendingMatchesAndStandings(room);
+    this.addSystemMessage(room, `📋 ${team.name}: ${outcomeText}`);
+
+    return room;
+  }
+
+  // ==================== MULTI-YEAR DYNASTY & OFFSEASON ====================
+
+  public startOffseason(code: string, playerId: string): RoomState {
+    const room = this.requireRoom(code);
+    this.requireHost(room, playerId);
+    if (room.phase !== 'SEASON_SUMMARY') {
+      throw new Error('Offseason can only be started from the Season Summary.');
+    }
+
+    const worldsParticipants = new Set(room.worlds?.participantIds ?? []);
+
+    for (const hid of room.humanTeamIds) {
+      const team = room.teams[hid];
+      if (!team) continue;
+
+      const retiredPlayers: HallOfFameEntry[] = [];
+      const progressionNotes: string[] = [];
+      const missedWorlds = !worldsParticipants.has(team.id);
+
+      const processPlayer = (
+        p: ProPlayer,
+        removeFromTeam: () => void
+      ): void => {
+        p.seasonsPlayed = (p.seasonsPlayed ?? 0) + 1;
+
+        if (p.isProspect) {
+          const gain = Math.random() < 0.5 ? 2 : 3;
+          const actual = adjustPlayerRating(p, gain);
+          progressionNotes.push(
+            `🌟 ${p.ign} (Prospect) developed +${actual} OVR → ${p.rating} OVR!`
+          );
+        } else if (
+          p.seasonsPlayed >= 3 ||
+          (p.year <= 2016 && p.seasonsPlayed >= 2)
+        ) {
+          if (Math.random() < 0.35) {
+            const hofEntry: HallOfFameEntry = {
+              id: uid('hof'),
+              playerId: p.id,
+              ign: p.ign,
+              year: p.year,
+              role: p.role,
+              teamShort: p.teamShort,
+              teamName: p.teamName,
+              peakOvr: Math.max(p.rating, p.baseRating ?? p.rating),
+              seasonsPlayed: p.seasonsPlayed,
+              titles: p.careerTitles ?? 0,
+              mvps: p.careerMvps ?? 0,
+              retiredInYear: room.seasonYear,
+              orgName: team.name,
+            };
+            room.hallOfFame.push(hofEntry);
+            retiredPlayers.push(hofEntry);
+            removeFromTeam();
+            progressionNotes.push(
+              `🏛️ ${p.ign} '${String(p.year).slice(-2)} retired into the Hall of Fame!`
+            );
+            return;
+          } else {
+            const dip = Math.random() < 0.5 ? -1 : -2;
+            const actual = adjustPlayerRating(p, dip);
+            progressionNotes.push(
+              `⏳ ${p.ign} aged ${actual} OVR → ${p.rating} OVR.`
+            );
+          }
+        } else if ((team.mvpPoints[p.id] ?? 0) >= 4) {
+          const actual = adjustPlayerRating(p, 1);
+          if (actual > 0) {
+            progressionNotes.push(
+              `🔥 ${p.ign} breakout season +${actual} OVR → ${p.rating} OVR!`
+            );
+          }
+        }
+
+        if (missedWorlds && p.rating >= 90 && Math.random() < 0.3) {
+          p.wantsTrade = true;
+          progressionNotes.push(
+            `⚠️ ${p.ign} is frustrated after missing Worlds and wants a trade.`
+          );
+        }
+      };
+
+      for (const role of ROLES) {
+        const starter = team.roster[role];
+        if (!starter) continue;
+        processPlayer(starter, () => {
+          delete team.roster[role];
+        });
+      }
+
+      for (let i = team.bench.length - 1; i >= 0; i--) {
+        const bp = team.bench[i];
+        processPlayer(bp, () => {
+          team.bench.splice(i, 1);
+        });
+      }
+
+      team.formBonus = 0;
+      team.formNotes = [];
+      team.activeDilemma = null;
+      this.recalcTeamRating(team);
+
+      team.offseason = {
+        status: 'KEEPERS',
+        maxKeepers: 3,
+        keptPlayerIds: [],
+        retiredPlayers,
+        progressionNotes,
+        currentOffer: null,
+        rerollsLeft: 2,
+      };
+    }
+
+    room.seasonYear += 1;
+    room.spring = null;
+    room.msi = null;
+    room.summer = null;
+    room.worlds = null;
+    room.auction = null;
+    room.seasonAwards = undefined;
+    room.activeMatchId = null;
+    room.activeMatchRevealStep = 0;
+    room.phase = 'OFFSEASON';
+
+    this.addSystemMessage(
+      room,
+      `📅 Year ${room.seasonYear} Offseason is live! Choose up to 3 core keepers and redraft open roles.`
+    );
+    return room;
+  }
+
+  public offseasonConfirmKeepers(
+    code: string,
+    playerId: string,
+    keptPlayerIds: string[]
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'OFFSEASON') {
+      throw new Error('Not currently in the Offseason phase.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (!team.offseason || team.offseason.status !== 'KEEPERS') {
+      throw new Error('Keepers have already been confirmed.');
+    }
+
+    const uniqueIds = Array.from(new Set(keptPlayerIds ?? []));
+    if (uniqueIds.length > team.offseason.maxKeepers) {
+      throw new Error(
+        `You can keep at most ${team.offseason.maxKeepers} players.`
+      );
+    }
+
+    const validIds = new Set<string>();
+    for (const r of ROLES) {
+      if (team.roster[r]) validIds.add(team.roster[r]!.id);
+    }
+    for (const b of team.bench) {
+      validIds.add(b.id);
+    }
+
+    for (const id of uniqueIds) {
+      if (!validIds.has(id)) {
+        throw new Error('Selected keeper is not on your roster or bench.');
+      }
+    }
+
+    const keptSet = new Set(uniqueIds);
+    const newRoster: Partial<Record<Role, ProPlayer>> = {};
+    const newBench: ProPlayer[] = [];
+
+    for (const r of ROLES) {
+      const starter = team.roster[r];
+      if (starter && keptSet.has(starter.id)) {
+        newRoster[r] = starter;
+      }
+    }
+    for (const b of team.bench) {
+      if (keptSet.has(b.id)) {
+        if (newBench.length < 2) {
+          newBench.push(b);
+        } else if (!newRoster[b.role]) {
+          newRoster[b.role] = b;
+        }
+      }
+    }
+
+    team.roster = newRoster;
+    team.bench = newBench;
+    team.offseason.keptPlayerIds = uniqueIds;
+    this.recalcTeamRating(team);
+
+    const hasEmptyStarter = ROLES.some((r) => !team.roster[r]);
+    team.offseason.status = hasEmptyStarter ? 'REDRAFT' : 'DONE';
+
+    this.addSystemMessage(
+      room,
+      `${team.name} locked in ${uniqueIds.length} keeper(s) for Year ${room.seasonYear}.`
+    );
+
+    this.checkOffseasonAllDone(room);
+    return room;
+  }
+
+  public offseasonSpin(code: string, playerId: string): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'OFFSEASON') {
+      throw new Error('Not currently in the Offseason phase.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (!team.offseason || team.offseason.status !== 'REDRAFT') {
+      throw new Error('Not in the Offseason Redraft step.');
+    }
+    if (team.offseason.currentOffer !== null) {
+      throw new Error('You already have an active redraft offer.');
+    }
+
+    const unfilledRoles = ROLES.filter((r) => !team.roster[r]);
+    if (unfilledRoles.length === 0) {
+      team.offseason.status = 'DONE';
+      this.checkOffseasonAllDone(room);
+      return room;
+    }
+
+    const teams = this.pickValidHistoricalTeamsForDraft(room, team, 3, new Set());
+    team.offseason.currentOffer = {
+      round: 5 - unfilledRoles.length + 1,
+      teams,
+      selectedTeamId: null,
+    };
+    return room;
+  }
+
+  public offseasonReroll(code: string, playerId: string): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'OFFSEASON') {
+      throw new Error('Not currently in the Offseason phase.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (!team.offseason || team.offseason.status !== 'REDRAFT') {
+      throw new Error('Not in the Offseason Redraft step.');
+    }
+    if (!team.offseason.currentOffer) {
+      throw new Error('Spin an offer before rerolling.');
+    }
+    if (team.offseason.rerollsLeft <= 0) {
+      throw new Error('No offseason rerolls remaining.');
+    }
+
+    const prevIds = new Set(
+      team.offseason.currentOffer.teams.map((t) => t.id)
+    );
+    team.offseason.rerollsLeft -= 1;
+    const teams = this.pickValidHistoricalTeamsForDraft(room, team, 3, prevIds);
+    team.offseason.currentOffer = {
+      round: team.offseason.currentOffer.round,
+      teams,
+      selectedTeamId: null,
+    };
+    return room;
+  }
+
+  public offseasonSelectTeam(
+    code: string,
+    playerId: string,
+    historicalTeamId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'OFFSEASON') {
+      throw new Error('Not currently in the Offseason phase.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (!team.offseason || team.offseason.status !== 'REDRAFT') {
+      throw new Error('Not in the Offseason Redraft step.');
+    }
+    if (!team.offseason.currentOffer) {
+      throw new Error('No active redraft offer.');
+    }
+    const found = team.offseason.currentOffer.teams.find(
+      (t) => t.id === historicalTeamId
+    );
+    if (!found) {
+      throw new Error('Selected team is not in your current offer.');
+    }
+
+    team.offseason.currentOffer.selectedTeamId = historicalTeamId;
+    return room;
+  }
+
+  public offseasonPickPlayer(
+    code: string,
+    playerId: string,
+    role: Role
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'OFFSEASON') {
+      throw new Error('Not currently in the Offseason phase.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (!team.offseason || team.offseason.status !== 'REDRAFT') {
+      throw new Error('Not in the Offseason Redraft step.');
+    }
+    if (
+      !team.offseason.currentOffer ||
+      !team.offseason.currentOffer.selectedTeamId
+    ) {
+      throw new Error('Select a historical team first.');
+    }
+    if (!ROLES.includes(role)) {
+      throw new Error('Invalid role.');
+    }
+    if (team.roster[role]) {
+      throw new Error(`Your ${role} slot is already filled.`);
+    }
+
+    const selectedTeam = team.offseason.currentOffer.teams.find(
+      (t) => t.id === team.offseason?.currentOffer?.selectedTeamId
+    );
+    if (!selectedTeam) {
+      throw new Error('Selected team not found in current offer.');
+    }
+
+    const player = clonePlayer(selectedTeam.players[role]);
+    const duplicateIgn = Object.values(team.roster).some(
+      (p) => p && p.ign.toLowerCase() === player.ign.toLowerCase()
+    );
+    if (duplicateIgn) {
+      throw new Error(`${player.ign} is already on your roster!`);
+    }
+
+    team.roster[role] = player;
+    team.offseason.currentOffer = null;
+    this.recalcTeamRating(team);
+
+    const allFilled = ROLES.every((r) => Boolean(team.roster[r]));
+    if (allFilled) {
+      team.offseason.status = 'DONE';
+      this.addSystemMessage(
+        room,
+        `${team.name} completed their Year ${room.seasonYear} roster (${team.rating.totalOvr} OVR)!`
+      );
+    }
+
+    this.checkOffseasonAllDone(room);
+    return room;
+  }
+
+  private checkOffseasonAllDone(room: RoomState): void {
+    const allDone = room.humanTeamIds.every(
+      (hid) => room.teams[hid]?.offseason?.status === 'DONE'
+    );
+    if (!allDone) return;
+
+    // Retain only home-league teams so fresh international opponents are built in Year N
+    const nextTeams: Record<string, CompetitorTeam> = {};
+    for (const tid of room.homeLeagueTeamIds) {
+      const t = room.teams[tid];
+      if (t) nextTeams[tid] = t;
+    }
+    room.teams = nextTeams;
+
+    // Refresh 1-2 random roles on each AI home-league team so the league evolves year-to-year
+    const usedIds = this.getUsedPlayerIds(room);
+    for (const tid of room.homeLeagueTeamIds) {
+      const team = room.teams[tid];
+      if (!team || team.isHuman) continue;
+
+      const swapCount = Math.random() < 0.5 ? 1 : 2;
+      const rolesToRefresh = shuffle(ROLES).slice(0, swapCount);
+      const teamIgns = new Set(
+        ROLES.map((r) => team.roster[r]?.ign.toLowerCase()).filter(
+          (x): x is string => Boolean(x)
+        )
+      );
+
+      for (const role of rolesToRefresh) {
+        const current = team.roster[role];
+        const targetOvr = current?.rating ?? 84;
+        const pool = PLAYERS_BY_ROLE[role].filter(
+          (p) =>
+            !usedIds.has(p.id) &&
+            !teamIgns.has(p.ign.toLowerCase()) &&
+            Math.abs(p.rating - targetOvr) <= 6
+        );
+        const fallback = PLAYERS_BY_ROLE[role].filter(
+          (p) => !teamIgns.has(p.ign.toLowerCase()) && p.id !== current?.id
+        );
+        const candidates = pool.length > 0 ? pool : fallback;
+        if (candidates.length === 0) continue;
+
+        const chosen = clonePlayer(
+          candidates[Math.floor(Math.random() * candidates.length)]
+        );
+        if (current) teamIgns.delete(current.ign.toLowerCase());
+        team.roster[role] = chosen;
+        teamIgns.add(chosen.ign.toLowerCase());
+        usedIds.add(chosen.id);
+      }
+    }
+
+    // Reset seasonal split state while preserving dynasty continuity (budget, bench, dynastyTitles, h2h, history, HoF)
+    for (const tid of room.homeLeagueTeamIds) {
+      const team = room.teams[tid];
+      if (!team) continue;
+      team.preSpringTransfer = defaultPreSpringState();
+      team.preSummerTransfer = defaultPreSummerState();
+      team.mvpPoints = {};
+      team.activeDilemma = null;
+      team.offseason = undefined;
+      this.resetDynamicTeamState(team);
+      this.recalcTeamRating(team);
+    }
+
+    room.spring = createSplitState('SPRING', room.homeLeagueTeamIds, room.teams);
+    room.phase = 'SPRING_REGULAR';
+    room.activeMatchId = null;
+    room.activeMatchRevealStep = 0;
+
+    this.addSystemMessage(
+      room,
+      `🚀 Year ${room.seasonYear} ${room.settings.homeLeague} Spring Split is live!`
+    );
   }
 }

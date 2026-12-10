@@ -205,7 +205,7 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           </span>
         </div>
 
-        <div className="wm-player-card__meta">
+        <div className="wm-player-card__meta" style={{ flexWrap: 'wrap' }}>
           <span className="wm-player-card__history-pill">
             {teamLogoUrl && !logoFailed ? (
               <img
@@ -232,6 +232,50 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
             </span>
           </span>
 
+          {player.isProspect && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: '#fde047',
+                background: 'rgba(250, 204, 21, 0.16)',
+                border: '1px solid rgba(250, 204, 21, 0.48)',
+                whiteSpace: 'nowrap',
+              }}
+              title="Academy prospect with rapid multi-year growth"
+            >
+              🌟 PROSPECT
+            </span>
+          )}
+
+          {player.wantsTrade && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: '#fbbf24',
+                background: 'rgba(245, 158, 11, 0.18)',
+                border: '1px solid rgba(245, 158, 11, 0.55)',
+                whiteSpace: 'nowrap',
+              }}
+              title="This player is unhappy and wants a trade"
+            >
+              ⚠️ WANTS OUT
+            </span>
+          )}
+
           {!compact && player.accolade && (
             <span className="wm-player-card__accolade" title={player.accolade}>
               <Award size={11} />
@@ -245,21 +289,50 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
 
       {/* Right OVR / Tier + Delta column */}
       <div className="wm-player-card__right">
-        <div
-          className="wm-player-card__ovr"
-          style={{
-            color: tier.color,
-            background: tier.bg,
-            borderColor: tier.border,
-          }}
-          title={hideRating ? `${tier.label} Tier` : `${tier.label} (${player.rating} OVR)`}
-        >
-          <span className="wm-player-card__ovr-val">
-            {hideRating ? tier.shortLabel : player.rating}
-          </span>
-          {!compact && (
-            <span className="wm-player-card__ovr-label">{hideRating ? 'TIER' : 'OVR'}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {!hideRating && player.dynamicDelta !== undefined && player.dynamicDelta !== 0 && (
+            <span
+              title={`Dynamic rating change: ${player.dynamicDelta > 0 ? `+${player.dynamicDelta}` : player.dynamicDelta} OVR`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '2px 5px',
+                borderRadius: 999,
+                fontSize: 10,
+                fontWeight: 800,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+                color: player.dynamicDelta > 0 ? '#4ade80' : '#f87171',
+                background:
+                  player.dynamicDelta > 0
+                    ? 'rgba(74, 222, 128, 0.15)'
+                    : 'rgba(248, 113, 113, 0.15)',
+                border:
+                  player.dynamicDelta > 0
+                    ? '1px solid rgba(74, 222, 128, 0.45)'
+                    : '1px solid rgba(248, 113, 113, 0.45)',
+              }}
+            >
+              {player.dynamicDelta > 0 ? `▲+${player.dynamicDelta}` : `▼${player.dynamicDelta}`}
+            </span>
           )}
+
+          <div
+            className="wm-player-card__ovr"
+            style={{
+              color: tier.color,
+              background: tier.bg,
+              borderColor: tier.border,
+            }}
+            title={hideRating ? `${tier.label} Tier` : `${tier.label} (${player.rating} OVR)`}
+          >
+            <span className="wm-player-card__ovr-val">
+              {hideRating ? tier.shortLabel : player.rating}
+            </span>
+            {!compact && (
+              <span className="wm-player-card__ovr-label">{hideRating ? 'TIER' : 'OVR'}</span>
+            )}
+          </div>
         </div>
 
         {!hideRating && typeof delta === 'number' && delta !== 0 && (

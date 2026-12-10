@@ -230,6 +230,83 @@ export interface DynastySeasonRecord {
   worldsMvpIgn?: string;
 }
 
+export type CoachPerkId =
+  | 'GAME5_CLUTCH'
+  | 'SYNERGY_MASTER'
+  | 'CONTRACT_NEGOTIATOR'
+  | 'META_ADAPTATION'
+  | 'PROSPECT_DEV'
+  | 'PLAYOFF_PREP'
+  | 'EXTRA_REROLL'
+  | 'UNDERDOG_SPIRIT'
+  | 'WIN_BONUS'
+  | 'COHESION_BOOST';
+
+export interface HeadCoach {
+  id: string;
+  name: string;
+  region: Region;
+  cost: number; // in $M
+  perkId: CoachPerkId;
+  perkLabel: string;
+  accentColor: string;
+}
+
+export interface PatchMeta {
+  id: string;
+  patch: string;
+  name: string;
+  featuredRoles: Role[];
+  description: string;
+}
+
+export interface SponsorContract {
+  id: string;
+  tier: 'SAFE' | 'CONTENDER' | 'DYNASTY';
+  name: string;
+  goalLabel: string;
+  payoutM: number;
+  description: string;
+  status: 'ACTIVE' | 'PAID' | 'FAILED';
+}
+
+export interface NewsItem {
+  id: string;
+  seasonYear: number;
+  category: 'TRANSFER' | 'UPSET' | 'AWARD' | 'DRAMA' | 'META' | 'OFFER_SHEET';
+  headline: string;
+  timestamp: number;
+}
+
+export interface AllProAward {
+  split: 'SPRING' | 'SUMMER';
+  seasonYear: number;
+  players: Record<Role, { player: ProPlayer; teamId: string; teamName: string; teamTag: string; mvpPoints: number }>;
+}
+
+export interface PowerRankingRow {
+  rank: number;
+  teamId: string;
+  teamName: string;
+  tag: string;
+  region: Region;
+  ovr: number;
+  tagLabel: 'Title Favorite' | 'Contender' | 'Dark Horse' | 'Underdog';
+  groupName?: 'A' | 'B' | 'C' | 'D';
+}
+
+export interface OfferSheet {
+  id: string;
+  fromTeamId: string;
+  fromTeamName: string;
+  targetTeamId: string;
+  targetTeamName: string;
+  player: ProPlayer;
+  offerAmountM: number; // amount rival offers; target team must pay this to MATCH or lose the player!
+  contractYears: 2 | 3;
+  status: 'PENDING' | 'MATCHED' | 'POACHED' | 'EXPIRED';
+}
+
 export interface CompetitorTeam {
   id: string;
   name: string;
@@ -243,6 +320,8 @@ export interface CompetitorTeam {
   roster: Partial<Record<Role, ProPlayer>>;
   bench: ProPlayer[]; // up to 2 bench players
   benchScoutOffer?: ProPlayer[] | null; // 3 free agents scouted for bench signing
+  coach: HeadCoach | null;
+  sponsor: SponsorContract | null;
   budget: number; // in $M (starts equal at $25.0M)
   rating: TeamRatingBreakdown;
   // Draft state (for human teams)
@@ -426,6 +505,15 @@ export interface RoomState {
   h2hRecords: H2HRecord[];
   dynastyHistory: DynastySeasonRecord[];
   hallOfFame: HallOfFameEntry[];
+  activeMeta: PatchMeta | null;
+  newsFeed: NewsItem[];
+  allProHistory: AllProAward[];
+  powerRankings: {
+    tournament: 'MSI' | 'WORLDS';
+    rows: PowerRankingRow[];
+    groupOfDeath?: 'A' | 'B' | 'C' | 'D';
+  } | null;
+  offerSheets: OfferSheet[];
   seasonAwards?: {
     springChampId: string | null;
     msiChampId: string | null;

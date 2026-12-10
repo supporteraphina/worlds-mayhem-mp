@@ -768,6 +768,150 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'coach:sign',
+    (
+      payload: { code: string; playerId: string; coachId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.signCoach(payload.code, payload.playerId, payload.coachId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'sponsor:select',
+    (
+      payload: { code: string; playerId: string; sponsorId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.selectSponsor(
+            payload.code,
+            payload.playerId,
+            payload.sponsorId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'contract:extend',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        targetPlayerId: string;
+        extraYears: 1 | 2;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.extendContract(
+            payload.code,
+            payload.playerId,
+            payload.targetPlayerId,
+            payload.extraYears
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offerSheet:send',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        targetTeamId: string;
+        targetPlayerId: string;
+        offerAmountM: number;
+        contractYears: 2 | 3;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.sendOfferSheet(
+            payload.code,
+            payload.playerId,
+            payload.targetTeamId,
+            payload.targetPlayerId,
+            payload.offerAmountM,
+            payload.contractYears
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offerSheet:respond',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        offerSheetId: string;
+        decision: 'MATCH' | 'LET_WALK';
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.respondOfferSheet(
+            payload.code,
+            payload.playerId,
+            payload.offerSheetId,
+            payload.decision
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'dynasty:loadSnapshot',
+    (
+      payload: { playerId: string; playerName: string; snapshot: RoomState },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        undefined,
+        payload?.playerId,
+        () =>
+          roomManager.loadDynastySnapshot(
+            payload.playerId,
+            payload.playerName,
+            payload.snapshot
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
     'chat:send',
     (payload: { code: string; playerId: string; text: string }, ack?: AckFn) => {
       handleAction(

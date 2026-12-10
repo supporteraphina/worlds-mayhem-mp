@@ -1,6 +1,6 @@
 import React from 'react';
 import { Award, Crown, RotateCcw, Sparkles, Swords, Trophy } from 'lucide-react';
-import { CompetitorTeam, ROLES, RoomState } from '@shared/types';
+import { CompetitorTeam, ROLE_LABELS, ROLES, RoomState } from '@shared/types';
 import { TeamBadge } from '../components/TeamBadge';
 import { PlayerCard } from '../components/PlayerCard';
 
@@ -68,6 +68,10 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
 
   const seasonMvp = awards?.seasonMvp ?? null;
   const worldsMvp = room.worlds?.worldsMvp ?? null;
+
+  const yearAllPro = (room.allProHistory ?? [])
+    .filter((a) => a.seasonYear === room.seasonYear)
+    .sort((a, b) => (a.split === 'SUMMER' ? -1 : b.split === 'SUMMER' ? 1 : 0));
 
   const handleStartOffseason = () => {
     if (!isHost) return;
@@ -521,6 +525,153 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
         </div>
       </div>
 
+      {/* ALL-PRO 1ST TEAM AWARDS (SPRING & SUMMER) */}
+      {yearAllPro.length > 0 && (
+        <div style={{ marginBottom: 28 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <Award size={18} color="#facc15" />
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: "'Cinzel', serif",
+                fontSize: 18,
+                color: '#f0e6d2',
+                letterSpacing: '0.06em',
+              }}
+            >
+              YEAR {room.seasonYear} ALL-PRO 1ST TEAM AWARDS
+            </h2>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+              gap: 18,
+            }}
+          >
+            {yearAllPro.map((allPro) => {
+              const isSummer = allPro.split === 'SUMMER';
+              const accent = isSummer ? '#fb923c' : '#38bdf8';
+              return (
+                <div
+                  key={`${allPro.seasonYear}-${allPro.split}`}
+                  className="hex-card"
+                  style={{
+                    ...cardStyle,
+                    padding: 18,
+                    borderColor: `${accent}66`,
+                    background: `radial-gradient(circle at top right, ${accent}18 0%, rgba(8, 15, 28, 0.97) 65%)`,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 12,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 15,
+                        fontWeight: 800,
+                        color: accent,
+                        letterSpacing: '0.07em',
+                      }}
+                    >
+                      ★ {allPro.split} ALL-PRO 1ST TEAM
+                    </span>
+                    <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>
+                      {room.settings.homeLeague} · Year {allPro.seasonYear}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {ROLES.map((role) => {
+                      const entry = allPro.players[role];
+                      if (!entry) return null;
+                      return (
+                        <div
+                          key={`${allPro.split}-${role}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: '8px 11px',
+                            borderRadius: 8,
+                            background: 'rgba(6, 13, 24, 0.8)',
+                            border: '1px solid rgba(200, 170, 110, 0.22)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 900,
+                                letterSpacing: '0.08em',
+                                color: accent,
+                                background: `${accent}20`,
+                                border: `1px solid ${accent}55`,
+                                padding: '2px 6px',
+                                borderRadius: 5,
+                                minWidth: 34,
+                                textAlign: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {role}
+                            </span>
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontWeight: 800,
+                                  fontSize: 13,
+                                  color: '#f0e6d2',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {entry.player.ign}{' '}
+                                <span style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8' }}>
+                                  ({entry.player.year} {entry.player.teamShort})
+                                </span>
+                              </div>
+                              <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                                {ROLE_LABELS[role]} · {entry.teamName} [{entry.teamTag}]
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <div
+                              style={{
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: 20,
+                                lineHeight: 1,
+                                color: '#facc15',
+                              }}
+                            >
+                              {entry.player.rating}
+                            </div>
+                            <div style={{ fontSize: 10, color: '#64748b' }}>
+                              {entry.mvpPoints} pts
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* FINAL HUMAN ROSTERS SHOWCASE */}
       <div style={{ marginBottom: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
@@ -659,6 +810,67 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                     </div>
                   );
                 })()}
+
+                {/* Head Coach & Sponsor Outcome */}
+                {(team.coach || team.sponsor) && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                      marginBottom: 10,
+                    }}
+                  >
+                    {team.coach && (
+                      <span
+                        title={team.coach.perkLabel}
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          background: 'rgba(10, 200, 185, 0.12)',
+                          border: '1px solid rgba(10, 200, 185, 0.42)',
+                          color: '#5eead4',
+                        }}
+                      >
+                        Coach: {team.coach.name} · {team.coach.perkLabel}
+                      </span>
+                    )}
+                    {team.sponsor && (
+                      <span
+                        title={`${team.sponsor.goalLabel} (+$${team.sponsor.payoutM}M)`}
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          background:
+                            team.sponsor.status === 'PAID'
+                              ? 'rgba(16, 185, 129, 0.18)'
+                              : team.sponsor.status === 'FAILED'
+                                ? 'rgba(239, 68, 68, 0.18)'
+                                : 'rgba(250, 204, 21, 0.15)',
+                          border:
+                            team.sponsor.status === 'PAID'
+                              ? '1px solid rgba(52, 211, 153, 0.55)'
+                              : team.sponsor.status === 'FAILED'
+                                ? '1px solid rgba(248, 113, 113, 0.55)'
+                                : '1px solid rgba(250, 204, 21, 0.45)',
+                          color:
+                            team.sponsor.status === 'PAID'
+                              ? '#6ee7b7'
+                              : team.sponsor.status === 'FAILED'
+                                ? '#fca5a5'
+                                : '#fef08a',
+                        }}
+                      >
+                        Sponsor: {team.sponsor.name} · {team.sponsor.status}
+                        {team.sponsor.status === 'PAID' ? ` (+$${team.sponsor.payoutM}M)` : ''}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {/* Titles Won */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>

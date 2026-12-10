@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BarChart3,
+  Briefcase,
   Calendar,
   Check,
   Coins,
   Copy,
+  Download,
   Globe,
   MessageSquare,
   Send,
@@ -20,6 +23,9 @@ import { LiveMatchModal } from './components/LiveMatchModal';
 import { BenchDrawer } from './components/BenchDrawer';
 import { DilemmaModal } from './components/DilemmaModal';
 import { DynastyModal } from './components/DynastyModal';
+import { CoachSponsorModal } from './components/CoachSponsorModal';
+import { NewsTicker } from './components/NewsTicker';
+import { PowerRankingsModal } from './components/PowerRankingsModal';
 import { LobbyView } from './views/LobbyView';
 import { DraftView } from './views/DraftView';
 import { TransferView } from './views/TransferView';
@@ -113,9 +119,11 @@ export const App: React.FC = () => {
   // Local completed-match replay modal
   const [localReplayMatchId, setLocalReplayMatchId] = useState<string | null>(null);
 
-  // Bench Drawer & Dynasty Hall of Fame Modal
+  // Bench Drawer, Dynasty Hall of Fame, Staff & Deals, and Global Power Rankings Modals
   const [benchOpen, setBenchOpen] = useState<boolean>(false);
   const [dynastyOpen, setDynastyOpen] = useState<boolean>(false);
+  const [staffOpen, setStaffOpen] = useState<boolean>(false);
+  const [rankingsOpen, setRankingsOpen] = useState<boolean>(false);
 
   // Room Chat drawer state
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -146,6 +154,8 @@ export const App: React.FC = () => {
       setChatOpen(false);
       setBenchOpen(false);
       setDynastyOpen(false);
+      setStaffOpen(false);
+      setRankingsOpen(false);
       if (window.location.search || window.location.pathname !== '/') {
         window.history.replaceState(null, '', '/');
       }
@@ -293,6 +303,31 @@ export const App: React.FC = () => {
 
   const isHost = Boolean(room && room.hostPlayerId === playerId);
 
+  const hasPendingIncomingOffer = Boolean(
+    room &&
+      myTeam &&
+      (room.offerSheets ?? []).some(
+        (o) => o.targetTeamId === myTeam.id && o.status === 'PENDING'
+      )
+  );
+  const showStaffAlertDot = Boolean(
+    room && myTeam && (!myTeam.sponsor || hasPendingIncomingOffer)
+  );
+
+  const handleSaveSnapshot = () => {
+    if (!room) return;
+    const json = JSON.stringify(room, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `worlds-mayhem-year-${room.seasonYear}-${room.code}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleCopyInvite = async () => {
     if (!room) return;
     const url = `${window.location.origin}/?room=${room.code}`;
@@ -344,6 +379,7 @@ export const App: React.FC = () => {
     >
       {/* HEXTECH TOP NAVBAR */}
       <header
+        className="wm-navbar"
         style={{
           position: 'sticky',
           top: 0,
@@ -415,7 +451,10 @@ export const App: React.FC = () => {
         </div>
 
         {/* Right Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div
+          className="wm-navbar-actions"
+          style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+        >
           {/* Active Home League + Year Pills */}
           {room && (
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -529,6 +568,85 @@ export const App: React.FC = () => {
             </button>
           )}
 
+          {/* Staff & Deals Button */}
+          {room && myTeam && (
+            <button
+              type="button"
+              onClick={() => setStaffOpen(true)}
+              title="Hire Head Coach, sign Season Sponsor & manage Offer Sheets"
+              style={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 11px',
+                borderRadius: 8,
+                border: staffOpen
+                  ? '1px solid #0ac8b9'
+                  : hasPendingIncomingOffer
+                    ? '1px solid rgba(248, 113, 113, 0.7)'
+                    : '1px solid rgba(200, 170, 110, 0.45)',
+                background: staffOpen
+                  ? 'rgba(10, 200, 185, 0.18)'
+                  : hasPendingIncomingOffer
+                    ? 'rgba(239, 68, 68, 0.16)'
+                    : 'rgba(15, 27, 48, 0.85)',
+                color: staffOpen ? '#5eead4' : hasPendingIncomingOffer ? '#fecaca' : '#f5dfa4',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Briefcase size={14} />
+              <span>Staff &amp; Deals</span>
+              {showStaffAlertDot && (
+                <span
+                  className="wm-pulse-dot"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: hasPendingIncomingOffer ? '#ef4444' : '#f59e0b',
+                    boxShadow: hasPendingIncomingOffer
+                      ? '0 0 8px rgba(239, 68, 68, 0.9)'
+                      : '0 0 8px rgba(245, 158, 11, 0.9)',
+                    display: 'inline-block',
+                    flexShrink: 0,
+                  }}
+                />
+              )}
+            </button>
+          )}
+
+          {/* Global Power Rankings Button */}
+          {room && myTeam && room.powerRankings && (
+            <button
+              type="button"
+              onClick={() => setRankingsOpen(true)}
+              title="View Global Power Rankings"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 11px',
+                borderRadius: 8,
+                border: rankingsOpen
+                  ? '1px solid #facc15'
+                  : '1px solid rgba(168, 85, 247, 0.5)',
+                background: rankingsOpen
+                  ? 'rgba(250, 204, 21, 0.2)'
+                  : 'rgba(168, 85, 247, 0.14)',
+                color: rankingsOpen ? '#fef08a' : '#e9d5ff',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <BarChart3 size={14} />
+              Rankings
+            </button>
+          )}
+
           {/* Dynasty Hall of Fame Button */}
           {room && (
             <button
@@ -554,6 +672,31 @@ export const App: React.FC = () => {
             >
               <Trophy size={14} />
               Dynasty
+            </button>
+          )}
+
+          {/* Save Dynasty Snapshot Button */}
+          {room && myTeam && (
+            <button
+              type="button"
+              onClick={handleSaveSnapshot}
+              title="Download Dynasty JSON snapshot to resume later"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '6px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(52, 211, 153, 0.42)',
+                background: 'rgba(16, 185, 129, 0.12)',
+                color: '#6ee7b7',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Download size={13} />
+              Save
             </button>
           )}
 
@@ -660,6 +803,11 @@ export const App: React.FC = () => {
           </div>
         </div>
       </header>
+
+      {/* BREAKING NEWS & ALL-PRO TICKER */}
+      {room && (room.newsFeed?.length ?? 0) > 0 && (
+        <NewsTicker news={room.newsFeed} allProHistory={room.allProHistory ?? []} />
+      )}
 
       {/* ERROR TOAST BANNER */}
       {errorToast && (
@@ -958,6 +1106,23 @@ export const App: React.FC = () => {
       {/* DYNASTY HISTORY & HALL OF FAME MODAL */}
       {room && dynastyOpen && (
         <DynastyModal room={room} onClose={() => setDynastyOpen(false)} />
+      )}
+
+      {/* STAFF, SPONSORS & OFFER SHEETS MODAL */}
+      {room && myTeam && staffOpen && (
+        <CoachSponsorModal
+          room={room}
+          myTeam={myTeam}
+          playerId={playerId}
+          busy={busy}
+          onAction={handleAction}
+          onClose={() => setStaffOpen(false)}
+        />
+      )}
+
+      {/* GLOBAL POWER RANKINGS MODAL */}
+      {room && rankingsOpen && room.powerRankings && (
+        <PowerRankingsModal room={room} onClose={() => setRankingsOpen(false)} />
       )}
 
       {/* INTERACTIVE GM DILEMMA MODAL */}

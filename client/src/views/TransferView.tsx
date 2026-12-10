@@ -342,13 +342,12 @@ export const TransferView: React.FC<TransferViewProps> = ({
         {/* 5 Replacement Candidates */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {options.map((opt) => {
-            const delta = currentStarter ? opt.player.rating - currentStarter.rating : undefined;
             const dup = targetRole ? isDuplicateInOtherRole(opt.player.ign, targetRole) : false;
             return (
               <PlayerCard
                 key={opt.player.id}
                 player={opt.player}
-                delta={delta}
+                hideRating
                 disabled={busy || dup}
                 subtitle={dup ? 'Already on your roster in another role' : opt.sourceTeamName}
                 onClick={busy || dup ? undefined : () => onConfirm(opt.player.id)}
@@ -771,12 +770,10 @@ export const TransferView: React.FC<TransferViewProps> = ({
                       </span>
                     </div>
 
-                    {/* All 5 Players with OVR & Delta vs current starter */}
+                    {/* All 5 Players with Tier Colors (numbers hidden until picked) */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {ROLES.map((role) => {
                         const p = hTeam.players[role];
-                        const current = myTeam.roster[role];
-                        const delta = current ? p.rating - current.rating : 0;
                         const tier = getTierInfo(p.rating);
                         const dup = isDuplicateInOtherRole(p.ign, role);
                         return (
@@ -809,32 +806,23 @@ export const TransferView: React.FC<TransferViewProps> = ({
                                 {p.ign}
                               </span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: 800,
-                                  color:
-                                    delta > 0 ? '#4ade80' : delta < 0 ? '#f87171' : '#94a3b8',
-                                }}
-                              >
-                                {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : `${delta}`}
-                              </span>
-                              <span
-                                style={{
-                                  fontFamily: "'Bebas Neue', sans-serif",
-                                  fontSize: 14,
-                                  lineHeight: 1,
-                                  padding: '2px 6px',
-                                  borderRadius: 4,
-                                  color: tier.color,
-                                  background: tier.bg,
-                                  border: `1px solid ${tier.border}`,
-                                }}
-                              >
-                                {p.rating}
-                              </span>
-                            </div>
+                            <span
+                              title={`${tier.label} Tier`}
+                              style={{
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: 13,
+                                letterSpacing: '0.06em',
+                                lineHeight: 1,
+                                padding: '3px 7px',
+                                borderRadius: 4,
+                                color: tier.color,
+                                background: tier.bg,
+                                border: `1px solid ${tier.border}`,
+                                flexShrink: 0,
+                              }}
+                            >
+                              {tier.shortLabel}
+                            </span>
                           </div>
                         );
                       })}
@@ -923,13 +911,12 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 {ROLES.map((role) => {
                   const p = selectedPreSummerTeam.players[role];
                   const current = myTeam.roster[role];
-                  const delta = current ? p.rating - current.rating : undefined;
                   const dup = isDuplicateInOtherRole(p.ign, role);
                   return (
                     <PlayerCard
                       key={role}
                       player={p}
-                      delta={delta}
+                      hideRating
                       disabled={busy || dup}
                       subtitle={
                         dup

@@ -1091,9 +1091,8 @@ export class RoomManager {
       }
     }
 
-    // Sort highest rating first for crisp presentation
-    options.sort((a, b) => b.player.rating - a.player.rating);
-    return options;
+    // Shuffle options so order doesn't spoil hidden OVR ratings
+    return shuffle(options);
   }
 
   public preSpringSelectRole(

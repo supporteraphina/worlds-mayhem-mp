@@ -646,11 +646,13 @@ export const DraftView: React.FC<DraftViewProps> = ({
                                 </div>
                               </div>
                               <span
+                                title={`${tier.label} Tier`}
                                 style={{
                                   fontFamily: "'Bebas Neue', sans-serif",
-                                  fontSize: 15,
+                                  fontSize: 13,
+                                  letterSpacing: '0.06em',
                                   lineHeight: 1,
-                                  padding: '3px 6px',
+                                  padding: '4px 7px',
                                   borderRadius: 5,
                                   color: tier.color,
                                   background: tier.bg,
@@ -658,7 +660,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
                                   flexShrink: 0,
                                 }}
                               >
-                                {p.rating}
+                                {tier.shortLabel}
                               </span>
                             </div>
                           );
@@ -804,6 +806,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
                     >
                       <PlayerCard
                         player={player}
+                        hideRating
                         disabled={busy || isDuplicate}
                         subtitle={
                           isDuplicate

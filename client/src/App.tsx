@@ -3,9 +3,7 @@ import {
   AlertCircle,
   BarChart3,
   Briefcase,
-  Calendar,
   Check,
-  Coins,
   Copy,
   Download,
   Globe,
@@ -13,8 +11,6 @@ import {
   Send,
   Trophy,
   Users,
-  Wifi,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { GamePhase, MatchSeries, RoomState } from '@shared/types';
@@ -90,12 +86,12 @@ function findMatchById(room: RoomState | null, matchId: string | null): MatchSer
 }
 
 const PHASE_LABELS: Record<GamePhase, string> = {
-  LOBBY: 'Lobby',
+  LOBBY: 'War Room Lobby',
   DRAFT: 'All-Time Draft',
   PRE_SPRING_TRANSFER: 'Pre-Spring Transfer',
   SPRING_REGULAR: 'Spring Split',
   SPRING_PLAYOFFS: 'Spring Playoffs',
-  MSI: 'MSI',
+  MSI: 'Mid-Season Invitational',
   PRE_SUMMER_AUCTION: 'Free Agency Auction',
   PRE_SUMMER_TRANSFER: 'Pre-Summer Transfer',
   SUMMER_REGULAR: 'Summer Split',
@@ -107,11 +103,59 @@ const PHASE_LABELS: Record<GamePhase, string> = {
   OFFSEASON: 'Dynasty Offseason',
 };
 
+const FONT_DISPLAY = "var(--font-display, 'Barlow Condensed', system-ui, sans-serif)";
+const FONT_BODY = "var(--font-body, 'Plus Jakarta Sans', system-ui, sans-serif)";
+const FONT_MONO = "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)";
+
+const WorldsEmblem: React.FC = () => (
+  <svg
+    width="26"
+    height="26"
+    viewBox="0 0 28 28"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+    style={{ flexShrink: 0 }}
+  >
+    <polygon
+      points="14,2 25,8.5 25,19.5 14,26 3,19.5 3,8.5"
+      fill="#111824"
+      stroke="#C89B3C"
+      strokeWidth="1.5"
+    />
+    <polygon
+      points="14,6 21,10.2 21,17.8 14,22 7,17.8 7,10.2"
+      fill="#182232"
+      stroke="#28374E"
+      strokeWidth="1"
+    />
+    <path d="M9.5 17.5L14 9L18.5 17.5" stroke="#C89B3C" strokeWidth="1.6" strokeLinejoin="round" />
+    <line x1="8" y1="19.5" x2="13.2" y2="14.3" stroke="#1D7AFC" strokeWidth="1.4" strokeLinecap="round" />
+    <line x1="20" y1="19.5" x2="14.8" y2="14.3" stroke="#E5484D" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+const NavDivider: React.FC = () => (
+  <span
+    aria-hidden="true"
+    style={{
+      width: 1,
+      height: 18,
+      background: '#1E2A3B',
+      flexShrink: 0,
+    }}
+  />
+);
+
+type ConnectionState = 'connecting' | 'connected' | 'disconnected';
+
 export const App: React.FC = () => {
   const [playerId] = useState<string>(() => getOrCreatePlayerId());
   const [initialRoomCode, setInitialRoomCode] = useState<string>(() => extractRoomCodeFromUrl());
   const [room, setRoom] = useState<RoomState | null>(null);
-  const [connected, setConnected] = useState<boolean>(() => socket.connected);
+  const [connectionState, setConnectionState] = useState<ConnectionState>(() =>
+    socket.connected ? 'connected' : 'connecting'
+  );
   const [busy, setBusy] = useState<boolean>(false);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
@@ -133,6 +177,11 @@ export const App: React.FC = () => {
   const roomCodeRef = useRef<string | null>(null);
   const errorTimerRef = useRef<number | null>(null);
   const attemptedInitialRejoinRef = useRef<boolean>(false);
+
+  // Auto-scroll to top on phase transitions
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [room?.phase]);
 
   const showError = useCallback((msg: string) => {
     setErrorToast(msg);
@@ -186,7 +235,7 @@ export const App: React.FC = () => {
     };
 
     const handleConnect = () => {
-      setConnected(true);
+      setConnectionState('connected');
       // Re-attach cleanly if we were already in a room before disconnect
       const activeCode = roomCodeRef.current;
       if (activeCode) {
@@ -231,15 +280,17 @@ export const App: React.FC = () => {
     };
 
     const handleDisconnect = () => {
-      setConnected(false);
+      setConnectionState('disconnected');
     };
 
     socket.on('room:state', handleRoomState);
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
-    setConnected(socket.connected);
-    if (socket.connected && initialRoomCode && !roomCodeRef.current && !attemptedInitialRejoinRef.current) {
-      handleConnect();
+    if (socket.connected) {
+      setConnectionState('connected');
+      if (initialRoomCode && !roomCodeRef.current && !attemptedInitialRejoinRef.current) {
+        handleConnect();
+      }
     }
 
     return () => {
@@ -302,6 +353,7 @@ export const App: React.FC = () => {
   }, [room, playerId]);
 
   const isHost = Boolean(room && room.hostPlayerId === playerId);
+  const isActiveSeason = Boolean(room && room.phase !== 'LOBBY');
 
   const hasPendingIncomingOffer = Boolean(
     room &&
@@ -375,445 +427,416 @@ export const App: React.FC = () => {
     }
   };
 
+  const navBtnStyle = (active = false, highlightColor?: string): React.CSSProperties => ({
+    position: 'relative',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    height: 32,
+    padding: '0 9px',
+    borderRadius: 6,
+    border: 'none',
+    background: active ? '#1F2D42' : 'transparent',
+    color: highlightColor ?? (active ? '#F1F5FA' : '#97A9C2'),
+    fontFamily: FONT_BODY,
+    fontSize: 12.5,
+    fontWeight: 600,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    transition: 'background 0.14s ease, color 0.14s ease',
+  });
+
+  const connDotColor =
+    connectionState === 'connected'
+      ? '#22C58B'
+      : connectionState === 'connecting'
+        ? '#7689A3'
+        : '#E5484D';
+  const connLabel =
+    connectionState === 'connected'
+      ? 'Live'
+      : connectionState === 'connecting'
+        ? 'Connecting'
+        : 'Offline';
+
   return (
     <div
       style={{
         minHeight: '100vh',
-        background: '#09090b',
-        color: '#fafafa',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+        background: '#0B1018',
+        color: '#F1F5FA',
+        fontFamily: FONT_BODY,
       }}
     >
-      {/* TOP BROADCAST NAVBAR */}
+      <style>{`
+        .wm-broadcast-nav-btn:hover {
+          background: #182232 !important;
+          color: #F1F5FA !important;
+        }
+        .wm-broadcast-nav-btn:focus-visible {
+          outline: 2px solid #1D7AFC;
+          outline-offset: -2px;
+        }
+      `}</style>
+
+      {/* TOP BROADCAST DESK NAVBAR */}
       <header
         className="wm-navbar"
         style={{
           position: 'sticky',
           top: 0,
           zIndex: 60,
-          height: 58,
+          minHeight: 54,
           padding: '0 20px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
-          background: 'rgba(9, 9, 11, 0.92)',
-          backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          background: '#0E1522',
+          borderBottom: '1px solid #1E2A3B',
         }}
       >
         {/* Left Brand */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-          <div
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <WorldsEmblem />
+          <span
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 7,
-              background: '#18181b',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#fafafa',
-              flexShrink: 0,
+              fontFamily: FONT_DISPLAY,
+              fontWeight: 800,
+              fontSize: 20,
+              letterSpacing: '0.04em',
+              color: '#F1F5FA',
+              lineHeight: 1,
+              whiteSpace: 'nowrap',
             }}
           >
-            <Trophy size={16} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            WORLDS MAYHEM
+          </span>
+          {room && (
+            <>
+              <NavDivider />
               <span
                 style={{
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: 700,
-                  fontSize: 15,
-                  letterSpacing: '0.08em',
-                  color: '#fafafa',
+                  fontFamily: FONT_BODY,
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  color: '#97A9C2',
                   whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
               >
-                WORLDS MAYHEM
+                {PHASE_LABELS[room.phase]}
               </span>
-              <span
-                style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 9,
-                  fontWeight: 700,
-                  letterSpacing: '0.1em',
-                  color: '#09090b',
-                  background: '#fafafa',
-                  padding: '2px 5px',
-                  borderRadius: 4,
-                }}
-              >
-                MP
-              </span>
-            </div>
-            {room && (
-              <div
-                style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 10,
-                  color: '#71717a',
-                  letterSpacing: '0.08em',
-                }}
-              >
-                {PHASE_LABELS[room.phase].toUpperCase()}
-              </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
 
         {/* Right Controls */}
         <div
           className="wm-navbar-actions"
-          style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+          }}
         >
-          {/* Active Home League + Year Pills */}
-          {room && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          {/* Active Season Broadcast Controls (hidden in LOBBY) */}
+          {isActiveSeason && room && (
+            <>
+              {/* League & Year */}
               <div
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
-                  padding: '5px 10px',
-                  borderRadius: 7,
-                  background: '#16161a',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#e4e4e7',
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 11.5,
-                  fontWeight: 700,
+                  padding: '0 8px',
+                  height: 32,
+                  color: '#F1F5FA',
+                  fontFamily: FONT_MONO,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                <Globe size={13} color="#a1a1aa" />
-                {room.settings.homeLeague}
-              </div>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  padding: '5px 10px',
-                  borderRadius: 7,
-                  background: '#16161a',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#e4e4e7',
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                }}
-              >
-                <Calendar size={12} color="#a1a1aa" />
-                Y{room.seasonYear}
-              </div>
-            </div>
-          )}
-
-          {/* Budget Pill */}
-          {room && myTeam && (
-            <div
-              title="Organization Budget for Auctions & GM Decisions"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '5px 10px',
-                borderRadius: 7,
-                background: '#16161a',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#6ee7b7',
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 12,
-                fontWeight: 700,
-              }}
-            >
-              <Coins size={13} color="#34d399" />
-              <span>${myTeam.budget.toFixed(1)}M</span>
-            </div>
-          )}
-
-          {/* Fallback GM Dilemma Alert Pill (while live match is covering the modal) */}
-          {room && myTeam?.activeDilemma && room.activeMatchId && (
-            <div
-              title="You have an active GM Dilemma waiting after this live match"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '5px 10px',
-                borderRadius: 7,
-                background: 'rgba(245, 158, 11, 0.12)',
-                border: '1px solid rgba(245, 158, 11, 0.4)',
-                color: '#fbbf24',
-                fontSize: 11.5,
-                fontWeight: 700,
-              }}
-            >
-              <AlertCircle size={13} />
-              <span>GM Dilemma</span>
-            </div>
-          )}
-
-          {/* Bench Drawer Button */}
-          {room && myTeam && room.phase !== 'LOBBY' && room.phase !== 'DRAFT' && (
-            <button
-              type="button"
-              onClick={() => setBenchOpen((prev) => !prev)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 11px',
-                borderRadius: 7,
-                border: benchOpen
-                  ? '1px solid rgba(255, 255, 255, 0.32)'
-                  : '1px solid rgba(255, 255, 255, 0.1)',
-                background: benchOpen ? '#27272a' : '#16161a',
-                color: '#fafafa',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Users size={14} color={benchOpen ? '#fafafa' : '#a1a1aa'} />
-              <span>Bench</span>
-              <span
-                style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 11,
-                  color: '#a1a1aa',
-                }}
-              >
-                {myTeam.bench.length}/2
-              </span>
-            </button>
-          )}
-
-          {/* Staff & Deals Button */}
-          {room && myTeam && (
-            <button
-              type="button"
-              onClick={() => setStaffOpen(true)}
-              title="Hire Head Coach, sign Season Sponsor, manage Offer Sheets & Trades"
-              style={{
-                position: 'relative',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 11px',
-                borderRadius: 7,
-                border: staffOpen
-                  ? '1px solid rgba(255, 255, 255, 0.32)'
-                  : hasUrgentIncomingDeal
-                    ? '1px solid rgba(239, 68, 68, 0.5)'
-                    : '1px solid rgba(255, 255, 255, 0.1)',
-                background: staffOpen
-                  ? '#27272a'
-                  : hasUrgentIncomingDeal
-                    ? 'rgba(239, 68, 68, 0.12)'
-                    : '#16161a',
-                color: hasUrgentIncomingDeal ? '#fca5a5' : '#fafafa',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Briefcase
-                size={14}
-                color={hasUrgentIncomingDeal ? '#f87171' : staffOpen ? '#fafafa' : '#a1a1aa'}
-              />
-              <span>Staff &amp; Deals</span>
-              {showStaffAlertDot && (
-                <span
-                  className="wm-pulse-dot"
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: hasUrgentIncomingDeal ? '#ef4444' : '#f59e0b',
-                    display: 'inline-block',
-                    flexShrink: 0,
-                  }}
-                />
-              )}
-            </button>
-          )}
-
-          {/* Global Power Rankings Button */}
-          {room && myTeam && room.powerRankings && (
-            <button
-              type="button"
-              onClick={() => setRankingsOpen(true)}
-              title="View Global Power Rankings"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 11px',
-                borderRadius: 7,
-                border: rankingsOpen
-                  ? '1px solid rgba(255, 255, 255, 0.32)'
-                  : '1px solid rgba(255, 255, 255, 0.1)',
-                background: rankingsOpen ? '#27272a' : '#16161a',
-                color: '#fafafa',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <BarChart3 size={14} color={rankingsOpen ? '#fafafa' : '#a1a1aa'} />
-              Rankings
-            </button>
-          )}
-
-          {/* Dynasty Hall of Fame Button */}
-          {room && (
-            <button
-              type="button"
-              onClick={() => setDynastyOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 11px',
-                borderRadius: 7,
-                border: dynastyOpen
-                  ? '1px solid rgba(255, 255, 255, 0.32)'
-                  : '1px solid rgba(255, 255, 255, 0.1)',
-                background: dynastyOpen ? '#27272a' : '#16161a',
-                color: '#fafafa',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Trophy size={14} color={dynastyOpen ? '#fafafa' : '#a1a1aa'} />
-              Dynasty
-            </button>
-          )}
-
-          {/* Save Dynasty Snapshot Button */}
-          {room && myTeam && (
-            <button
-              type="button"
-              onClick={handleSaveSnapshot}
-              title="Download Dynasty JSON snapshot to resume later"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '6px 10px',
-                borderRadius: 7,
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                background: '#16161a',
-                color: '#e4e4e7',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Download size={13} color="#a1a1aa" />
-              Save
-            </button>
-          )}
-
-          {/* Room Code Pill + Copy Invite */}
-          {room && (
-            <button
-              type="button"
-              onClick={handleCopyInvite}
-              title="Click to copy multiplayer invite link"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 7,
-                padding: '5px 11px',
-                borderRadius: 7,
-                background: copiedCode ? 'rgba(16, 185, 129, 0.14)' : '#16161a',
-                border: copiedCode
-                  ? '1px solid rgba(52, 211, 153, 0.5)'
-                  : '1px solid rgba(255, 255, 255, 0.1)',
-                color: copiedCode ? '#6ee7b7' : '#fafafa',
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                cursor: 'pointer',
-              }}
-            >
-              <span>{room.code}</span>
-              {copiedCode ? <Check size={13} /> : <Copy size={13} color="#a1a1aa" />}
-            </button>
-          )}
-
-          {/* Toggleable Room Chat Button */}
-          {room && (
-            <button
-              type="button"
-              onClick={() => setChatOpen((prev) => !prev)}
-              style={{
-                position: 'relative',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 11px',
-                borderRadius: 7,
-                border: chatOpen
-                  ? '1px solid rgba(255, 255, 255, 0.32)'
-                  : '1px solid rgba(255, 255, 255, 0.1)',
-                background: chatOpen ? '#27272a' : '#16161a',
-                color: '#fafafa',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <MessageSquare size={14} color={chatOpen ? '#fafafa' : '#a1a1aa'} />
-              Chat
-              {unreadChatCount > 0 && (
-                <span
-                  style={{
-                    minWidth: 18,
-                    height: 18,
-                    padding: '0 5px',
-                    borderRadius: 999,
-                    background: '#ef4444',
-                    color: '#fff',
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: 10,
-                    fontWeight: 700,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                <Globe size={13} strokeWidth={1.75} color="#7689A3" />
+                <span>
+                  {room.settings.homeLeague} Y{room.seasonYear}
                 </span>
+              </div>
+
+              {/* Budget */}
+              {myTeam && (
+                <>
+                  <NavDivider />
+                  <div
+                    title="Organization Budget for Auctions & GM Decisions"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '0 8px',
+                      height: 32,
+                      color: '#22C58B',
+                      fontFamily: FONT_MONO,
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    ${myTeam.budget.toFixed(1)}M
+                  </div>
+                </>
               )}
-            </button>
+
+              {/* Fallback GM Dilemma Alert (while live match is covering the modal) */}
+              {myTeam?.activeDilemma && room.activeMatchId && (
+                <>
+                  <NavDivider />
+                  <div
+                    title="You have an active GM Dilemma waiting after this live match"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '0 8px',
+                      height: 28,
+                      borderRadius: 6,
+                      background: 'rgba(200, 155, 60, 0.14)',
+                      color: '#E5B95C',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <AlertCircle size={13} strokeWidth={1.75} />
+                    <span>GM Dilemma</span>
+                  </div>
+                </>
+              )}
+
+              {/* Bench Drawer */}
+              {myTeam && room.phase !== 'DRAFT' && (
+                <>
+                  <NavDivider />
+                  <button
+                    type="button"
+                    className="wm-broadcast-nav-btn"
+                    onClick={() => setBenchOpen((prev) => !prev)}
+                    style={navBtnStyle(benchOpen)}
+                  >
+                    <Users size={14} strokeWidth={1.75} color={benchOpen ? '#F1F5FA' : '#7689A3'} />
+                    <span>Bench</span>
+                    <span
+                      style={{
+                        fontFamily: FONT_MONO,
+                        fontSize: 11,
+                        color: '#7689A3',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      ({myTeam.bench.length}/2)
+                    </span>
+                  </button>
+                </>
+              )}
+
+              {/* Staff & Deals */}
+              {myTeam && (
+                <>
+                  <NavDivider />
+                  <button
+                    type="button"
+                    className="wm-broadcast-nav-btn"
+                    onClick={() => setStaffOpen(true)}
+                    title="Hire Head Coach, sign Season Sponsor, manage Offer Sheets & Trades"
+                    style={navBtnStyle(staffOpen, hasUrgentIncomingDeal ? '#FF6B70' : undefined)}
+                  >
+                    <Briefcase
+                      size={14}
+                      strokeWidth={1.75}
+                      color={
+                        hasUrgentIncomingDeal ? '#E5484D' : staffOpen ? '#F1F5FA' : '#7689A3'
+                      }
+                    />
+                    <span>Staff &amp; Deals</span>
+                    {showStaffAlertDot && (
+                      <span
+                        className="wm-pulse-dot"
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: '50%',
+                          background: '#E5484D',
+                          display: 'inline-block',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                  </button>
+                </>
+              )}
+
+              {/* Global Power Rankings */}
+              {myTeam && room.powerRankings && (
+                <>
+                  <NavDivider />
+                  <button
+                    type="button"
+                    className="wm-broadcast-nav-btn"
+                    onClick={() => setRankingsOpen(true)}
+                    title="View Global Power Rankings"
+                    style={navBtnStyle(rankingsOpen)}
+                  >
+                    <BarChart3
+                      size={14}
+                      strokeWidth={1.75}
+                      color={rankingsOpen ? '#F1F5FA' : '#7689A3'}
+                    />
+                    <span>Rankings</span>
+                  </button>
+                </>
+              )}
+
+              {/* Dynasty Hall of Fame */}
+              <NavDivider />
+              <button
+                type="button"
+                className="wm-broadcast-nav-btn"
+                onClick={() => setDynastyOpen(true)}
+                style={navBtnStyle(dynastyOpen)}
+              >
+                <Trophy
+                  size={14}
+                  strokeWidth={1.75}
+                  color={dynastyOpen ? '#E5B95C' : '#C89B3C'}
+                />
+                <span>Dynasty</span>
+              </button>
+
+              {/* Save Snapshot */}
+              {myTeam && (
+                <>
+                  <NavDivider />
+                  <button
+                    type="button"
+                    className="wm-broadcast-nav-btn"
+                    onClick={handleSaveSnapshot}
+                    title="Download Dynasty JSON snapshot to resume later"
+                    style={navBtnStyle(false)}
+                  >
+                    <Download size={13} strokeWidth={1.75} color="#7689A3" />
+                    <span>Save</span>
+                  </button>
+                </>
+              )}
+
+              <NavDivider />
+            </>
           )}
 
-          {/* Socket Connection Status */}
+          {/* Room Code Copy Button (LOBBY + Active Season) */}
+          {room && (
+            <>
+              <button
+                type="button"
+                className="wm-broadcast-nav-btn"
+                onClick={handleCopyInvite}
+                title="Click to copy multiplayer invite link"
+                style={{
+                  ...navBtnStyle(false, copiedCode ? '#22C58B' : '#F1F5FA'),
+                  fontFamily: FONT_MONO,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  background: copiedCode ? 'rgba(34, 197, 139, 0.12)' : 'transparent',
+                }}
+              >
+                <span>{room.code}</span>
+                {copiedCode ? (
+                  <Check size={13} strokeWidth={1.75} color="#22C58B" />
+                ) : (
+                  <Copy size={13} strokeWidth={1.75} color="#7689A3" />
+                )}
+              </button>
+
+              <NavDivider />
+
+              {/* Room Chat */}
+              <button
+                type="button"
+                className="wm-broadcast-nav-btn"
+                onClick={() => setChatOpen((prev) => !prev)}
+                style={navBtnStyle(chatOpen)}
+              >
+                <MessageSquare
+                  size={14}
+                  strokeWidth={1.75}
+                  color={chatOpen ? '#F1F5FA' : '#7689A3'}
+                />
+                <span>Chat</span>
+                {unreadChatCount > 0 && (
+                  <span
+                    style={{
+                      minWidth: 17,
+                      height: 17,
+                      padding: '0 4px',
+                      borderRadius: 999,
+                      background: '#E5484D',
+                      color: '#F1F5FA',
+                      fontFamily: FONT_MONO,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                  </span>
+                )}
+              </button>
+
+              <NavDivider />
+            </>
+          )}
+
+          {/* Socket Connection Dot */}
           <div
-            title={connected ? 'Connected to multiplayer server' : 'Reconnecting...'}
+            title={
+              connectionState === 'connected'
+                ? 'Connected to multiplayer server'
+                : connectionState === 'connecting'
+                  ? 'Connecting to multiplayer server...'
+                  : 'Disconnected — attempting to reconnect'
+            }
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 5,
-              padding: '5px 9px',
-              borderRadius: 7,
-              background: '#16161a',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              color: connected ? '#4ade80' : '#fbbf24',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 11,
-              fontWeight: 600,
+              gap: 6,
+              padding: '0 8px',
+              height: 32,
+              color: connectionState === 'connected' ? '#97A9C2' : '#7689A3',
+              fontFamily: FONT_BODY,
+              fontSize: 12,
+              fontWeight: 500,
+              whiteSpace: 'nowrap',
             }}
           >
-            {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
-            <span>{connected ? 'LIVE' : 'OFFLINE'}</span>
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                background: connDotColor,
+                display: 'inline-block',
+                flexShrink: 0,
+              }}
+            />
+            <span>{connLabel}</span>
           </div>
         </div>
       </header>
@@ -829,37 +852,39 @@ export const App: React.FC = () => {
           role="alert"
           style={{
             position: 'fixed',
-            top: 70,
+            top: 66,
             right: 20,
             zIndex: 120,
             maxWidth: 420,
             padding: '12px 16px',
             borderRadius: 10,
-            background: '#18181b',
-            border: '1px solid rgba(239, 68, 68, 0.45)',
-            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.65)',
-            color: '#fca5a5',
+            background: '#111824',
+            border: '1px solid rgba(229, 72, 77, 0.5)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 14px 36px rgba(0, 0, 0, 0.65)',
+            color: '#F1F5FA',
             display: 'flex',
             alignItems: 'center',
             gap: 10,
             fontSize: 13,
-            fontWeight: 600,
+            fontWeight: 500,
           }}
         >
-          <AlertCircle size={18} color="#f87171" style={{ flexShrink: 0 }} />
+          <AlertCircle size={17} strokeWidth={1.75} color="#E5484D" style={{ flexShrink: 0 }} />
           <span style={{ flex: 1 }}>{errorToast}</span>
           <button
             type="button"
             onClick={() => setErrorToast(null)}
+            aria-label="Dismiss error"
             style={{
               background: 'none',
               border: 'none',
-              color: '#a1a1aa',
+              color: '#97A9C2',
               cursor: 'pointer',
               padding: 2,
+              display: 'inline-flex',
             }}
           >
-            <X size={16} />
+            <X size={15} strokeWidth={1.75} />
           </button>
         </div>
       )}
@@ -932,56 +957,69 @@ export const App: React.FC = () => {
         <aside
           style={{
             position: 'fixed',
-            top: 58,
+            top: 54,
             right: 0,
             bottom: 0,
             width: 'min(360px, 100vw)',
             zIndex: 80,
-            background: '#111114',
-            borderLeft: '1px solid rgba(255, 255, 255, 0.09)',
-            boxShadow: '-12px 0 32px rgba(0, 0, 0, 0.6)',
+            background: '#111824',
+            borderLeft: '1px solid #1E2A3B',
+            boxShadow: '-14px 0 36px rgba(0, 0, 0, 0.55)',
             display: 'flex',
             flexDirection: 'column',
           }}
         >
           <div
             style={{
-              padding: '14px 16px',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              padding: '13px 16px',
+              borderBottom: '1px solid #1E2A3B',
+              background: '#0E1522',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <MessageSquare size={15} color="#a1a1aa" />
+              <MessageSquare size={15} strokeWidth={1.75} color="#97A9C2" />
               <span
                 style={{
-                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontFamily: FONT_DISPLAY,
                   fontWeight: 700,
-                  fontSize: 13.5,
-                  letterSpacing: '0.06em',
-                  color: '#fafafa',
+                  fontSize: 16,
+                  letterSpacing: '0.03em',
+                  color: '#F1F5FA',
                 }}
               >
-                ROOM CHAT ·{' '}
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", color: '#a1a1aa' }}>
-                  {room.code}
-                </span>
+                Room Chat
+              </span>
+              <span
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: '#7689A3',
+                  padding: '2px 6px',
+                  borderRadius: 4,
+                  background: '#182232',
+                }}
+              >
+                {room.code}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setChatOpen(false)}
+              aria-label="Close room chat"
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#a1a1aa',
+                color: '#97A9C2',
                 cursor: 'pointer',
                 padding: 4,
+                display: 'inline-flex',
               }}
             >
-              <X size={18} />
+              <X size={17} strokeWidth={1.75} />
             </button>
           </div>
 
@@ -996,7 +1034,7 @@ export const App: React.FC = () => {
             }}
           >
             {room.chatLog.length === 0 ? (
-              <div style={{ fontSize: 12, color: '#71717a', textAlign: 'center', marginTop: 24 }}>
+              <div style={{ fontSize: 12.5, color: '#7689A3', textAlign: 'center', marginTop: 24 }}>
                 No messages yet. Say hi or talk strategy with your league.
               </div>
             ) : (
@@ -1004,14 +1042,14 @@ export const App: React.FC = () => {
                 <div
                   key={msg.id}
                   style={{
-                    padding: msg.isSystem ? '6px 10px' : '9px 11px',
+                    padding: msg.isSystem ? '7px 10px' : '9px 12px',
                     borderRadius: 8,
-                    background: msg.isSystem ? '#16161a' : '#18181b',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    background: msg.isSystem ? '#0E1522' : '#182232',
+                    borderBottom: '1px solid #1E2A3B',
                   }}
                 >
                   {msg.isSystem ? (
-                    <div style={{ fontSize: 11.5, color: '#a1a1aa' }}>{msg.text}</div>
+                    <div style={{ fontSize: 11.5, color: '#97A9C2' }}>{msg.text}</div>
                   ) : (
                     <>
                       <div
@@ -1022,14 +1060,15 @@ export const App: React.FC = () => {
                           marginBottom: 3,
                         }}
                       >
-                        <span style={{ fontSize: 11.5, fontWeight: 700, color: '#fafafa' }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#F1F5FA' }}>
                           {msg.sender}
                         </span>
                         <span
                           style={{
-                            fontFamily: "'JetBrains Mono', monospace",
+                            fontFamily: FONT_MONO,
                             fontSize: 10,
-                            color: '#71717a',
+                            color: '#7689A3',
+                            fontVariantNumeric: 'tabular-nums',
                           }}
                         >
                           {new Date(msg.timestamp).toLocaleTimeString([], {
@@ -1038,7 +1077,7 @@ export const App: React.FC = () => {
                           })}
                         </span>
                       </div>
-                      <div style={{ fontSize: 13, color: '#e4e4e7', wordBreak: 'break-word' }}>
+                      <div style={{ fontSize: 13, color: '#F1F5FA', wordBreak: 'break-word' }}>
                         {msg.text}
                       </div>
                     </>
@@ -1053,7 +1092,8 @@ export const App: React.FC = () => {
             onSubmit={handleSendChat}
             style={{
               padding: 12,
-              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              borderTop: '1px solid #1E2A3B',
+              background: '#0E1522',
               display: 'flex',
               gap: 8,
             }}
@@ -1066,10 +1106,11 @@ export const App: React.FC = () => {
               style={{
                 flex: 1,
                 padding: '9px 12px',
-                borderRadius: 8,
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                background: '#09090b',
-                color: '#fafafa',
+                borderRadius: 7,
+                border: '1px solid #28374E',
+                background: '#0B1018',
+                color: '#F1F5FA',
+                fontFamily: FONT_BODY,
                 fontSize: 13,
                 outline: 'none',
               }}
@@ -1077,12 +1118,13 @@ export const App: React.FC = () => {
             <button
               type="submit"
               disabled={!chatInput.trim()}
+              aria-label="Send message"
               style={{
                 padding: '0 13px',
-                borderRadius: 8,
-                border: '1px solid #fafafa',
-                background: '#fafafa',
-                color: '#09090b',
+                borderRadius: 7,
+                border: 'none',
+                background: '#1D7AFC',
+                color: '#FFFFFF',
                 cursor: chatInput.trim() ? 'pointer' : 'not-allowed',
                 opacity: chatInput.trim() ? 1 : 0.4,
                 display: 'inline-flex',
@@ -1090,7 +1132,7 @@ export const App: React.FC = () => {
                 justifyContent: 'center',
               }}
             >
-              <Send size={15} />
+              <Send size={15} strokeWidth={1.75} />
             </button>
           </form>
         </aside>

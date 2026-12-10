@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Check,
   CheckCircle2,
   Coins,
@@ -33,20 +32,20 @@ type ContractTerm = 1 | 2 | 3;
 
 const CONTRACT_TERMS: ContractTerm[] = [1, 2, 3];
 
-const FONT_HEADING = "'Space Grotesk', sans-serif";
-const FONT_MONO = "'JetBrains Mono', monospace";
+const FONT_DISPLAY = "'Barlow Condensed', system-ui, sans-serif";
+const FONT_BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
+const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
 
-const cardStyle: React.CSSProperties = {
-  background: '#111114',
-  border: '1px solid rgba(255, 255, 255, 0.09)',
-  borderRadius: 12,
-  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.42)',
+const panelStyle: React.CSSProperties = {
+  background: '#111824',
+  border: '1px solid #1E2A3B',
+  borderRadius: 10,
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.32)',
 };
 
-const insetPanelStyle: React.CSSProperties = {
-  background: '#16161a',
-  border: '1px solid rgba(255, 255, 255, 0.08)',
-  borderRadius: 9,
+const elevatedStripStyle: React.CSSProperties = {
+  background: '#182232',
+  borderRadius: 8,
 };
 
 function roundHalf(val: number): number {
@@ -94,6 +93,11 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
     [room.humanTeamIds, room.teams]
   );
 
+  // Scroll to top when auction opens or resolves
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [room.phase, auction?.resolved]);
+
   // Reset/initialize local bids and contract terms when candidates change
   const candidateKey = useMemo(
     () => (auction?.candidates ?? []).map((c) => c.id).join('|'),
@@ -122,10 +126,10 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
           margin: '48px auto',
           padding: 28,
           textAlign: 'center',
-          color: '#a1a1aa',
-          fontFamily: FONT_HEADING,
+          color: '#97A9C2',
+          fontFamily: FONT_BODY,
           fontSize: 14,
-          ...cardStyle,
+          ...panelStyle,
         }}
       >
         {room.phase === 'OFFSEASON_AUCTION'
@@ -210,11 +214,18 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
     .filter((entry) => entry.amount > 0);
 
   return (
-    <div style={{ maxWidth: 1280, margin: '0 auto', padding: '18px 20px 64px' }}>
+    <div
+      style={{
+        maxWidth: 1280,
+        margin: '0 auto',
+        padding: '18px 20px 64px',
+        fontFamily: FONT_BODY,
+      }}
+    >
       {/* Top Multiplayer Status Bar */}
       <div
         style={{
-          ...cardStyle,
+          ...panelStyle,
           display: 'flex',
           alignItems: 'center',
           gap: 10,
@@ -228,17 +239,14 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: '#71717a',
+            color: '#97A9C2',
             marginRight: 4,
-            fontFamily: FONT_HEADING,
           }}
         >
-          <Users size={13} color="#a1a1aa" />
-          Bidding Room
+          <Users size={14} strokeWidth={1.75} color="#1D7AFC" />
+          <span>Bidding Room</span>
         </div>
 
         {humanTeams.map((team) => {
@@ -254,12 +262,12 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 padding: '5px 10px',
                 borderRadius: 8,
                 border: isMe
-                  ? '1px solid rgba(255, 255, 255, 0.24)'
+                  ? '1px solid rgba(29, 122, 252, 0.55)'
                   : teamLocked
-                    ? '1px solid rgba(34, 197, 94, 0.3)'
-                    : '1px solid rgba(255, 255, 255, 0.08)',
-                background: isMe ? '#1c1c21' : '#16161a',
-                color: '#fafafa',
+                    ? '1px solid rgba(34, 197, 139, 0.35)'
+                    : '1px solid #1E2A3B',
+                background: isMe ? '#1F2D42' : '#182232',
+                color: '#F1F5FA',
                 fontSize: 12,
               }}
             >
@@ -270,14 +278,23 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 useOfficialLogo={!team.isHuman}
                 size={22}
               />
-              <span style={{ fontWeight: 600, fontFamily: FONT_HEADING }}>{team.name}</span>
+              <span
+                style={{
+                  fontFamily: FONT_DISPLAY,
+                  fontWeight: 700,
+                  fontSize: 15,
+                  letterSpacing: '0.02em',
+                }}
+              >
+                {team.name}
+              </span>
               <span
                 style={{
                   fontFamily: FONT_MONO,
                   fontSize: 12,
                   fontWeight: 600,
                   fontVariantNumeric: 'tabular-nums',
-                  color: '#22c55e',
+                  color: '#22C58B',
                 }}
               >
                 ${team.budget.toFixed(1)}M
@@ -287,22 +304,17 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 600,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
                   padding: '2px 7px',
                   borderRadius: 6,
                   background: teamLocked
-                    ? 'rgba(34, 197, 94, 0.12)'
-                    : 'rgba(255, 255, 255, 0.05)',
-                  border: teamLocked
-                    ? '1px solid rgba(34, 197, 94, 0.3)'
-                    : '1px solid rgba(255, 255, 255, 0.08)',
-                  color: teamLocked ? '#4ade80' : '#a1a1aa',
+                    ? 'rgba(34, 197, 139, 0.14)'
+                    : 'rgba(151, 169, 194, 0.1)',
+                  color: teamLocked ? '#22C58B' : '#97A9C2',
                 }}
               >
-                {teamLocked && <Check size={10} />}
+                {teamLocked && <Check size={11} strokeWidth={2} />}
                 {teamLocked ? 'Locked' : 'Bidding'}
               </span>
             </div>
@@ -313,7 +325,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
       {/* Header Band */}
       <div
         style={{
-          ...cardStyle,
+          ...panelStyle,
           padding: '20px 24px',
           marginBottom: 20,
           display: 'flex',
@@ -329,32 +341,51 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
               width: 44,
               height: 44,
               borderRadius: 10,
-              background: '#16161a',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: 'rgba(29, 122, 252, 0.14)',
+              border: '1px solid rgba(29, 122, 252, 0.35)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#fafafa',
+              color: '#4595FF',
               flexShrink: 0,
             }}
           >
-            <Gavel size={20} />
+            <Gavel size={20} strokeWidth={1.75} />
           </div>
           <div>
-            <div
-              style={{
-                fontFamily: FONT_HEADING,
-                fontSize: 19,
-                fontWeight: 700,
-                letterSpacing: '-0.02em',
-                color: '#fafafa',
-              }}
-            >
-              {isOffseason
-                ? `Year ${room.seasonYear} Offseason · Free Agency Steal Auction`
-                : `Year ${room.seasonYear} · Pre-Summer Free Agency Auction`}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h1
+                style={{
+                  margin: 0,
+                  fontFamily: FONT_DISPLAY,
+                  fontSize: 'clamp(22px, 2.6vw, 28px)',
+                  fontWeight: 800,
+                  letterSpacing: '0.02em',
+                  color: '#F1F5FA',
+                  lineHeight: 1.1,
+                }}
+              >
+                {isOffseason
+                  ? 'Offseason Free Agency Steal Auction'
+                  : 'Pre-Summer Free Agency Auction'}
+              </h1>
+              <span
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  fontVariantNumeric: 'tabular-nums',
+                  padding: '2px 8px',
+                  borderRadius: 6,
+                  background: '#182232',
+                  border: '1px solid #28374E',
+                  color: '#97A9C2',
+                }}
+              >
+                Year {room.seasonYear}
+              </span>
             </div>
-            <div style={{ fontSize: 12.5, color: '#a1a1aa', marginTop: 3 }}>
+            <div style={{ fontSize: 13, color: '#97A9C2', marginTop: 4 }}>
               {auction.resolved
                 ? isOffseason
                   ? 'All sealed bids revealed. Winners claim their offseason free agency targets before Redraft.'
@@ -370,19 +401,17 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div
               style={{
-                ...insetPanelStyle,
+                ...elevatedStripStyle,
                 padding: '8px 14px',
+                border: '1px solid #1E2A3B',
                 textAlign: 'right',
               }}
             >
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 600,
-                  letterSpacing: '0.08em',
-                  color: '#71717a',
-                  textTransform: 'uppercase',
-                  fontFamily: FONT_HEADING,
+                  color: '#7689A3',
                 }}
               >
                 Org Budget
@@ -394,37 +423,34 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   fontWeight: 700,
                   fontVariantNumeric: 'tabular-nums',
                   lineHeight: 1.25,
-                  color: '#22c55e',
+                  color: '#22C58B',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'flex-end',
                   gap: 6,
                 }}
               >
-                <Coins size={15} color="#22c55e" />${myBudget.toFixed(1)}M
+                <Coins size={15} strokeWidth={1.75} color="#22C58B" />${myBudget.toFixed(1)}M
               </div>
             </div>
 
             {!auction.resolved && (
               <div
                 style={{
-                  ...insetPanelStyle,
+                  ...elevatedStripStyle,
                   padding: '8px 14px',
-                  borderColor:
+                  border:
                     remainingBudget > 0
-                      ? 'rgba(34, 197, 94, 0.3)'
-                      : 'rgba(225, 29, 72, 0.35)',
+                      ? '1px solid rgba(34, 197, 139, 0.32)'
+                      : '1px solid rgba(229, 72, 77, 0.42)',
                   textAlign: 'right',
                 }}
               >
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    color: '#71717a',
-                    textTransform: 'uppercase',
-                    fontFamily: FONT_HEADING,
+                    color: '#7689A3',
                   }}
                 >
                   Unallocated
@@ -436,7 +462,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
                     lineHeight: 1.25,
-                    color: remainingBudget > 0 ? '#fafafa' : '#fb7185',
+                    color: remainingBudget > 0 ? '#F1F5FA' : '#FF6B70',
                   }}
                 >
                   ${remainingBudget.toFixed(1)}M
@@ -472,16 +498,16 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 <div
                   key={player.id}
                   style={{
-                    ...cardStyle,
+                    ...panelStyle,
                     padding: 16,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 12,
                     borderColor: isBidding
-                      ? 'rgba(255, 255, 255, 0.24)'
+                      ? '#1D7AFC'
                       : isRivalExpiring
-                        ? 'rgba(225, 29, 72, 0.38)'
-                        : 'rgba(255, 255, 255, 0.09)',
+                        ? 'rgba(229, 72, 77, 0.55)'
+                        : '#1E2A3B',
                   }}
                 >
                   {isOffseason && origin && (
@@ -493,17 +519,15 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                         gap: 6,
                         padding: '3px 9px',
                         borderRadius: 6,
-                        fontSize: 11,
+                        fontSize: 11.5,
                         fontWeight: 600,
-                        letterSpacing: '0.02em',
-                        fontFamily: FONT_HEADING,
-                        color: isRivalExpiring ? '#fda4af' : '#d4d4d8',
+                        color: isRivalExpiring ? '#FF6B70' : '#97A9C2',
                         background: isRivalExpiring
-                          ? 'rgba(225, 29, 72, 0.14)'
-                          : 'rgba(255, 255, 255, 0.06)',
+                          ? 'rgba(229, 72, 77, 0.14)'
+                          : '#182232',
                         border: isRivalExpiring
-                          ? '1px solid rgba(225, 29, 72, 0.42)'
-                          : '1px solid rgba(255, 255, 255, 0.1)',
+                          ? '1px solid rgba(229, 72, 77, 0.45)'
+                          : '1px solid #28374E',
                       }}
                     >
                       {origin}
@@ -516,10 +540,10 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   {myTeam && (
                     <div
                       style={{
-                        ...insetPanelStyle,
+                        ...elevatedStripStyle,
                         padding: '8px 10px',
-                        fontSize: 11.5,
-                        color: '#a1a1aa',
+                        fontSize: 12,
+                        color: '#97A9C2',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -529,26 +553,33 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                       <span>
                         Your {ROLE_LABELS[player.role]}:{' '}
                         {currentStarter ? (
-                          <strong style={{ color: '#fafafa', fontWeight: 600 }}>
+                          <strong style={{ color: '#F1F5FA', fontWeight: 600 }}>
                             {currentStarter.ign}{' '}
-                            <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#a1a1aa' }}>
+                            <span
+                              style={{
+                                fontFamily: FONT_MONO,
+                                fontSize: 11,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: '#97A9C2',
+                              }}
+                            >
                               ({currentStarter.rating})
                             </span>
                           </strong>
                         ) : (
-                          <strong style={{ color: '#22c55e', fontWeight: 600 }}>Open Slot</strong>
+                          <strong style={{ color: '#22C58B', fontWeight: 600 }}>Open Slot</strong>
                         )}
                       </span>
                       <span
                         style={{
                           fontFamily: FONT_MONO,
-                          fontSize: 10,
-                          color: '#a1a1aa',
+                          fontSize: 10.5,
+                          color: '#97A9C2',
                           fontWeight: 600,
                           padding: '2px 6px',
                           borderRadius: 4,
-                          background: 'rgba(255, 255, 255, 0.05)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          background: '#111824',
+                          border: '1px solid #28374E',
                           flexShrink: 0,
                         }}
                       >
@@ -561,12 +592,8 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   {myTeam ? (
                     <div
                       style={{
+                        ...elevatedStripStyle,
                         padding: 12,
-                        borderRadius: 9,
-                        background: '#16161a',
-                        border: isBidding
-                          ? '1px solid rgba(255, 255, 255, 0.2)'
-                          : '1px solid rgba(255, 255, 255, 0.08)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 10,
@@ -582,29 +609,41 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                       >
                         <span
                           style={{
-                            fontSize: 10.5,
+                            fontSize: 11.5,
                             fontWeight: 600,
-                            letterSpacing: '0.07em',
-                            textTransform: 'uppercase',
-                            color: '#71717a',
-                            fontFamily: FONT_HEADING,
+                            color: '#97A9C2',
                           }}
                         >
                           {isLocked ? 'Locked Bid' : 'Secret Bid'}
                         </span>
-                        <span
-                          style={{
-                            fontFamily: FONT_MONO,
-                            fontSize: 15,
-                            fontWeight: 700,
-                            fontVariantNumeric: 'tabular-nums',
-                            color: isBidding ? '#fafafa' : '#71717a',
-                          }}
-                        >
-                          {currentBid > 0
-                            ? `$${currentBid.toFixed(1)}M · ${currentYears}Y`
-                            : '$0.0M · PASS'}
-                        </span>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <span
+                            style={{
+                              fontFamily: FONT_MONO,
+                              fontSize: 15,
+                              fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
+                              color: isBidding ? '#F1F5FA' : '#7689A3',
+                            }}
+                          >
+                            {currentBid > 0 ? `$${currentBid.toFixed(1)}M` : '$0.0M'}
+                          </span>
+                          <span
+                            style={{
+                              fontFamily: FONT_MONO,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              padding: '2px 6px',
+                              borderRadius: 5,
+                              background: isBidding
+                                ? 'rgba(29, 122, 252, 0.16)'
+                                : '#111824',
+                              color: isBidding ? '#4595FF' : '#7689A3',
+                            }}
+                          >
+                            {currentBid > 0 ? `${currentYears}Y` : 'PASS'}
+                          </span>
+                        </div>
                       </div>
 
                       {/* Contract Length 1Y / 2Y / 3Y Picker */}
@@ -618,10 +657,9 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                       >
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: 500,
-                            color: '#a1a1aa',
-                            fontFamily: FONT_HEADING,
+                            color: '#97A9C2',
                           }}
                         >
                           Contract Term
@@ -635,8 +673,8 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                             gap: 2,
                             padding: 2,
                             borderRadius: 7,
-                            background: '#09090b',
-                            border: '1px solid rgba(255, 255, 255, 0.09)',
+                            background: '#0B1018',
+                            border: '1px solid #28374E',
                           }}
                         >
                           {CONTRACT_TERMS.map((term) => {
@@ -648,14 +686,15 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                                 disabled={busy || isLocked}
                                 onClick={() => setYearsForPlayer(player.id, term)}
                                 style={{
-                                  padding: '4px 10px',
+                                  padding: '4px 11px',
                                   borderRadius: 5,
                                   border: 'none',
-                                  background: selected ? '#fafafa' : 'transparent',
-                                  color: selected ? '#09090b' : '#a1a1aa',
+                                  background: selected ? '#1D7AFC' : 'transparent',
+                                  color: selected ? '#F1F5FA' : '#97A9C2',
                                   fontFamily: FONT_MONO,
-                                  fontSize: 11,
+                                  fontSize: 11.5,
                                   fontWeight: 700,
+                                  fontVariantNumeric: 'tabular-nums',
                                   cursor: busy || isLocked ? 'not-allowed' : 'pointer',
                                   opacity: isLocked && !selected ? 0.45 : 1,
                                   transition: 'background 120ms ease, color 120ms ease',
@@ -682,7 +721,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                             }
                             style={{
                               width: '100%',
-                              accentColor: '#fafafa',
+                              accentColor: '#1D7AFC',
                               cursor: busy ? 'not-allowed' : 'pointer',
                             }}
                           />
@@ -701,12 +740,13 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                               style={{
                                 padding: '6px 8px',
                                 borderRadius: 6,
-                                border: '1px solid rgba(255, 255, 255, 0.09)',
-                                background: '#09090b',
-                                color: currentBid > 0 ? '#e4e4e7' : '#52525b',
+                                border: '1px solid #28374E',
+                                background: '#111824',
+                                color: currentBid > 0 ? '#F1F5FA' : '#7689A3',
                                 fontFamily: FONT_MONO,
                                 fontSize: 11,
                                 fontWeight: 600,
+                                fontVariantNumeric: 'tabular-nums',
                                 cursor: busy || currentBid <= 0 ? 'not-allowed' : 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -714,7 +754,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                                 gap: 4,
                               }}
                             >
-                              <Minus size={11} /> $0.5M
+                              <Minus size={11} strokeWidth={2} /> $0.5M
                             </button>
 
                             <button
@@ -726,16 +766,17 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                                 borderRadius: 6,
                                 border:
                                   remainingBudget >= 0.5
-                                    ? '1px solid rgba(34, 197, 94, 0.35)'
-                                    : '1px solid rgba(255, 255, 255, 0.08)',
+                                    ? '1px solid rgba(34, 197, 139, 0.4)'
+                                    : '1px solid #1E2A3B',
                                 background:
                                   remainingBudget >= 0.5
-                                    ? 'rgba(34, 197, 94, 0.1)'
-                                    : '#09090b',
-                                color: remainingBudget >= 0.5 ? '#4ade80' : '#52525b',
+                                    ? 'rgba(34, 197, 139, 0.12)'
+                                    : '#111824',
+                                color: remainingBudget >= 0.5 ? '#22C58B' : '#7689A3',
                                 fontFamily: FONT_MONO,
                                 fontSize: 11,
                                 fontWeight: 600,
+                                fontVariantNumeric: 'tabular-nums',
                                 cursor:
                                   busy || remainingBudget < 0.5 ? 'not-allowed' : 'pointer',
                                 display: 'inline-flex',
@@ -744,7 +785,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                                 gap: 4,
                               }}
                             >
-                              <Plus size={11} /> $0.5M
+                              <Plus size={11} strokeWidth={2} /> $0.5M
                             </button>
 
                             <button
@@ -757,13 +798,13 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                                 )
                               }
                               style={{
-                                padding: '6px 10px',
+                                padding: '6px 11px',
                                 borderRadius: 6,
-                                border: '1px solid rgba(255, 255, 255, 0.14)',
-                                background: '#1c1c21',
-                                color: '#fafafa',
-                                fontFamily: FONT_HEADING,
-                                fontSize: 11,
+                                border: '1px solid #28374E',
+                                background: '#1F2D42',
+                                color: '#F1F5FA',
+                                fontFamily: FONT_BODY,
+                                fontSize: 11.5,
                                 fontWeight: 600,
                                 cursor: busy ? 'not-allowed' : 'pointer',
                               }}
@@ -777,9 +818,9 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   ) : (
                     <div
                       style={{
-                        ...insetPanelStyle,
+                        ...elevatedStripStyle,
                         padding: 10,
-                        color: '#71717a',
+                        color: '#7689A3',
                         fontSize: 12,
                         textAlign: 'center',
                       }}
@@ -796,7 +837,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
           {myTeam && !isLocked && (
             <div
               style={{
-                ...cardStyle,
+                ...panelStyle,
                 padding: '18px 24px',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -808,15 +849,16 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
               <div>
                 <div
                   style={{
-                    fontFamily: FONT_HEADING,
-                    fontSize: 14,
+                    fontFamily: FONT_DISPLAY,
+                    fontSize: 18,
                     fontWeight: 700,
-                    color: '#fafafa',
+                    color: '#F1F5FA',
+                    letterSpacing: '0.01em',
                   }}
                 >
                   Ready to submit your sealed envelope?
                 </div>
-                <div style={{ fontSize: 12, color: '#a1a1aa', marginTop: 3 }}>
+                <div style={{ fontSize: 12.5, color: '#97A9C2', marginTop: 3 }}>
                   Highest bid wins each player (you only pay for players you win). Unspent budget
                   carries forward.
                 </div>
@@ -828,14 +870,13 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 onClick={handleLockBids}
                 style={{
                   padding: '12px 24px',
-                  borderRadius: 9,
-                  border: '1px solid #fafafa',
-                  background: '#fafafa',
-                  color: '#09090b',
-                  fontFamily: FONT_HEADING,
+                  borderRadius: 8,
+                  border: '1px solid #4595FF',
+                  background: '#1D7AFC',
+                  color: '#F1F5FA',
+                  fontFamily: FONT_BODY,
                   fontWeight: 700,
                   fontSize: 13.5,
-                  letterSpacing: '-0.01em',
                   cursor: busy ? 'not-allowed' : 'pointer',
                   opacity: busy ? 0.6 : 1,
                   display: 'inline-flex',
@@ -843,7 +884,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   gap: 8,
                 }}
               >
-                <Lock size={15} />
+                <Lock size={15} strokeWidth={1.75} />
                 {busy ? (
                   'Locking...'
                 ) : (
@@ -854,7 +895,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                         fontFamily: FONT_MONO,
                         fontSize: 12.5,
                         fontVariantNumeric: 'tabular-nums',
-                        opacity: 0.8,
+                        opacity: 0.9,
                       }}
                     >
                       (${totalAllocated.toFixed(1)}M)
@@ -868,9 +909,9 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
           {myTeam && isLocked && (
             <div
               style={{
-                ...cardStyle,
+                ...panelStyle,
                 padding: '18px 24px',
-                borderColor: 'rgba(34, 197, 94, 0.35)',
+                borderColor: 'rgba(34, 197, 139, 0.4)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 12,
@@ -886,17 +927,17 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <CheckCircle2 size={20} color="#22c55e" />
+                  <CheckCircle2 size={22} strokeWidth={1.75} color="#22C58B" />
                   <div>
                     <div
                       style={{
-                        fontFamily: FONT_HEADING,
+                        fontFamily: FONT_DISPLAY,
                         fontWeight: 700,
-                        fontSize: 15,
-                        color: '#fafafa',
+                        fontSize: 19,
+                        color: '#F1F5FA',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 8,
+                        gap: 10,
                         flexWrap: 'wrap',
                       }}
                     >
@@ -906,14 +947,14 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                           fontFamily: FONT_MONO,
                           fontSize: 13,
                           fontWeight: 600,
-                          color: '#22c55e',
+                          color: '#22C58B',
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
                         Total ${totalAllocated.toFixed(1)}M
                       </span>
                     </div>
-                    <div style={{ fontSize: 12, color: '#a1a1aa', marginTop: 2 }}>
+                    <div style={{ fontSize: 12.5, color: '#97A9C2', marginTop: 2 }}>
                       {pendingTeams.length > 0
                         ? `Waiting for ${pendingTeams.map((t) => t.name).join(', ')} to lock their bids...`
                         : 'All managers locked. Resolving auction results...'}
@@ -929,7 +970,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                     flexWrap: 'wrap',
                     gap: 8,
                     paddingTop: 10,
-                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    borderTop: '1px solid #1E2A3B',
                   }}
                 >
                   {lockedBidSummary.map((entry) => (
@@ -938,27 +979,37 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 6,
-                        padding: '4px 10px',
+                        gap: 8,
+                        padding: '5px 10px',
                         borderRadius: 6,
-                        background: '#16161a',
-                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        background: '#182232',
                         fontSize: 12,
                       }}
                     >
-                      <span style={{ color: '#e4e4e7', fontWeight: 600, fontFamily: FONT_HEADING }}>
-                        {entry.ign}
-                      </span>
+                      <span style={{ color: '#F1F5FA', fontWeight: 600 }}>{entry.ign}</span>
                       <span
                         style={{
                           fontFamily: FONT_MONO,
                           fontSize: 11.5,
                           fontWeight: 600,
-                          color: '#22c55e',
+                          color: '#22C58B',
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
-                        ${entry.amount.toFixed(1)}M · {entry.years}Y
+                        ${entry.amount.toFixed(1)}M
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 10.5,
+                          fontWeight: 600,
+                          color: '#4595FF',
+                          padding: '1px 5px',
+                          borderRadius: 4,
+                          background: 'rgba(29, 122, 252, 0.14)',
+                        }}
+                      >
+                        {entry.years}Y
                       </span>
                     </div>
                   ))}
@@ -1006,19 +1057,19 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 <div
                   key={item.player.id}
                   style={{
-                    ...cardStyle,
+                    ...panelStyle,
                     padding: 16,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 12,
                     borderColor: isMyWin
-                      ? 'rgba(34, 197, 94, 0.45)'
+                      ? 'rgba(34, 197, 139, 0.5)'
                       : winnerTeam
-                        ? 'rgba(255, 255, 255, 0.16)'
-                        : 'rgba(255, 255, 255, 0.08)',
+                        ? '#28374E'
+                        : '#1E2A3B',
                   }}
                 >
-                  {/* Winner Banner */}
+                  {/* Winner Strip */}
                   <div
                     style={{
                       display: 'flex',
@@ -1027,16 +1078,7 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                       gap: 10,
                       padding: '8px 10px',
                       borderRadius: 8,
-                      background: winnerTeam
-                        ? isMyWin
-                          ? 'rgba(34, 197, 94, 0.1)'
-                          : '#16161a'
-                        : '#16161a',
-                      border: winnerTeam
-                        ? isMyWin
-                          ? '1px solid rgba(34, 197, 94, 0.35)'
-                          : '1px solid rgba(255, 255, 255, 0.1)'
-                        : '1px solid rgba(255, 255, 255, 0.07)',
+                      background: isMyWin ? 'rgba(34, 197, 139, 0.12)' : '#182232',
                     }}
                   >
                     {winnerTeam ? (
@@ -1052,26 +1094,23 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                           <div style={{ minWidth: 0 }}>
                             <div
                               style={{
-                                fontSize: 10,
-                                fontWeight: 700,
-                                letterSpacing: '0.07em',
-                                textTransform: 'uppercase',
-                                fontFamily: FONT_HEADING,
-                                color: isMyWin ? '#4ade80' : '#a1a1aa',
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: isMyWin ? '#22C58B' : '#97A9C2',
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: 4,
                               }}
                             >
-                              <Trophy size={10} />
+                              <Trophy size={11} strokeWidth={1.75} />
                               {isMyWin ? 'Signed by You' : 'Winning Org'}
                             </div>
                             <div
                               style={{
-                                fontFamily: FONT_HEADING,
-                                fontSize: 13,
+                                fontFamily: FONT_DISPLAY,
+                                fontSize: 16,
                                 fontWeight: 700,
-                                color: '#fafafa',
+                                color: '#F1F5FA',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -1084,16 +1123,38 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
 
                         <div
                           style={{
-                            fontFamily: FONT_MONO,
-                            fontSize: 14,
-                            fontWeight: 700,
-                            fontVariantNumeric: 'tabular-nums',
-                            color: isMyWin ? '#4ade80' : '#fafafa',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
                             flexShrink: 0,
                           }}
                         >
-                          ${item.winningBid.toFixed(1)}M
-                          {winningYears ? ` · ${winningYears}Y` : ''}
+                          <span
+                            style={{
+                              fontFamily: FONT_MONO,
+                              fontSize: 14,
+                              fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
+                              color: isMyWin ? '#22C58B' : '#F1F5FA',
+                            }}
+                          >
+                            ${item.winningBid.toFixed(1)}M
+                          </span>
+                          {winningYears && (
+                            <span
+                              style={{
+                                fontFamily: FONT_MONO,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                padding: '2px 6px',
+                                borderRadius: 4,
+                                background: '#111824',
+                                color: '#4595FF',
+                              }}
+                            >
+                              {winningYears}Y
+                            </span>
+                          )}
                         </div>
                       </>
                     ) : (
@@ -1101,10 +1162,9 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                         style={{
                           fontSize: 12,
                           fontWeight: 600,
-                          color: '#71717a',
+                          color: '#7689A3',
                           width: '100%',
                           textAlign: 'center',
-                          fontFamily: FONT_HEADING,
                         }}
                       >
                         Unsold — No Bids Placed
@@ -1122,17 +1182,15 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                         gap: 6,
                         padding: '3px 9px',
                         borderRadius: 6,
-                        fontSize: 10.5,
+                        fontSize: 11,
                         fontWeight: 600,
-                        letterSpacing: '0.02em',
-                        fontFamily: FONT_HEADING,
-                        color: isRivalExpiring ? '#fda4af' : '#d4d4d8',
+                        color: isRivalExpiring ? '#FF6B70' : '#97A9C2',
                         background: isRivalExpiring
-                          ? 'rgba(225, 29, 72, 0.14)'
-                          : 'rgba(255, 255, 255, 0.06)',
+                          ? 'rgba(229, 72, 77, 0.14)'
+                          : '#182232',
                         border: isRivalExpiring
-                          ? '1px solid rgba(225, 29, 72, 0.42)'
-                          : '1px solid rgba(255, 255, 255, 0.1)',
+                          ? '1px solid rgba(229, 72, 77, 0.45)'
+                          : '1px solid #28374E',
                       }}
                     >
                       {origin}
@@ -1145,25 +1203,19 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   {/* All Friends' Secret Bids Breakdown */}
                   <div
                     style={{
-                      ...insetPanelStyle,
+                      ...elevatedStripStyle,
                       padding: '8px 10px',
                       fontSize: 11.5,
-                      color: '#a1a1aa',
-                      lineHeight: 1.55,
+                      color: '#97A9C2',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 8,
                     }}
                   >
-                    <span
-                      style={{
-                        color: '#71717a',
-                        fontWeight: 600,
-                        fontFamily: FONT_HEADING,
-                        marginRight: 6,
-                      }}
-                    >
-                      Bids:
-                    </span>
+                    <span style={{ color: '#7689A3', fontWeight: 600 }}>Bids</span>
                     {sortedBids.length > 0 ? (
-                      sortedBids.map((b, idx) => {
+                      sortedBids.map((b) => {
                         const bYears =
                           normalizeTerm(b.years) ??
                           normalizeTerm(b.contractYears) ??
@@ -1176,33 +1228,37 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                             : undefined);
                         const isWinnerBid = b.teamId === item.winnerTeamId;
                         return (
-                          <React.Fragment key={b.teamId}>
-                            {idx > 0 && (
-                              <span style={{ margin: '0 6px', color: '#52525b' }}>·</span>
-                            )}
+                          <span
+                            key={b.teamId}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              padding: '2px 7px',
+                              borderRadius: 5,
+                              background: isWinnerBid
+                                ? 'rgba(34, 197, 139, 0.12)'
+                                : '#111824',
+                              color: isWinnerBid ? '#F1F5FA' : '#97A9C2',
+                              fontWeight: isWinnerBid ? 600 : 500,
+                            }}
+                          >
+                            <span>{b.teamName}</span>
                             <span
                               style={{
-                                color: isWinnerBid ? '#fafafa' : '#a1a1aa',
-                                fontWeight: isWinnerBid ? 600 : 400,
+                                fontFamily: FONT_MONO,
+                                fontSize: 11,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: isWinnerBid ? '#22C58B' : '#97A9C2',
                               }}
                             >
-                              {b.teamName}:{' '}
-                              <span
-                                style={{
-                                  fontFamily: FONT_MONO,
-                                  fontSize: 11,
-                                  fontVariantNumeric: 'tabular-nums',
-                                  color: isWinnerBid ? '#4ade80' : '#d4d4d8',
-                                }}
-                              >
-                                ${b.amount.toFixed(1)}M{bYears ? ` · ${bYears}Y` : ''}
-                              </span>
+                              ${b.amount.toFixed(1)}M{bYears ? ` (${bYears}Y)` : ''}
                             </span>
-                          </React.Fragment>
+                          </span>
                         );
                       })
                     ) : (
-                      <span style={{ color: '#71717a' }}>All managers passed</span>
+                      <span style={{ color: '#7689A3' }}>All managers passed</span>
                     )}
                   </div>
                 </div>
@@ -1218,14 +1274,13 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
               onClick={handleContinue}
               style={{
                 padding: '13px 28px',
-                borderRadius: 9,
-                border: '1px solid #fafafa',
-                background: '#fafafa',
-                color: '#09090b',
-                fontFamily: FONT_HEADING,
+                borderRadius: 8,
+                border: '1px solid #4595FF',
+                background: '#1D7AFC',
+                color: '#F1F5FA',
+                fontFamily: FONT_BODY,
                 fontWeight: 700,
                 fontSize: 14,
-                letterSpacing: '-0.01em',
                 cursor: busy ? 'not-allowed' : 'pointer',
                 opacity: busy ? 0.6 : 1,
                 display: 'inline-flex',
@@ -1233,14 +1288,11 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 gap: 8,
               }}
             >
-              <span>
-                {busy
-                  ? 'Advancing...'
-                  : isOffseason
-                    ? 'Proceed to Offseason Redraft'
-                    : 'Continue to Pre-Summer Transfer Window'}
-              </span>
-              {!busy && <ArrowRight size={16} />}
+              {busy
+                ? 'Advancing...'
+                : isOffseason
+                  ? 'Proceed to Offseason Redraft'
+                  : 'Continue to Pre-Summer Transfer Window'}
             </button>
           </div>
         </>

@@ -20,45 +20,43 @@ export interface NewsTickerProps {
 
 type DrawerTab = 'news' | 'allpro';
 
+const FONT_DISPLAY = "var(--font-display, 'Barlow Condensed', system-ui, sans-serif)";
+const FONT_BODY = "var(--font-body, 'Plus Jakarta Sans', system-ui, sans-serif)";
+const FONT_MONO = "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)";
+
 const CATEGORY_META: Record<
   NewsItem['category'],
-  { tag: string; color: string; bg: string; border: string }
+  { tag: string; color: string; bg: string }
 > = {
   TRANSFER: {
-    tag: '[SOURCES]',
-    color: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.1)',
-    border: 'rgba(56, 189, 248, 0.28)',
+    tag: 'SOURCES',
+    color: '#4595FF',
+    bg: 'rgba(29, 122, 252, 0.14)',
   },
   OFFER_SHEET: {
-    tag: '[SOURCES]',
-    color: '#fb923c',
-    bg: 'rgba(249, 115, 22, 0.1)',
-    border: 'rgba(251, 146, 60, 0.3)',
+    tag: 'SOURCES',
+    color: '#E5B95C',
+    bg: 'rgba(200, 155, 60, 0.14)',
   },
   UPSET: {
-    tag: '[UPSET]',
-    color: '#f87171',
-    bg: 'rgba(239, 68, 68, 0.1)',
-    border: 'rgba(248, 113, 113, 0.3)',
+    tag: 'UPSET',
+    color: '#FF6B70',
+    bg: 'rgba(229, 72, 77, 0.14)',
   },
   META: {
-    tag: '[META]',
-    color: '#c084fc',
-    bg: 'rgba(192, 132, 252, 0.1)',
-    border: 'rgba(192, 132, 252, 0.3)',
+    tag: 'META',
+    color: '#97A9C2',
+    bg: 'rgba(151, 169, 194, 0.14)',
   },
   AWARD: {
-    tag: '[AWARD]',
-    color: '#fbbf24',
-    bg: 'rgba(250, 204, 21, 0.1)',
-    border: 'rgba(250, 204, 21, 0.28)',
+    tag: 'AWARD',
+    color: '#E5B95C',
+    bg: 'rgba(200, 155, 60, 0.14)',
   },
   DRAMA: {
-    tag: '[DRAMA]',
-    color: '#f472b6',
-    bg: 'rgba(244, 114, 182, 0.1)',
-    border: 'rgba(244, 114, 182, 0.28)',
+    tag: 'DRAMA',
+    color: '#FF6B70',
+    bg: 'rgba(229, 72, 77, 0.14)',
   },
 };
 
@@ -68,17 +66,19 @@ const MiniPortrait: React.FC<{ playerId: string; ign: string; borderColor: strin
   borderColor,
 }) => {
   const src = getPlayerPhotoUrl(playerId, ign);
+  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const initials = ign.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'PR';
 
   return (
     <div
       style={{
+        position: 'relative',
         width: 40,
         height: 40,
         borderRadius: '50%',
         border: `1.5px solid ${borderColor}`,
-        background: '#18181b',
+        background: '#182232',
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
@@ -86,31 +86,36 @@ const MiniPortrait: React.FC<{ playerId: string; ign: string; borderColor: strin
         flexShrink: 0,
       }}
     >
-      {src && !failed ? (
+      {(!src || failed || !loaded) && (
+        <span
+          style={{
+            fontFamily: FONT_DISPLAY,
+            fontSize: 14,
+            fontWeight: 700,
+            color: '#F1F5FA',
+          }}
+        >
+          {initials}
+        </span>
+      )}
+      {src && !failed && (
         <img
           src={src}
           alt={ign}
           referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
           style={{
+            position: loaded ? 'static' : 'absolute',
+            inset: 0,
             width: '100%',
             height: '100%',
             objectFit: 'cover',
             objectPosition: 'top center',
             display: 'block',
+            opacity: loaded ? 1 : 0,
           }}
         />
-      ) : (
-        <span
-          style={{
-            fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: 13,
-            fontWeight: 700,
-            color: '#fafafa',
-          }}
-        >
-          {initials}
-        </span>
       )}
     </div>
   );
@@ -142,17 +147,34 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
 
   return (
     <>
-      {/* Sleek single-row Breaking News Bar */}
+      <style>{`
+        .wm-wire-btn:hover {
+          background: #182232 !important;
+          color: #F1F5FA !important;
+        }
+        .wm-allpro-grid {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 8px;
+        }
+        @media (max-width: 720px) {
+          .wm-allpro-grid {
+            grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+          }
+        }
+      `}</style>
+
+      {/* Sleek Broadcast Wire Strip */}
       <div
         style={{
           width: '100%',
-          background: '#111114',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          padding: '6px 16px',
+          background: '#0E1522',
+          borderBottom: '1px solid #1E2A3B',
+          padding: '6px 20px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: 12,
           minWidth: 0,
         }}
       >
@@ -160,7 +182,7 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 8,
+            gap: 10,
             minWidth: 0,
             flex: 1,
             overflow: 'hidden',
@@ -170,36 +192,44 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 5,
-              padding: '2px 7px',
-              borderRadius: 5,
-              background: '#18181b',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              color: '#f87171',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 10,
+              gap: 6,
+              color: '#E5484D',
+              fontFamily: FONT_MONO,
+              fontSize: 10.5,
               fontWeight: 700,
               letterSpacing: '0.06em',
               flexShrink: 0,
             }}
           >
-            <Radio size={11} />
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: '#E5484D',
+                display: 'inline-block',
+              }}
+            />
             WIRE
           </span>
+
+          <span
+            aria-hidden="true"
+            style={{ width: 1, height: 14, background: '#1E2A3B', flexShrink: 0 }}
+          />
 
           {activeItem && activeMeta ? (
             <>
               <span
                 style={{
-                  padding: '2px 6px',
-                  borderRadius: 5,
+                  padding: '2px 7px',
+                  borderRadius: 4,
                   background: activeMeta.bg,
-                  border: `1px solid ${activeMeta.border}`,
                   color: activeMeta.color,
-                  fontFamily: "'JetBrains Mono', monospace",
+                  fontFamily: FONT_MONO,
                   fontSize: 10,
                   fontWeight: 700,
-                  letterSpacing: '0.04em',
+                  letterSpacing: '0.05em',
                   flexShrink: 0,
                 }}
               >
@@ -212,8 +242,9 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                 }}
                 title={activeItem.headline}
                 style={{
+                  fontFamily: FONT_BODY,
                   fontSize: 12.5,
-                  color: '#e4e4e7',
+                  color: '#F1F5FA',
                   fontWeight: 500,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -228,15 +259,16 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
           ) : (
             <span
               style={{
+                fontFamily: FONT_BODY,
                 fontSize: 12,
-                color: '#71717a',
+                color: '#7689A3',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               }}
             >
-              League Wire live — breaking transfers, upsets, patch meta &amp; All-Pro awards will
-              appear here.
+              League Wire live — breaking transfers, upsets, patch meta, and All-Pro awards appear
+              here.
             </span>
           )}
         </div>
@@ -253,6 +285,7 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
               <button
                 type="button"
+                className="wm-wire-btn"
                 aria-label="Previous headline"
                 onClick={() =>
                   setIndex((prev) => (prev - 1 + sortedNews.length) % sortedNews.length)
@@ -260,70 +293,74 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                 style={{
                   width: 24,
                   height: 24,
-                  borderRadius: 6,
-                  border: '1px solid rgba(255, 255, 255, 0.09)',
-                  background: '#18181b',
-                  color: '#a1a1aa',
+                  borderRadius: 5,
+                  border: '1px solid #1E2A3B',
+                  background: '#111824',
+                  color: '#97A9C2',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
                 }}
               >
-                <ChevronLeft size={13} />
+                <ChevronLeft size={13} strokeWidth={1.75} />
               </button>
               <button
                 type="button"
+                className="wm-wire-btn"
                 aria-label="Next headline"
                 onClick={() => setIndex((prev) => (prev + 1) % sortedNews.length)}
                 style={{
                   width: 24,
                   height: 24,
-                  borderRadius: 6,
-                  border: '1px solid rgba(255, 255, 255, 0.09)',
-                  background: '#18181b',
-                  color: '#a1a1aa',
+                  borderRadius: 5,
+                  border: '1px solid #1E2A3B',
+                  background: '#111824',
+                  color: '#97A9C2',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
                 }}
               >
-                <ChevronRight size={13} />
+                <ChevronRight size={13} strokeWidth={1.75} />
               </button>
             </div>
           )}
 
           <button
             type="button"
+            className="wm-wire-btn"
             onClick={() => setOpen(true)}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
-              padding: '4px 10px',
-              borderRadius: 6,
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              background: '#18181b',
-              color: '#e4e4e7',
+              padding: '4px 9px',
+              borderRadius: 5,
+              border: '1px solid #1E2A3B',
+              background: '#111824',
+              color: '#97A9C2',
+              fontFamily: FONT_BODY,
               fontSize: 11.5,
               fontWeight: 600,
               cursor: 'pointer',
               whiteSpace: 'nowrap',
             }}
           >
-            <Newspaper size={12} color="#a1a1aa" />
+            <Newspaper size={12} strokeWidth={1.75} />
             <span>All News &amp; All-Pro</span>
             {(sortedNews.length > 0 || sortedAllPro.length > 0) && (
               <span
                 style={{
                   padding: '1px 5px',
                   borderRadius: 4,
-                  background: '#27272a',
-                  color: '#fafafa',
-                  fontFamily: "'JetBrains Mono', monospace",
+                  background: '#182232',
+                  color: '#F1F5FA',
+                  fontFamily: FONT_MONO,
                   fontSize: 10,
                   fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
                 }}
               >
                 {sortedNews.length}
@@ -341,7 +378,7 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
             position: 'fixed',
             inset: 0,
             zIndex: 98,
-            background: 'rgba(9, 9, 11, 0.82)',
+            background: 'rgba(11, 16, 24, 0.82)',
             backdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
@@ -358,10 +395,11 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
-              background: '#111114',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              borderRadius: 14,
-              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.78)',
+              background: '#111824',
+              border: '1px solid #1E2A3B',
+              borderRadius: 12,
+              boxShadow:
+                'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 64px rgba(0, 0, 0, 0.72)',
             }}
           >
             {/* Drawer Header */}
@@ -372,19 +410,21 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 10,
-                padding: '16px 20px',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                padding: '15px 20px',
+                background: '#0E1522',
+                borderBottom: '1px solid #1E2A3B',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                <Newspaper size={18} color="#a1a1aa" />
+                <Newspaper size={17} strokeWidth={1.75} color="#97A9C2" />
                 <h2
                   style={{
-                    fontFamily: "'Space Grotesk', sans-serif",
-                    fontSize: 17,
+                    margin: 0,
+                    fontFamily: FONT_DISPLAY,
+                    fontSize: 20,
                     fontWeight: 700,
-                    color: '#fafafa',
-                    letterSpacing: '-0.01em',
+                    letterSpacing: '0.03em',
+                    color: '#F1F5FA',
                   }}
                 >
                   League Wire &amp; All-Pro Honors
@@ -396,19 +436,19 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                 onClick={() => setOpen(false)}
                 aria-label="Close News & All-Pro drawer"
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  background: '#18181b',
-                  color: '#a1a1aa',
+                  width: 30,
+                  height: 30,
+                  borderRadius: 7,
+                  border: '1px solid #28374E',
+                  background: '#182232',
+                  color: '#97A9C2',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
                 }}
               >
-                <X size={16} />
+                <X size={15} strokeWidth={1.75} />
               </button>
             </div>
 
@@ -419,8 +459,8 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                 flexWrap: 'wrap',
                 gap: 8,
                 padding: '10px 20px',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                background: '#0c0c0f',
+                borderBottom: '1px solid #1E2A3B',
+                background: '#0E1522',
               }}
             >
               <button
@@ -431,21 +471,28 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                   alignItems: 'center',
                   gap: 6,
                   padding: '7px 13px',
-                  borderRadius: 7,
-                  border:
-                    drawerTab === 'news'
-                      ? '1px solid #fafafa'
-                      : '1px solid rgba(255, 255, 255, 0.1)',
-                  background: drawerTab === 'news' ? '#fafafa' : '#18181b',
-                  color: drawerTab === 'news' ? '#09090b' : '#a1a1aa',
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: 700,
+                  borderRadius: 6,
+                  border: drawerTab === 'news' ? '1px solid #1D7AFC' : '1px solid #1E2A3B',
+                  background: drawerTab === 'news' ? '#1F2D42' : '#111824',
+                  color: drawerTab === 'news' ? '#F1F5FA' : '#97A9C2',
+                  fontFamily: FONT_BODY,
+                  fontWeight: 600,
                   fontSize: 12.5,
                   cursor: 'pointer',
                 }}
               >
-                <Radio size={13} />
-                Breaking News ({sortedNews.length})
+                <Radio size={13} strokeWidth={1.75} />
+                <span>Breaking News</span>
+                <span
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: 11,
+                    color: drawerTab === 'news' ? '#4595FF' : '#7689A3',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {sortedNews.length}
+                </span>
               </button>
               <button
                 type="button"
@@ -455,21 +502,28 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                   alignItems: 'center',
                   gap: 6,
                   padding: '7px 13px',
-                  borderRadius: 7,
-                  border:
-                    drawerTab === 'allpro'
-                      ? '1px solid #fafafa'
-                      : '1px solid rgba(255, 255, 255, 0.1)',
-                  background: drawerTab === 'allpro' ? '#fafafa' : '#18181b',
-                  color: drawerTab === 'allpro' ? '#09090b' : '#a1a1aa',
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: 700,
+                  borderRadius: 6,
+                  border: drawerTab === 'allpro' ? '1px solid #1D7AFC' : '1px solid #1E2A3B',
+                  background: drawerTab === 'allpro' ? '#1F2D42' : '#111824',
+                  color: drawerTab === 'allpro' ? '#F1F5FA' : '#97A9C2',
+                  fontFamily: FONT_BODY,
+                  fontWeight: 600,
                   fontSize: 12.5,
                   cursor: 'pointer',
                 }}
               >
-                <Award size={13} />
-                All-Pro 1st Teams ({sortedAllPro.length})
+                <Award size={13} strokeWidth={1.75} />
+                <span>All-Pro 1st Teams</span>
+                <span
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: 11,
+                    color: drawerTab === 'allpro' ? '#4595FF' : '#7689A3',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {sortedAllPro.length}
+                </span>
               </button>
             </div>
 
@@ -477,12 +531,18 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
             <div style={{ padding: 20, overflowY: 'auto', flex: 1, minHeight: 0 }}>
               {drawerTab === 'news' ? (
                 sortedNews.length === 0 ? (
-                  <div style={{ fontSize: 13, color: '#71717a', textAlign: 'center', padding: 24 }}>
+                  <div style={{ fontSize: 13, color: '#7689A3', textAlign: 'center', padding: 24 }}>
                     No breaking stories yet. Play matches, sign coaches, or drop offer sheets to
                     make headlines.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      borderTop: '1px solid #1E2A3B',
+                    }}
+                  >
                     {sortedNews.map((item) => {
                       const meta = CATEGORY_META[item.category];
                       return (
@@ -493,22 +553,20 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                             flexWrap: 'wrap',
                             alignItems: 'center',
                             gap: 10,
-                            padding: '10px 13px',
-                            borderRadius: 8,
-                            background: '#16161a',
-                            border: '1px solid rgba(255, 255, 255, 0.08)',
+                            padding: '11px 10px',
+                            borderBottom: '1px solid #1E2A3B',
                           }}
                         >
                           <span
                             style={{
                               padding: '2px 6px',
-                              borderRadius: 5,
-                              background: '#18181b',
-                              border: '1px solid rgba(255, 255, 255, 0.08)',
-                              color: '#a1a1aa',
-                              fontFamily: "'JetBrains Mono', monospace",
-                              fontSize: 10,
+                              borderRadius: 4,
+                              background: '#182232',
+                              color: '#97A9C2',
+                              fontFamily: FONT_MONO,
+                              fontSize: 10.5,
                               fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
                             }}
                           >
                             Y{item.seasonYear}
@@ -516,24 +574,25 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                           <span
                             style={{
                               padding: '2px 7px',
-                              borderRadius: 5,
+                              borderRadius: 4,
                               background: meta.bg,
-                              border: `1px solid ${meta.border}`,
                               color: meta.color,
-                              fontFamily: "'JetBrains Mono', monospace",
+                              fontFamily: FONT_MONO,
                               fontSize: 10,
                               fontWeight: 700,
+                              letterSpacing: '0.05em',
                             }}
                           >
                             {meta.tag}
                           </span>
                           <span
                             style={{
+                              fontFamily: FONT_BODY,
                               fontSize: 13,
-                              color: '#e4e4e7',
+                              color: '#F1F5FA',
                               flex: '1 1 260px',
                               minWidth: 0,
-                              lineHeight: 1.4,
+                              lineHeight: 1.45,
                             }}
                           >
                             {item.headline}
@@ -544,20 +603,19 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                   </div>
                 )
               ) : sortedAllPro.length === 0 ? (
-                <div style={{ fontSize: 13, color: '#71717a', textAlign: 'center', padding: 24 }}>
+                <div style={{ fontSize: 13, color: '#7689A3', textAlign: 'center', padding: 24 }}>
                   Split All-Pro 1st Teams are announced at the end of Spring and Summer Regular
                   Seasons.
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                   {sortedAllPro.map((award) => (
                     <div
                       key={`${award.seasonYear}-${award.split}`}
                       style={{
                         padding: 16,
-                        borderRadius: 11,
-                        background: '#16161a',
-                        border: '1px solid rgba(255, 255, 255, 0.09)',
+                        borderRadius: 9,
+                        background: '#182232',
                       }}
                     >
                       <div
@@ -568,27 +626,23 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                           marginBottom: 12,
                         }}
                       >
-                        <Trophy size={15} color="#fafafa" />
+                        <Trophy size={15} strokeWidth={1.75} color="#C89B3C" />
                         <h3
                           style={{
-                            fontFamily: "'Space Grotesk', sans-serif",
-                            fontSize: 15,
+                            margin: 0,
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 18,
                             fontWeight: 700,
-                            color: '#fafafa',
+                            letterSpacing: '0.02em',
+                            color: '#F1F5FA',
                           }}
                         >
-                          Year {award.seasonYear} · {award.split === 'SPRING' ? 'Spring' : 'Summer'}{' '}
+                          Year {award.seasonYear} {award.split === 'SPRING' ? 'Spring' : 'Summer'}{' '}
                           Split All-Pro 1st Team
                         </h3>
                       </div>
 
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
-                          gap: 10,
-                        }}
-                      >
+                      <div className="wm-allpro-grid">
                         {ROLES.map((role) => {
                           const entry = award.players[role];
                           if (!entry) return null;
@@ -602,10 +656,9 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                                 alignItems: 'center',
                                 textAlign: 'center',
                                 gap: 6,
-                                padding: '10px 8px',
-                                borderRadius: 9,
-                                background: '#111114',
-                                border: '1px solid rgba(255, 255, 255, 0.09)',
+                                padding: '11px 8px',
+                                borderRadius: 8,
+                                background: '#111824',
                               }}
                             >
                               <div
@@ -613,10 +666,10 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: 4,
-                                  fontFamily: "'JetBrains Mono', monospace",
+                                  fontFamily: FONT_MONO,
                                   fontSize: 10,
                                   fontWeight: 700,
-                                  color: '#a1a1aa',
+                                  color: '#97A9C2',
                                 }}
                               >
                                 <RoleIcon role={role} size={13} />
@@ -629,36 +682,42 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ news, allProHistory }) =
                               />
                               <div
                                 style={{
-                                  fontFamily: "'Space Grotesk', sans-serif",
+                                  fontFamily: FONT_DISPLAY,
                                   fontWeight: 700,
-                                  fontSize: 13,
-                                  color: '#fafafa',
+                                  fontSize: 16,
+                                  color: '#F1F5FA',
                                   maxWidth: '100%',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
                                   whiteSpace: 'nowrap',
+                                  lineHeight: 1.15,
                                 }}
                               >
                                 {entry.player.ign}
                               </div>
                               <div
                                 style={{
-                                  fontFamily: "'JetBrains Mono', monospace",
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  fontFamily: FONT_MONO,
                                   fontSize: 11,
-                                  color: '#a1a1aa',
+                                  color: '#97A9C2',
+                                  fontVariantNumeric: 'tabular-nums',
                                 }}
                               >
-                                [{entry.teamTag}] ·{' '}
+                                <span>[{entry.teamTag}]</span>
                                 <span style={{ color: tier.color, fontWeight: 700 }}>
-                                  {entry.player.rating} OVR
+                                  {entry.player.rating}
                                 </span>
                               </div>
                               <div
                                 style={{
-                                  fontFamily: "'JetBrains Mono', monospace",
+                                  fontFamily: FONT_MONO,
                                   fontSize: 10.5,
                                   fontWeight: 600,
-                                  color: '#e4e4e7',
+                                  color: '#7689A3',
+                                  fontVariantNumeric: 'tabular-nums',
                                 }}
                               >
                                 {entry.mvpPoints} MVP pts

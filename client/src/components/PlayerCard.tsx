@@ -17,53 +17,53 @@ export function getTierInfo(rating: number): TierInfo {
     return {
       label: 'Challenger',
       shortLabel: 'CH',
-      color: '#f5d07a',
-      bg: 'rgba(200, 170, 110, 0.18)',
-      border: 'rgba(245, 208, 122, 0.65)',
+      color: '#E5B95C',
+      bg: 'rgba(200, 155, 60, 0.16)',
+      border: 'rgba(200, 155, 60, 0.55)',
     };
   }
   if (rating >= 90) {
     return {
       label: 'Grandmaster',
       shortLabel: 'GM',
-      color: '#f87171',
-      bg: 'rgba(239, 68, 68, 0.16)',
-      border: 'rgba(248, 113, 113, 0.6)',
+      color: '#FF6B70',
+      bg: 'rgba(229, 72, 77, 0.15)',
+      border: 'rgba(229, 72, 77, 0.5)',
     };
   }
   if (rating >= 85) {
     return {
       label: 'Master',
       shortLabel: 'M',
-      color: '#c084fc',
-      bg: 'rgba(168, 85, 247, 0.16)',
-      border: 'rgba(192, 132, 252, 0.55)',
+      color: '#C084FC',
+      bg: 'rgba(168, 85, 247, 0.15)',
+      border: 'rgba(192, 132, 252, 0.5)',
     };
   }
   if (rating >= 80) {
     return {
       label: 'Diamond',
       shortLabel: 'D',
-      color: '#38bdf8',
-      bg: 'rgba(56, 189, 248, 0.16)',
-      border: 'rgba(56, 189, 248, 0.55)',
+      color: '#4595FF',
+      bg: 'rgba(29, 122, 252, 0.15)',
+      border: 'rgba(69, 149, 255, 0.5)',
     };
   }
   if (rating >= 75) {
     return {
       label: 'Emerald',
       shortLabel: 'E',
-      color: '#34d399',
-      bg: 'rgba(16, 185, 129, 0.15)',
-      border: 'rgba(52, 211, 153, 0.5)',
+      color: '#22C58B',
+      bg: 'rgba(34, 197, 139, 0.14)',
+      border: 'rgba(34, 197, 139, 0.45)',
     };
   }
   return {
     label: 'Silver',
     shortLabel: 'S',
-    color: '#94a3b8',
-    bg: 'rgba(148, 163, 184, 0.14)',
-    border: 'rgba(148, 163, 184, 0.45)',
+    color: '#97A9C2',
+    bg: 'rgba(151, 169, 194, 0.14)',
+    border: 'rgba(151, 169, 194, 0.4)',
   };
 }
 
@@ -124,10 +124,12 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
   const photoUrl = getPlayerPhotoUrl(player.id, player.ign);
   const teamLogoUrl = getTeamLogoUrl(player.teamName, player.teamShort);
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoLoaded, setPhotoLoaded] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
 
   useEffect(() => {
     setPhotoFailed(false);
+    setPhotoLoaded(false);
   }, [player.id, photoUrl]);
 
   useEffect(() => {
@@ -154,10 +156,10 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
         .filter(Boolean)
         .join(' ')}
       style={{
-        borderColor: selected ? 'rgba(244, 244, 245, 0.55)' : undefined,
+        borderColor: selected ? '#1D7AFC' : undefined,
         boxShadow: selected
-          ? '0 0 0 1px rgba(244, 244, 245, 0.35)'
-          : undefined,
+          ? '0 0 0 1px rgba(29, 122, 252, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06)'
+          : 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
       }}
       onClick={interactive ? onClick : undefined}
       onKeyDown={handleKeyDown}
@@ -166,43 +168,41 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
       aria-disabled={disabled || undefined}
       aria-pressed={interactive ? selected : undefined}
     >
-      {/* Left accent stripe in historical team color */}
-      <span
-        className="wm-player-card__stripe"
-        style={{
-          background: `linear-gradient(180deg, ${player.accentColor}, ${player.primaryColor})`,
-        }}
-      />
-
-      {/* Avatar crest */}
+      {/* Avatar crest — initials always rendered underneath so portraits never flash blank */}
       <div
         className="wm-player-card__avatar"
         style={{
           borderColor: tier.color,
-          background: `radial-gradient(circle at 30% 25%, ${player.primaryColor}, #070e1d 82%)`,
-          boxShadow: `0 0 14px ${tier.bg}`,
+          background: `radial-gradient(circle at 30% 25%, ${player.primaryColor}, #0B1018 82%)`,
         }}
       >
-        {photoUrl && !photoFailed ? (
+        <span className="wm-player-card__initials" aria-hidden={Boolean(photoUrl && !photoFailed && photoLoaded)}>
+          {initials}
+        </span>
+        {photoUrl && !photoFailed && (
           <img
             src={photoUrl}
             referrerPolicy="no-referrer"
             alt={player.ign}
+            onLoad={() => setPhotoLoaded(true)}
             onError={() => setPhotoFailed(true)}
             style={{
+              position: 'absolute',
+              inset: 0,
               width: '100%',
               height: '100%',
               objectFit: 'cover',
               objectPosition: 'top center',
               borderRadius: '50%',
               display: 'block',
+              opacity: photoLoaded ? 1 : 0,
+              transition: 'opacity 0.16s ease',
             }}
           />
-        ) : (
-          <span className="wm-player-card__initials">{initials}</span>
         )}
         <span
           className="wm-player-card__role-pip"
+          style={{ zIndex: 2 }}
           title={player.role}
         >
           <RoleIcon role={player.role} size={compact ? 11 : 12} />
@@ -242,7 +242,7 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
               />
             )}
             <span>
-              {player.year} · {player.teamShort}
+              {player.year} {player.teamShort}
             </span>
           </span>
 

@@ -28,8 +28,9 @@ export interface CoachSponsorModalProps {
 
 type FrontOfficeTab = 'coach' | 'sponsor' | 'contracts' | 'trades';
 
-const FONT_UI = "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif";
-const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace";
+const FONT_SERIF = "var(--font-serif, 'Cinzel', serif)";
+const FONT_DISPLAY = "var(--font-display, 'Bebas Neue', sans-serif)";
+const FONT_UI = "var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif)";
 
 const TIER_STYLES: Record<
   SponsorContract['tier'],
@@ -37,20 +38,20 @@ const TIER_STYLES: Record<
 > = {
   SAFE: {
     accent: '#34d399',
-    bg: 'rgba(16, 185, 129, 0.1)',
-    border: 'rgba(52, 211, 153, 0.3)',
+    bg: 'rgba(16, 185, 129, 0.14)',
+    border: 'rgba(52, 211, 153, 0.42)',
     badgeText: 'SAFE TIER',
   },
   CONTENDER: {
-    accent: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.1)',
-    border: 'rgba(56, 189, 248, 0.3)',
+    accent: '#5eead4',
+    bg: 'rgba(10, 200, 185, 0.16)',
+    border: 'rgba(10, 200, 185, 0.5)',
     badgeText: 'CONTENDER TIER',
   },
   DYNASTY: {
-    accent: '#fbbf24',
-    bg: 'rgba(245, 158, 11, 0.1)',
-    border: 'rgba(251, 191, 36, 0.32)',
+    accent: '#f0d79a',
+    bg: 'rgba(200, 170, 110, 0.18)',
+    border: 'rgba(200, 170, 110, 0.55)',
     badgeText: 'DYNASTY TIER',
   },
 };
@@ -60,19 +61,19 @@ const STATUS_STYLES: Record<
   { color: string; bg: string; border: string }
 > = {
   ACTIVE: {
-    color: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.12)',
-    border: 'rgba(56, 189, 248, 0.32)',
+    color: '#5eead4',
+    bg: 'rgba(10, 200, 185, 0.16)',
+    border: 'rgba(10, 200, 185, 0.45)',
   },
   PAID: {
     color: '#34d399',
-    bg: 'rgba(16, 185, 129, 0.12)',
-    border: 'rgba(52, 211, 153, 0.32)',
+    bg: 'rgba(16, 185, 129, 0.16)',
+    border: 'rgba(52, 211, 153, 0.45)',
   },
   FAILED: {
     color: '#fb7185',
-    bg: 'rgba(244, 63, 94, 0.12)',
-    border: 'rgba(251, 113, 133, 0.32)',
+    bg: 'rgba(244, 63, 94, 0.16)',
+    border: 'rgba(251, 113, 133, 0.45)',
   },
 };
 
@@ -166,13 +167,14 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 96,
-        background: 'rgba(0, 0, 0, 0.8)',
+        background: 'rgba(3, 7, 16, 0.82)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 16,
         fontFamily: FONT_UI,
+        color: '#f0e6d2',
       }}
     >
       <div
@@ -184,10 +186,11 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          background: '#111114',
-          border: '1px solid rgba(255, 255, 255, 0.09)',
+          background:
+            'linear-gradient(165deg, rgba(16, 27, 46, 0.98) 0%, rgba(6, 12, 24, 0.99) 100%)',
+          border: '1px solid rgba(200, 170, 110, 0.45)',
           borderRadius: 14,
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.82)',
+          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.7)',
         }}
       >
         {/* Header */}
@@ -199,7 +202,8 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
             justifyContent: 'space-between',
             gap: 12,
             padding: '16px 22px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'rgba(6, 12, 24, 0.65)',
+            borderBottom: '1px solid rgba(200, 170, 110, 0.28)',
             flexShrink: 0,
           }}
         >
@@ -215,10 +219,11 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
               <h2
                 style={{
                   margin: 0,
-                  fontSize: 18,
+                  fontFamily: FONT_SERIF,
+                  fontSize: 20,
                   fontWeight: 700,
-                  letterSpacing: '-0.01em',
-                  color: '#f4f4f5',
+                  letterSpacing: '0.06em',
+                  color: '#f0e6d2',
                   lineHeight: 1.2,
                 }}
               >
@@ -226,9 +231,8 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
               </h2>
               <div
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: 11.5,
-                  color: '#71717a',
+                  fontSize: 12,
+                  color: '#9fb0c8',
                   marginTop: 2,
                 }}
               >
@@ -243,17 +247,18 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                padding: '6px 12px',
+                padding: '5px 12px',
                 borderRadius: 8,
-                background: '#18181b',
-                border: '1px solid rgba(52, 211, 153, 0.28)',
-                color: '#34d399',
-                fontFamily: FONT_MONO,
-                fontWeight: 700,
-                fontSize: 13,
+                background: 'rgba(8, 15, 28, 0.85)',
+                border: '1px solid rgba(10, 200, 185, 0.45)',
+                color: '#5eead4',
+                fontFamily: FONT_DISPLAY,
+                letterSpacing: '0.04em',
+                fontSize: 19,
+                lineHeight: 1,
               }}
             >
-              <Coins size={14} />
+              <Coins size={14} color="#0ac8b9" />
               ${myTeam.budget.toFixed(1)}M
             </div>
             <button
@@ -264,9 +269,9 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                 width: 34,
                 height: 34,
                 borderRadius: 8,
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                background: '#18181b',
-                color: '#a1a1aa',
+                border: '1px solid rgba(200, 170, 110, 0.35)',
+                background: 'rgba(8, 15, 28, 0.85)',
+                color: '#c8aa6e',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -285,8 +290,8 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
             flexWrap: 'wrap',
             gap: 6,
             padding: '10px 22px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-            background: '#09090b',
+            borderBottom: '1px solid rgba(200, 170, 110, 0.24)',
+            background: 'rgba(5, 11, 20, 0.72)',
             flexShrink: 0,
           }}
         >
@@ -302,13 +307,15 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 7,
-                  padding: '8px 13px',
+                  padding: '8px 14px',
                   borderRadius: 8,
                   border: active
-                    ? '1px solid rgba(255, 255, 255, 0.2)'
+                    ? '1px solid rgba(200, 170, 110, 0.55)'
                     : '1px solid transparent',
-                  background: active ? '#18181b' : 'transparent',
-                  color: active ? '#f4f4f5' : '#a1a1aa',
+                  background: active
+                    ? 'linear-gradient(135deg, rgba(200, 170, 110, 0.22) 0%, rgba(16, 27, 46, 0.9) 100%)'
+                    : 'transparent',
+                  color: active ? '#f0d79a' : '#9fb0c8',
                   fontFamily: FONT_UI,
                   fontWeight: active ? 700 : 500,
                   fontSize: 13,
@@ -320,14 +327,13 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                 {item.badge && item.badge > 0 ? (
                   <span
                     style={{
-                      fontFamily: FONT_MONO,
                       padding: '1px 6px',
-                      borderRadius: 4,
-                      background: 'rgba(244, 63, 94, 0.18)',
-                      border: '1px solid rgba(251, 113, 133, 0.45)',
-                      color: '#fb7185',
+                      borderRadius: 99,
+                      background: 'rgba(244, 63, 94, 0.2)',
+                      border: '1px solid rgba(251, 113, 133, 0.5)',
+                      color: '#fda4af',
                       fontSize: 10.5,
-                      fontWeight: 700,
+                      fontWeight: 800,
                     }}
                   >
                     {item.badge}
@@ -345,7 +351,6 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
             overflowY: 'auto',
             flex: 1,
             minHeight: 0,
-            background: '#09090b',
           }}
         >
           {/* TAB 1: HEAD COACH */}
@@ -356,10 +361,10 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                 style={{
                   padding: '14px 16px',
                   borderRadius: 11,
-                  background: '#111114',
+                  background: 'rgba(8, 15, 28, 0.85)',
                   border: myTeam.coach
-                    ? `1px solid ${myTeam.coach.accentColor}55`
-                    : '1px dashed rgba(255, 255, 255, 0.14)',
+                    ? `1px solid ${myTeam.coach.accentColor}77`
+                    : '1px dashed rgba(200, 170, 110, 0.3)',
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -370,12 +375,11 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                 <div style={{ minWidth: 0 }}>
                   <div
                     style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 10,
-                      fontWeight: 600,
+                      fontSize: 10.5,
+                      fontWeight: 700,
                       letterSpacing: '0.08em',
                       textTransform: 'uppercase',
-                      color: myTeam.coach ? myTeam.coach.accentColor : '#71717a',
+                      color: myTeam.coach ? myTeam.coach.accentColor : '#c8aa6e',
                     }}
                   >
                     Current Head Coach
@@ -393,29 +397,30 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                       >
                         <span
                           style={{
-                            fontSize: 17,
+                            fontFamily: FONT_SERIF,
+                            fontSize: 18,
                             fontWeight: 700,
-                            color: '#f4f4f5',
+                            letterSpacing: '0.04em',
+                            color: '#f0e6d2',
                           }}
                         >
                           {myTeam.coach.name}
                         </span>
                         <span
                           style={{
-                            fontFamily: FONT_MONO,
                             fontSize: 10.5,
-                            fontWeight: 600,
-                            padding: '2px 6px',
+                            fontWeight: 700,
+                            padding: '2px 7px',
                             borderRadius: 4,
-                            background: '#18181b',
-                            border: '1px solid rgba(255, 255, 255, 0.09)',
-                            color: '#a1a1aa',
+                            background: 'rgba(16, 27, 46, 0.9)',
+                            border: '1px solid rgba(200, 170, 110, 0.3)',
+                            color: '#c8aa6e',
                           }}
                         >
                           {myTeam.coach.region}
                         </span>
                       </div>
-                      <div style={{ fontSize: 12.5, color: '#d4d4d8', marginTop: 4 }}>
+                      <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 4 }}>
                         <Sparkles
                           size={12}
                           style={{ verticalAlign: '-2px', marginRight: 5 }}
@@ -425,7 +430,7 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                       </div>
                     </>
                   ) : (
-                    <div style={{ fontSize: 13, color: '#a1a1aa', marginTop: 4 }}>
+                    <div style={{ fontSize: 13, color: '#9fb0c8', marginTop: 4 }}>
                       No Head Coach signed yet. Hire a coach below for a permanent tactical perk.
                     </div>
                   )}
@@ -438,12 +443,12 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                       gap: 5,
                       padding: '4px 10px',
                       borderRadius: 6,
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      border: '1px solid rgba(52, 211, 153, 0.35)',
-                      color: '#34d399',
-                      fontFamily: FONT_MONO,
+                      background: 'rgba(10, 200, 185, 0.16)',
+                      border: '1px solid rgba(10, 200, 185, 0.45)',
+                      color: '#5eead4',
                       fontSize: 11,
                       fontWeight: 700,
+                      letterSpacing: '0.06em',
                     }}
                   >
                     <CheckCircle2 size={13} />
@@ -476,12 +481,14 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                         gap: 12,
                         padding: 14,
                         borderRadius: 11,
-                        background: isMine ? '#18181b' : '#111114',
+                        background: isMine
+                          ? 'linear-gradient(155deg, rgba(18, 32, 54, 0.94), rgba(8, 15, 28, 0.96))'
+                          : 'rgba(8, 15, 28, 0.85)',
                         border: isMine
-                          ? `1px solid ${coach.accentColor}66`
-                          : '1px solid rgba(255, 255, 255, 0.09)',
+                          ? `1px solid ${coach.accentColor}88`
+                          : '1px solid rgba(200, 170, 110, 0.28)',
                         borderTop: `2px solid ${coach.accentColor}`,
-                        opacity: takenByRival ? 0.68 : 1,
+                        opacity: takenByRival ? 0.65 : 1,
                         minWidth: 0,
                       }}
                     >
@@ -496,23 +503,24 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                         >
                           <div
                             style={{
-                              fontSize: 15.5,
+                              fontFamily: FONT_SERIF,
+                              fontSize: 16,
                               fontWeight: 700,
-                              color: '#f4f4f5',
+                              letterSpacing: '0.04em',
+                              color: '#f0e6d2',
                             }}
                           >
                             {coach.name}
                           </div>
                           <span
                             style={{
-                              fontFamily: FONT_MONO,
                               fontSize: 10.5,
-                              fontWeight: 600,
-                              padding: '2px 6px',
+                              fontWeight: 700,
+                              padding: '2px 7px',
                               borderRadius: 4,
-                              background: '#18181b',
-                              border: '1px solid rgba(255, 255, 255, 0.08)',
-                              color: '#a1a1aa',
+                              background: 'rgba(16, 27, 46, 0.9)',
+                              border: '1px solid rgba(200, 170, 110, 0.28)',
+                              color: '#c8aa6e',
                             }}
                           >
                             {coach.region}
@@ -523,7 +531,7 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                           style={{
                             marginTop: 8,
                             fontSize: 12.5,
-                            color: '#a1a1aa',
+                            color: '#9fb0c8',
                             lineHeight: 1.45,
                           }}
                         >
@@ -538,15 +546,15 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                           justifyContent: 'space-between',
                           gap: 8,
                           paddingTop: 10,
-                          borderTop: '1px solid rgba(255, 255, 255, 0.07)',
+                          borderTop: '1px solid rgba(200, 170, 110, 0.18)',
                         }}
                       >
                         <span
                           style={{
-                            fontFamily: FONT_MONO,
-                            fontSize: 13,
-                            fontWeight: 700,
-                            color: '#e4e4e7',
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 20,
+                            letterSpacing: '0.04em',
+                            color: '#f0d79a',
                           }}
                         >
                           ${coach.cost.toFixed(1)}M
@@ -558,10 +566,10 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: 4,
-                              fontFamily: FONT_MONO,
                               fontSize: 11,
                               fontWeight: 700,
-                              color: '#34d399',
+                              letterSpacing: '0.06em',
+                              color: '#5eead4',
                             }}
                           >
                             <CheckCircle2 size={13} />
@@ -575,12 +583,11 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                               gap: 4,
                               padding: '3px 8px',
                               borderRadius: 5,
-                              background: 'rgba(244, 63, 94, 0.12)',
-                              border: '1px solid rgba(251, 113, 133, 0.3)',
+                              background: 'rgba(244, 63, 94, 0.14)',
+                              border: '1px solid rgba(251, 113, 133, 0.38)',
                               color: '#fb7185',
-                              fontFamily: FONT_MONO,
                               fontSize: 10.5,
-                              fontWeight: 600,
+                              fontWeight: 700,
                               maxWidth: 165,
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -597,15 +604,17 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                             disabled={busy || !canAfford}
                             onClick={() => void handleSignCoach(coach)}
                             style={{
-                              padding: '6px 12px',
+                              padding: '6px 13px',
                               borderRadius: 7,
                               border: canAfford
-                                ? '1px solid rgba(244, 244, 245, 0.25)'
-                                : '1px solid rgba(255, 255, 255, 0.08)',
-                              background: canAfford ? '#f4f4f5' : '#18181b',
-                              color: canAfford ? '#09090b' : '#52525b',
+                                ? '1px solid rgba(240, 215, 154, 0.65)'
+                                : '1px solid rgba(200, 170, 110, 0.16)',
+                              background: canAfford
+                                ? 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)'
+                                : 'rgba(16, 27, 46, 0.65)',
+                              color: canAfford ? '#09111f' : '#64748b',
                               fontFamily: FONT_UI,
-                              fontWeight: 700,
+                              fontWeight: 800,
                               fontSize: 12,
                               cursor: busy || !canAfford ? 'not-allowed' : 'pointer',
                             }}
@@ -634,7 +643,7 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                       style={{
                         padding: 20,
                         borderRadius: 12,
-                        background: '#111114',
+                        background: 'rgba(8, 15, 28, 0.85)',
                         border: `1px solid ${tierStyle.border}`,
                         display: 'flex',
                         flexDirection: 'column',
@@ -653,7 +662,6 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                         <div>
                           <div
                             style={{
-                              fontFamily: FONT_MONO,
                               fontSize: 10.5,
                               fontWeight: 700,
                               letterSpacing: '0.08em',
@@ -665,9 +673,11 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                           <h3
                             style={{
                               margin: '4px 0 0',
-                              fontSize: 21,
+                              fontFamily: FONT_SERIF,
+                              fontSize: 22,
                               fontWeight: 700,
-                              color: '#f4f4f5',
+                              letterSpacing: '0.05em',
+                              color: '#f0e6d2',
                             }}
                           >
                             {sp.name}
@@ -678,9 +688,8 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                           style={{
                             padding: '4px 10px',
                             borderRadius: 6,
-                            fontFamily: FONT_MONO,
                             fontSize: 11,
-                            fontWeight: 700,
+                            fontWeight: 800,
                             letterSpacing: '0.06em',
                             color: statusStyle.color,
                             background: statusStyle.bg,
@@ -699,27 +708,28 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                           gap: 18,
                           padding: '14px 16px',
                           borderRadius: 9,
-                          background: '#18181b',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          background: 'rgba(10, 19, 34, 0.9)',
+                          border: '1px solid rgba(200, 170, 110, 0.24)',
                         }}
                       >
                         <div>
                           <div
                             style={{
-                              fontFamily: FONT_MONO,
                               fontSize: 10,
-                              color: '#71717a',
+                              fontWeight: 700,
+                              letterSpacing: '0.08em',
+                              color: '#c8aa6e',
                             }}
                           >
                             PAYOUT
                           </div>
                           <div
                             style={{
-                              fontFamily: FONT_MONO,
-                              fontSize: 26,
-                              fontWeight: 700,
+                              fontFamily: FONT_DISPLAY,
+                              fontSize: 32,
+                              letterSpacing: '0.04em',
                               color: '#34d399',
-                              lineHeight: 1.15,
+                              lineHeight: 1.05,
                               marginTop: 2,
                             }}
                           >
@@ -729,24 +739,25 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                         <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                           <div
                             style={{
-                              fontFamily: FONT_MONO,
                               fontSize: 10,
-                              color: '#71717a',
+                              fontWeight: 700,
+                              letterSpacing: '0.08em',
+                              color: '#c8aa6e',
                             }}
                           >
                             OBJECTIVE
                           </div>
                           <div
                             style={{
-                              fontSize: 14,
+                              fontSize: 14.5,
                               fontWeight: 700,
-                              color: '#f4f4f5',
+                              color: '#f0e6d2',
                               marginTop: 2,
                             }}
                           >
                             {sp.goalLabel}
                           </div>
-                          <div style={{ fontSize: 12.5, color: '#a1a1aa', marginTop: 2 }}>
+                          <div style={{ fontSize: 12.5, color: '#9fb0c8', marginTop: 2 }}>
                             {sp.description}
                           </div>
                         </div>
@@ -756,8 +767,8 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                 })()
               ) : (
                 <>
-                  <div style={{ fontSize: 13, color: '#a1a1aa' }}>
-                    Choose your Season <strong style={{ color: '#f4f4f5' }}>{room.seasonYear}</strong>{' '}
+                  <div style={{ fontSize: 13, color: '#9fb0c8' }}>
+                    Choose your Season <strong style={{ color: '#f0d79a' }}>{room.seasonYear}</strong>{' '}
                     title sponsor. Higher ambitions pay larger cash bonuses if you hit the target.
                   </div>
                   <div
@@ -769,6 +780,7 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                   >
                     {SPONSOR_TEMPLATES.map((tpl) => {
                       const tierStyle = TIER_STYLES[tpl.tier];
+                      const isDynasty = tpl.tier === 'DYNASTY';
                       return (
                         <div
                           key={tpl.id}
@@ -779,8 +791,8 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                             gap: 14,
                             padding: 18,
                             borderRadius: 12,
-                            background: '#111114',
-                            border: '1px solid rgba(255, 255, 255, 0.09)',
+                            background: 'rgba(8, 15, 28, 0.85)',
+                            border: '1px solid rgba(200, 170, 110, 0.28)',
                             borderTop: `2px solid ${tierStyle.accent}`,
                           }}
                         >
@@ -795,8 +807,7 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                             >
                               <span
                                 style={{
-                                  fontFamily: FONT_MONO,
-                                  fontSize: 10,
+                                  fontSize: 10.5,
                                   fontWeight: 700,
                                   letterSpacing: '0.08em',
                                   color: tierStyle.accent,
@@ -808,9 +819,11 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                             </div>
                             <div
                               style={{
-                                fontSize: 17,
+                                fontFamily: FONT_SERIF,
+                                fontSize: 18,
                                 fontWeight: 700,
-                                color: '#f4f4f5',
+                                letterSpacing: '0.04em',
+                                color: '#f0e6d2',
                                 marginTop: 6,
                               }}
                             >
@@ -818,11 +831,11 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                             </div>
                             <div
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 28,
-                                fontWeight: 700,
+                                fontFamily: FONT_DISPLAY,
+                                fontSize: 34,
+                                letterSpacing: '0.04em',
                                 color: '#34d399',
-                                lineHeight: 1.1,
+                                lineHeight: 1.05,
                                 marginTop: 8,
                               }}
                             >
@@ -832,7 +845,7 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                               style={{
                                 fontSize: 13,
                                 fontWeight: 600,
-                                color: '#e4e4e7',
+                                color: '#f0e6d2',
                                 marginTop: 10,
                               }}
                             >
@@ -842,7 +855,7 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                               style={{
                                 margin: '6px 0 0',
                                 fontSize: 12.5,
-                                color: '#a1a1aa',
+                                color: '#9fb0c8',
                                 lineHeight: 1.45,
                               }}
                             >
@@ -858,11 +871,15 @@ export const CoachSponsorModal: React.FC<CoachSponsorModalProps> = ({
                               width: '100%',
                               padding: '9px 14px',
                               borderRadius: 8,
-                              border: `1px solid ${tierStyle.border}`,
-                              background: tierStyle.bg,
-                              color: tierStyle.accent,
+                              border: isDynasty
+                                ? '1px solid rgba(240, 215, 154, 0.65)'
+                                : `1px solid ${tierStyle.border}`,
+                              background: isDynasty
+                                ? 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)'
+                                : tierStyle.bg,
+                              color: isDynasty ? '#09111f' : tierStyle.accent,
                               fontFamily: FONT_UI,
-                              fontWeight: 700,
+                              fontWeight: 800,
                               fontSize: 12.5,
                               cursor: busy ? 'not-allowed' : 'pointer',
                             }}

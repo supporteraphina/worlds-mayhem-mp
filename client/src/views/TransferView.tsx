@@ -1,12 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRightLeft,
-  Check,
   CheckCircle2,
   Dices,
-  Flame,
-  Shield,
   SkipForward,
   Sparkles,
   Users,
@@ -25,15 +22,11 @@ interface TransferViewProps {
   onAction: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
 }
 
-const FONT_DISPLAY = "'Barlow Condensed', system-ui, sans-serif";
-const FONT_BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
-const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
-
-const panelStyle: React.CSSProperties = {
-  background: '#111824',
-  border: '1px solid #1E2A3B',
-  borderRadius: 10,
-  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.32)',
+const cardStyle: React.CSSProperties = {
+  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
+  border: '1px solid rgba(200, 170, 110, 0.34)',
+  borderRadius: 12,
+  boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
 };
 
 const MiniPlayerAvatar: React.FC<{
@@ -42,7 +35,7 @@ const MiniPlayerAvatar: React.FC<{
   borderColor: string;
   textColor?: string;
   size?: number;
-}> = ({ playerId, ign, borderColor, textColor = '#F1F5FA', size = 24 }) => {
+}> = ({ playerId, ign, borderColor, textColor = '#f0e6d2', size = 24 }) => {
   const src = getPlayerPhotoUrl(playerId, ign);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImg = Boolean(src) && failedSrc !== src;
@@ -62,7 +55,7 @@ const MiniPlayerAvatar: React.FC<{
           objectFit: 'cover',
           objectPosition: 'top center',
           border: `1.5px solid ${borderColor}`,
-          background: '#0B1018',
+          background: '#07101f',
           flexShrink: 0,
           display: 'block',
         }}
@@ -77,14 +70,14 @@ const MiniPlayerAvatar: React.FC<{
         height: size,
         borderRadius: '50%',
         border: `1.5px solid ${borderColor}`,
-        background: '#182232',
+        background: 'rgba(12, 22, 40, 0.95)',
         color: textColor,
         fontSize: Math.max(8, Math.round(size * 0.36)),
-        fontWeight: 700,
-        fontFamily: FONT_MONO,
+        fontWeight: 800,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        letterSpacing: '0.02em',
         flexShrink: 0,
         userSelect: 'none',
       }}
@@ -109,27 +102,9 @@ export const TransferView: React.FC<TransferViewProps> = ({
     [room.humanTeamIds, room.teams]
   );
 
-  const preSpringStatus = myTeam?.preSpringTransfer.status;
-  const preSummerStatus = myTeam?.preSummerTransfer.status;
-  const preSummerSelectedTeamId = myTeam?.preSummerTransfer.selectedTeamId;
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [room.phase, preSpringStatus, preSummerStatus, preSummerSelectedTeamId, browseBackTo5]);
-
   if (!myTeam) {
     return (
-      <div
-        style={{
-          maxWidth: 900,
-          margin: '40px auto',
-          padding: 24,
-          textAlign: 'center',
-          color: '#97A9C2',
-          fontFamily: FONT_BODY,
-          ...panelStyle,
-        }}
-      >
+      <div style={{ maxWidth: 900, margin: '40px auto', padding: 24, textAlign: 'center', color: '#cbd5e1' }}>
         Spectating transfer window...
       </div>
     );
@@ -198,30 +173,30 @@ export const TransferView: React.FC<TransferViewProps> = ({
 
   const continuityHint = isPreSpring
     ? {
-        text: 'Keeping your draft roster awards +0.3 Cohesion OVR (and scales up if you make Playoffs).',
-        accent: '#22C58B',
-        bg: 'rgba(34, 197, 139, 0.1)',
-        border: 'rgba(34, 197, 139, 0.35)',
+        text: '🛡️ Keeping your draft roster awards +0.3 Cohesion OVR (and scales up if you make Playoffs!)',
+        accent: '#6ee7b7',
+        bg: 'rgba(16, 185, 129, 0.1)',
+        border: 'rgba(52, 211, 153, 0.38)',
       }
     : myTeam.wonMsi || myTeam.wonSpringSplit || myTeam.wonSpringRegular
       ? {
-          text: 'Championship Core: keeping your 5-man roster grants +0.8 Cohesion OVR (swapping halves continuity bonus).',
-          accent: '#E5B95C',
-          bg: 'rgba(200, 155, 60, 0.12)',
-          border: 'rgba(200, 155, 60, 0.4)',
+          text: '🛡️ Championship Core! Keeping your 5-man roster grants +0.8 Cohesion OVR (swapping halves continuity bonus)',
+          accent: '#fef08a',
+          bg: 'rgba(250, 204, 21, 0.12)',
+          border: 'rgba(250, 204, 21, 0.45)',
         }
       : myTeam.madeSpringPlayoffs || myTeam.msiDeepRun
         ? {
-            text: 'Playoff Core: keeping your roster grants +0.8 Cohesion OVR.',
-            accent: '#4595FF',
-            bg: 'rgba(29, 122, 252, 0.12)',
-            border: 'rgba(29, 122, 252, 0.38)',
+            text: '🛡️ Playoff Core! Keeping your roster grants +0.8 Cohesion OVR',
+            accent: '#7dd3fc',
+            bg: 'rgba(56, 189, 248, 0.12)',
+            border: 'rgba(56, 189, 248, 0.4)',
           }
         : {
-            text: 'Roster Continuity: keeping your 5-man roster grants +0.3 Cohesion OVR.',
-            accent: '#22C58B',
-            bg: 'rgba(34, 197, 139, 0.1)',
-            border: 'rgba(34, 197, 139, 0.35)',
+            text: '🛡️ Roster Continuity! Keeping your 5-man roster grants +0.3 Cohesion OVR',
+            accent: '#6ee7b7',
+            bg: 'rgba(16, 185, 129, 0.1)',
+            border: 'rgba(52, 211, 153, 0.38)',
           };
 
   const selectedPreSummerTeam =
@@ -234,27 +209,22 @@ export const TransferView: React.FC<TransferViewProps> = ({
     swappedOut: CompetitorTeam['preSpringTransfer']['swappedOut']
   ) => (
     <div
+      className="hex-card"
       style={{
-        ...panelStyle,
+        ...cardStyle,
         padding: 24,
-        borderColor: 'rgba(34, 197, 139, 0.45)',
+        borderColor: 'rgba(52, 211, 153, 0.5)',
+        background:
+          'radial-gradient(circle at top, rgba(16, 185, 129, 0.14) 0%, rgba(11, 20, 36, 0.97) 65%)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-        <CheckCircle2 size={26} strokeWidth={1.75} color="#22C58B" />
+        <CheckCircle2 size={28} color="#34d399" />
         <div>
-          <h2
-            style={{
-              margin: 0,
-              fontFamily: FONT_DISPLAY,
-              fontSize: 24,
-              fontWeight: 800,
-              color: '#F1F5FA',
-            }}
-          >
-            {swappedIn && swappedOut ? 'Transfer Completed' : 'Roster Kept Intact'}
+          <h2 style={{ margin: 0, fontFamily: "'Cinzel', serif", fontSize: 21, color: '#f0e6d2' }}>
+            {swappedIn && swappedOut ? 'Transfer Completed!' : 'Roster Kept Intact'}
           </h2>
-          <div style={{ fontSize: 13, color: '#97A9C2', marginTop: 2 }}>
+          <div style={{ fontSize: 13, color: '#94a3b8' }}>
             {swappedIn && swappedOut
               ? `Swapped in ${swappedIn.ign} ('${String(swappedIn.year).slice(-2)}, ${swappedIn.rating} OVR) for ${swappedOut.ign} ('${String(swappedOut.year).slice(-2)}, ${swappedOut.rating} OVR)`
               : 'You chose to keep all 5 current starters heading into the split.'}
@@ -272,8 +242,8 @@ export const TransferView: React.FC<TransferViewProps> = ({
           }}
         >
           <div>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#22C58B', marginBottom: 6 }}>
-              Signed In (+)
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#34d399', marginBottom: 6 }}>
+              SIGNED IN (+)
             </div>
             <PlayerCard
               player={swappedIn}
@@ -283,8 +253,8 @@ export const TransferView: React.FC<TransferViewProps> = ({
             />
           </div>
           <div>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#E5484D', marginBottom: 6 }}>
-              Traded Out (−)
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#f87171', marginBottom: 6 }}>
+              TRADED OUT (−)
             </div>
             <PlayerCard player={swappedOut} disabled subtitle="Previous Starter" />
           </div>
@@ -295,12 +265,12 @@ export const TransferView: React.FC<TransferViewProps> = ({
         <div
           style={{
             padding: '12px 16px',
-            borderRadius: 8,
-            background: 'rgba(29, 122, 252, 0.12)',
-            border: '1px solid rgba(29, 122, 252, 0.35)',
-            color: '#F1F5FA',
+            borderRadius: 10,
+            background: 'rgba(10, 200, 185, 0.1)',
+            border: '1px solid rgba(10, 200, 185, 0.35)',
+            color: '#99f6e4',
             fontSize: 13,
-            fontWeight: 500,
+            fontWeight: 600,
           }}
         >
           Waiting for friends still scouting: {pendingFriends.map((f) => f.name).join(', ')}...
@@ -309,22 +279,22 @@ export const TransferView: React.FC<TransferViewProps> = ({
         <div
           style={{
             padding: '12px 16px',
-            borderRadius: 8,
-            background: 'rgba(34, 197, 139, 0.12)',
-            border: '1px solid rgba(34, 197, 139, 0.35)',
-            color: '#22C58B',
+            borderRadius: 10,
+            background: 'rgba(200, 170, 110, 0.14)',
+            border: '1px solid rgba(200, 170, 110, 0.4)',
+            color: '#f5dfa4',
             fontSize: 13,
-            fontWeight: 600,
+            fontWeight: 700,
           }}
         >
-          All managers ready. Launching {isPreSpring ? 'Spring Split' : 'Summer Split'}...
+          All managers ready! Launching {isPreSpring ? 'Spring Split' : 'Summer Split'}...
         </div>
       )}
     </div>
   );
 
   const renderChooseRoleCards = (onSelectRole: (role: Role) => void, onSkip: () => void) => (
-    <div style={{ ...panelStyle, padding: 20 }}>
+    <div className="hex-card" style={{ ...cardStyle, padding: 20 }}>
       <div
         style={{
           display: 'flex',
@@ -336,20 +306,11 @@ export const TransferView: React.FC<TransferViewProps> = ({
         }}
       >
         <div>
-          <h3
-            style={{
-              margin: 0,
-              fontFamily: FONT_DISPLAY,
-              fontSize: 22,
-              fontWeight: 800,
-              color: '#F1F5FA',
-            }}
-          >
-            Select 1 Starter to Upgrade
+          <h3 style={{ margin: 0, fontFamily: "'Cinzel', serif", fontSize: 17, color: '#f0e6d2' }}>
+            SELECT 1 STARTER TO UPGRADE
           </h3>
-          <div style={{ fontSize: 12.5, color: '#97A9C2', marginTop: 2 }}>
-            Click any starter below to scout 5 replacement candidates from other{' '}
-            {room.settings.homeLeague} teams
+          <div style={{ fontSize: 12, color: '#94a3b8' }}>
+            Click any starter below to scout 5 replacement candidates from other {room.settings.homeLeague} teams
           </div>
         </div>
 
@@ -358,42 +319,38 @@ export const TransferView: React.FC<TransferViewProps> = ({
           disabled={busy}
           onClick={onSkip}
           style={{
-            padding: '8px 14px',
+            padding: '9px 14px',
             borderRadius: 8,
-            border: '1px solid #28374E',
-            background: '#182232',
-            color: '#F1F5FA',
-            fontWeight: 600,
-            fontSize: 12.5,
+            border: `1px solid ${continuityHint.border}`,
+            background: continuityHint.bg,
+            color: continuityHint.accent,
+            fontWeight: 700,
+            fontSize: 12,
             cursor: busy ? 'not-allowed' : 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
           }}
         >
-          <SkipForward size={14} strokeWidth={1.75} color={continuityHint.accent} />
-          Keep Current Roster
+          <SkipForward size={14} />
+          Keep Current Roster (Skip)
         </button>
       </div>
 
       <div
         style={{
           marginBottom: 14,
-          padding: '10px 12px',
+          padding: '9px 12px',
           borderRadius: 8,
           background: continuityHint.bg,
           border: `1px solid ${continuityHint.border}`,
           color: continuityHint.accent,
-          fontSize: 12.5,
+          fontSize: 12,
           fontWeight: 600,
           lineHeight: 1.45,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
         }}
       >
-        <Shield size={15} strokeWidth={1.75} style={{ flexShrink: 0 }} />
-        <span>{continuityHint.text}</span>
+        {continuityHint.text}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -425,7 +382,7 @@ export const TransferView: React.FC<TransferViewProps> = ({
   ) => {
     const currentStarter = targetRole ? myTeam.roster[targetRole] ?? null : null;
     return (
-      <div style={{ ...panelStyle, padding: 20 }}>
+      <div className="hex-card" style={{ ...cardStyle, padding: 20 }}>
         <div
           style={{
             display: 'flex',
@@ -437,18 +394,10 @@ export const TransferView: React.FC<TransferViewProps> = ({
           }}
         >
           <div>
-            <h3
-              style={{
-                margin: 0,
-                fontFamily: FONT_DISPLAY,
-                fontSize: 22,
-                fontWeight: 800,
-                color: '#F1F5FA',
-              }}
-            >
-              5 Scouted {targetRole ? ROLE_LABELS[targetRole] : ''} Options
+            <h3 style={{ margin: 0, fontFamily: "'Cinzel', serif", fontSize: 17, color: '#f0e6d2' }}>
+              5 SCOUTED {targetRole ? ROLE_LABELS[targetRole].toUpperCase() : ''} OPTIONS
             </h3>
-            <div style={{ fontSize: 12.5, color: '#97A9C2', marginTop: 2 }}>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>
               Click any candidate to execute an immediate 1-for-1 swap, or keep your current starter
             </div>
           </div>
@@ -458,13 +407,13 @@ export const TransferView: React.FC<TransferViewProps> = ({
             disabled={busy}
             onClick={() => onConfirm(null)}
             style={{
-              padding: '8px 14px',
+              padding: '9px 14px',
               borderRadius: 8,
-              border: '1px solid #28374E',
-              background: '#182232',
-              color: '#F1F5FA',
-              fontWeight: 600,
-              fontSize: 12.5,
+              border: '1px solid rgba(148, 163, 184, 0.4)',
+              background: 'rgba(15, 23, 42, 0.8)',
+              color: '#e2e8f0',
+              fontWeight: 700,
+              fontSize: 12,
               cursor: busy ? 'not-allowed' : 'pointer',
             }}
           >
@@ -477,20 +426,22 @@ export const TransferView: React.FC<TransferViewProps> = ({
           <div
             style={{
               padding: 12,
-              borderRadius: 8,
-              background: '#182232',
+              borderRadius: 10,
+              background: 'rgba(200, 170, 110, 0.08)',
+              border: '1px solid rgba(200, 170, 110, 0.32)',
               marginBottom: 16,
             }}
           >
             <div
               style={{
-                fontSize: 11.5,
-                fontWeight: 600,
-                color: '#97A9C2',
-                marginBottom: 8,
+                fontSize: 10,
+                fontWeight: 800,
+                letterSpacing: '0.12em',
+                color: '#c8aa6e',
+                marginBottom: 6,
               }}
             >
-              Your Current {ROLE_LABELS[currentStarter.role]} Starter
+              YOUR CURRENT {ROLE_LABELS[currentStarter.role].toUpperCase()} STARTER
             </div>
             <PlayerCard player={currentStarter} compact />
           </div>
@@ -512,7 +463,7 @@ export const TransferView: React.FC<TransferViewProps> = ({
             );
           })}
           {options.length === 0 && (
-            <div style={{ fontSize: 13, color: '#97A9C2', padding: 14, textAlign: 'center' }}>
+            <div style={{ fontSize: 13, color: '#94a3b8', padding: 14, textAlign: 'center' }}>
               No replacement candidates found for this role. Click &ldquo;Keep Current Starter&rdquo; to continue.
             </div>
           )}
@@ -522,24 +473,19 @@ export const TransferView: React.FC<TransferViewProps> = ({
   };
 
   return (
-    <div
-      style={{
-        maxWidth: 1320,
-        margin: '0 auto',
-        padding: '16px 20px 60px',
-        fontFamily: FONT_BODY,
-      }}
-    >
-      {/* Top Multiplayer Transfer Progress Bar */}
+    <div style={{ maxWidth: 1320, margin: '0 auto', padding: '16px 20px 60px' }}>
+      {/* Top Multiplayer Transfer Progress Pills */}
       <div
         style={{
-          ...panelStyle,
           display: 'flex',
           alignItems: 'center',
           gap: 10,
           flexWrap: 'wrap',
-          marginBottom: 16,
+          marginBottom: 18,
           padding: '10px 14px',
+          borderRadius: 10,
+          background: 'rgba(8, 15, 28, 0.85)',
+          border: '1px solid rgba(200, 170, 110, 0.25)',
         }}
       >
         <div
@@ -547,14 +493,16 @@ export const TransferView: React.FC<TransferViewProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
-            fontSize: 12,
-            fontWeight: 600,
-            color: '#97A9C2',
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: '#94a3b8',
             marginRight: 4,
           }}
         >
-          <Users size={14} strokeWidth={1.75} color="#1D7AFC" />
-          <span>Transfer Status</span>
+          <Users size={14} color="#c8aa6e" />
+          Transfer Status:
         </div>
 
         {humanTeams.map((team) => {
@@ -567,15 +515,15 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                padding: '5px 10px',
-                borderRadius: 8,
+                padding: '6px 12px',
+                borderRadius: 999,
                 border: isMe
-                  ? '1px solid rgba(29, 122, 252, 0.55)'
+                  ? '1px solid rgba(10, 200, 185, 0.7)'
                   : done
-                    ? '1px solid rgba(34, 197, 139, 0.35)'
-                    : '1px solid #1E2A3B',
-                background: isMe ? '#1F2D42' : '#182232',
-                color: '#F1F5FA',
+                    ? '1px solid rgba(52, 211, 153, 0.5)'
+                    : '1px solid rgba(200, 170, 110, 0.28)',
+                background: isMe ? 'rgba(10, 200, 185, 0.14)' : 'rgba(15, 27, 48, 0.85)',
+                color: '#f0e6d2',
                 fontSize: 12,
               }}
             >
@@ -586,41 +534,24 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 useOfficialLogo={!team.isHuman}
                 size={22}
               />
+              <span style={{ fontWeight: 700 }}>{team.name}</span>
               <span
                 style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontWeight: 700,
-                  fontSize: 15,
-                  letterSpacing: '0.02em',
-                }}
-              >
-                {team.name}
-              </span>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
                   fontSize: 11,
-                  fontWeight: 600,
-                  padding: '2px 7px',
-                  borderRadius: 6,
-                  background: done
-                    ? 'rgba(34, 197, 139, 0.14)'
-                    : 'rgba(29, 122, 252, 0.14)',
-                  color: done ? '#22C58B' : '#4595FF',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  background: done ? 'rgba(16, 185, 129, 0.2)' : 'rgba(250, 204, 21, 0.15)',
+                  color: done ? '#6ee7b7' : '#fde047',
                 }}
               >
-                {done && <Check size={11} strokeWidth={2} />}
-                {done ? 'Ready' : 'Scouting'}
+                {done ? 'Ready ✓' : 'Scouting...'}
               </span>
               <span
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: '#97A9C2',
+                  fontFamily: "'Bebas Neue', sans-serif",
+                  fontSize: 15,
+                  color: '#38bdf8',
                 }}
               >
                 {team.rating.totalOvr} OVR
@@ -632,10 +563,15 @@ export const TransferView: React.FC<TransferViewProps> = ({
 
       {/* Transfer Window Header Banner */}
       <div
+        className="hex-card"
         style={{
-          ...panelStyle,
+          ...cardStyle,
           padding: '18px 24px',
           marginBottom: 22,
+          borderColor: isPreSpring ? 'rgba(10, 200, 185, 0.5)' : 'rgba(200, 170, 110, 0.55)',
+          background: isPreSpring
+            ? 'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(10, 200, 185, 0.14) 55%, rgba(16, 27, 46, 0.96) 100%)'
+            : 'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(200, 170, 110, 0.16) 55%, rgba(16, 27, 46, 0.96) 100%)',
         }}
       >
         <div
@@ -648,91 +584,59 @@ export const TransferView: React.FC<TransferViewProps> = ({
             marginBottom: 6,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 9,
-                background: 'rgba(29, 122, 252, 0.14)',
-                border: '1px solid rgba(29, 122, 252, 0.35)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#4595FF',
-                flexShrink: 0,
-              }}
-            >
-              <ArrowRightLeft size={19} strokeWidth={1.75} />
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <ArrowRightLeft size={22} color={isPreSpring ? '#0ac8b9' : '#facc15'} />
             <h1
               style={{
                 margin: 0,
-                fontFamily: FONT_DISPLAY,
-                fontSize: 'clamp(22px, 2.5vw, 28px)',
+                fontFamily: "'Cinzel', serif",
+                fontSize: 'clamp(18px, 2.4vw, 24px)',
                 fontWeight: 800,
-                letterSpacing: '0.02em',
-                color: '#F1F5FA',
-                lineHeight: 1.1,
+                letterSpacing: '0.07em',
+                color: '#f0e6d2',
               }}
             >
-              {isPreSpring ? 'Pre-Spring Transfer Market' : 'Post-MSI Transfer Window'}
+              {isPreSpring
+                ? 'PRE-SPRING TRANSFER MARKET · 5 PLAYER OPTIONS'
+                : 'POST-MSI / PRE-SUMMER TRANSFER WINDOW · 5 OPTIONS'}
             </h1>
-            <span
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 11.5,
-                fontWeight: 600,
-                padding: '3px 8px',
-                borderRadius: 6,
-                background: '#182232',
-                border: '1px solid #28374E',
-                color: '#97A9C2',
-              }}
-            >
-              {isPreSpring ? '5 Player Options' : '5 Options'}
-            </span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span
               style={{
-                fontFamily: FONT_MONO,
                 fontSize: 12,
-                fontWeight: 700,
-                fontVariantNumeric: 'tabular-nums',
-                padding: '5px 11px',
-                borderRadius: 7,
-                background: 'rgba(34, 197, 139, 0.12)',
-                border: '1px solid rgba(34, 197, 139, 0.35)',
-                color: '#22C58B',
+                fontWeight: 800,
+                padding: '4px 11px',
+                borderRadius: 999,
+                background: 'rgba(16, 185, 129, 0.15)',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                color: '#6ee7b7',
               }}
             >
-              Budget ${myTeam.budget.toFixed(1)}M
+              Budget: ${myTeam.budget.toFixed(1)}M
             </span>
             <span
               style={{
-                fontFamily: FONT_MONO,
                 fontSize: 12,
-                fontWeight: 600,
-                fontVariantNumeric: 'tabular-nums',
-                padding: '5px 11px',
-                borderRadius: 7,
-                background: '#182232',
-                border: '1px solid #28374E',
-                color: '#97A9C2',
+                fontWeight: 800,
+                padding: '4px 11px',
+                borderRadius: 999,
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#bae6fd',
               }}
             >
-              Bench {myTeam.bench.length}/2
+              Bench: {myTeam.bench.length}/2
             </span>
           </div>
         </div>
-        <div style={{ fontSize: 13, color: '#97A9C2' }}>
+        <div style={{ fontSize: 13, color: '#cbd5e1' }}>
           {isPreSpring
-            ? "Pick 1 starter to upgrade from the league's other RNG-drafted teams (5 options), or keep your roster."
-            : 'Upgrade 1 slot before Summer Split. Spin 5 Worlds Teams or poach from 5 League Players.'}
+            ? "Pick 1 starter to upgrade from the league's other RNG-drafted teams (5 options) — or keep your roster."
+            : 'Upgrade 1 slot before Summer Split! Spin 5 Worlds Teams (Worlds Mayhem style) or poach from 5 League Players.'}
         </div>
-        <div style={{ fontSize: 12, color: '#7689A3', marginTop: 4 }}>
+        <div style={{ fontSize: 12, color: '#93c5fd', marginTop: 6 }}>
           {myTeam.bench.length < 2
             ? `Open bench space (${2 - myTeam.bench.length} slot${2 - myTeam.bench.length === 1 ? '' : 's'} free): replaced starters during Worlds Spin swaps will automatically move to your bench.`
             : 'Your bench is currently full (2/2) — replaced starters during Worlds Spin swaps will be released unless you free a bench slot first.'}
@@ -751,187 +655,158 @@ export const TransferView: React.FC<TransferViewProps> = ({
         {/* LEFT COLUMN */}
         <div>
           {/* PRE-SPRING FLOW */}
-          {isPreSpring &&
-            preSpring.status === 'CHOOSE_ROLE' &&
+          {isPreSpring && preSpring.status === 'CHOOSE_ROLE' &&
             renderChooseRoleCards(handlePreSpringSelectRole, () => handlePreSpringConfirm(null))}
 
-          {isPreSpring &&
-            preSpring.status === 'CHOOSE_PLAYER' &&
+          {isPreSpring && preSpring.status === 'CHOOSE_PLAYER' &&
             renderLeaguePlayerOptions(
               preSpring.targetRole,
               preSpring.options,
               handlePreSpringConfirm
             )}
 
-          {isPreSpring &&
-            preSpring.status === 'DONE' &&
+          {isPreSpring && preSpring.status === 'DONE' &&
             renderDoneSummary(preSpring.swappedIn, preSpring.swappedOut)}
 
           {/* PRE-SUMMER FLOW */}
           {!isPreSpring && preSummer.status === 'CHOOSE_MODE' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Primary Featured Card: WORLDS MAYHEM SPIN (5 TEAMS) */}
               <div
+                className="hex-card"
                 onClick={() => {
                   if (!busy) handlePreSummerMode('WORLDS_SPIN');
                 }}
                 style={{
-                  ...panelStyle,
-                  padding: 22,
+                  ...cardStyle,
+                  padding: 24,
                   cursor: busy ? 'not-allowed' : 'pointer',
-                  borderColor: 'rgba(29, 122, 252, 0.45)',
-                  background: '#111824',
+                  borderColor: 'rgba(200, 170, 110, 0.65)',
+                  background:
+                    'radial-gradient(ellipse at top right, rgba(200, 170, 110, 0.2) 0%, rgba(16, 27, 46, 0.96) 55%, rgba(8, 15, 28, 0.98) 100%)',
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    marginBottom: 10,
-                    flexWrap: 'wrap',
-                  }}
-                >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div
                       style={{
-                        width: 44,
-                        height: 44,
+                        width: 46,
+                        height: 46,
                         borderRadius: 10,
-                        background: 'rgba(29, 122, 252, 0.14)',
-                        border: '1px solid rgba(29, 122, 252, 0.4)',
+                        background: 'rgba(200, 170, 110, 0.2)',
+                        border: '1px solid #c8aa6e',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#4595FF',
-                        flexShrink: 0,
+                        color: '#f5dfa4',
                       }}
                     >
-                      <Dices size={22} strokeWidth={1.75} />
+                      <Dices size={24} />
                     </div>
                     <div>
-                      <h2
-                        style={{
-                          margin: 0,
-                          fontFamily: FONT_DISPLAY,
-                          fontSize: 23,
-                          fontWeight: 800,
-                          color: '#F1F5FA',
-                        }}
-                      >
-                        Worlds Mayhem Spin (5 Teams)
-                      </h2>
-                      <div style={{ fontSize: 12, color: '#4595FF', fontWeight: 600 }}>
-                        Featured Transfer Mode
+                      <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.14em', color: '#facc15' }}>
+                        FEATURED · WORLDS MAYHEM STYLE
                       </div>
+                      <h2 style={{ margin: 0, fontFamily: "'Cinzel', serif", fontSize: 20, color: '#f0e6d2' }}>
+                        WORLDS MAYHEM SPIN (5 TEAMS)
+                      </h2>
                     </div>
                   </div>
                   <span
                     style={{
-                      padding: '9px 18px',
+                      padding: '8px 16px',
                       borderRadius: 8,
-                      background: '#1D7AFC',
-                      border: '1px solid #4595FF',
-                      color: '#F1F5FA',
-                      fontWeight: 700,
-                      fontSize: 13,
+                      background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                      color: '#09111f',
+                      fontWeight: 900,
+                      fontSize: 12,
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
                     }}
                   >
-                    Spin 5 Teams
+                    Spin 5 Teams →
                   </span>
                 </div>
-                <p style={{ margin: 0, fontSize: 13, color: '#97A9C2', lineHeight: 1.55 }}>
-                  Just like the draft, but spin <strong style={{ color: '#F1F5FA' }}>5 historical Worlds teams</strong> instead of
-                  3 and swap 1 player onto your roster. Compare exact OVR deltas before locking in.
+                <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1', lineHeight: 1.55 }}>
+                  Just like the draft, but spin <strong>5 historical Worlds teams</strong> instead of
+                  3 and swap 1 player onto your roster! Compare exact OVR deltas before locking in.
                 </p>
               </div>
 
               {/* Secondary Card: LEAGUE TRANSFER (5 PLAYERS) */}
               <div
+                className="hex-card"
                 onClick={() => {
                   if (!busy) handlePreSummerMode('LEAGUE_POACH');
                 }}
                 style={{
-                  ...panelStyle,
-                  padding: 20,
+                  ...cardStyle,
+                  padding: 22,
                   cursor: busy ? 'not-allowed' : 'pointer',
+                  borderColor: 'rgba(10, 200, 185, 0.45)',
+                  background:
+                    'linear-gradient(145deg, rgba(10, 200, 185, 0.1) 0%, rgba(10, 18, 34, 0.96) 65%)',
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    marginBottom: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div
                       style={{
                         width: 42,
                         height: 42,
                         borderRadius: 10,
-                        background: '#182232',
-                        border: '1px solid #28374E',
+                        background: 'rgba(10, 200, 185, 0.16)',
+                        border: '1px solid rgba(10, 200, 185, 0.5)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#97A9C2',
-                        flexShrink: 0,
+                        color: '#5eead4',
                       }}
                     >
-                      <ArrowRightLeft size={19} strokeWidth={1.75} />
+                      <ArrowRightLeft size={20} />
                     </div>
                     <div>
-                      <h3
-                        style={{
-                          margin: 0,
-                          fontFamily: FONT_DISPLAY,
-                          fontSize: 21,
-                          fontWeight: 800,
-                          color: '#F1F5FA',
-                        }}
-                      >
-                        League Transfer (5 Players)
-                      </h3>
-                      <div style={{ fontSize: 12, color: '#7689A3', fontWeight: 600 }}>
-                        Targeted Role Upgrade
+                      <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.14em', color: '#0ac8b9' }}>
+                        TARGETED ROLE UPGRADE
                       </div>
+                      <h3 style={{ margin: 0, fontFamily: "'Cinzel', serif", fontSize: 18, color: '#f0e6d2' }}>
+                        LEAGUE TRANSFER (5 PLAYERS)
+                      </h3>
                     </div>
                   </div>
                   <span
                     style={{
-                      padding: '8px 14px',
+                      padding: '7px 14px',
                       borderRadius: 8,
-                      border: '1px solid #28374E',
-                      background: '#182232',
-                      color: '#F1F5FA',
-                      fontWeight: 600,
-                      fontSize: 12.5,
+                      border: '1px solid rgba(10, 200, 185, 0.55)',
+                      background: 'rgba(10, 200, 185, 0.14)',
+                      color: '#5eead4',
+                      fontWeight: 800,
+                      fontSize: 12,
+                      letterSpacing: '0.07em',
+                      textTransform: 'uppercase',
                     }}
                   >
-                    Scout Role
+                    Scout Role →
                   </span>
                 </div>
-                <p style={{ margin: 0, fontSize: 13, color: '#97A9C2', lineHeight: 1.55 }}>
-                  Pick a role and scout 5 players currently on other teams in your home league (
-                  {room.settings.homeLeague}).
+                <p style={{ margin: 0, fontSize: 13, color: '#94a3b8', lineHeight: 1.55 }}>
+                  Pick a role and scout 5 players currently on other teams in your home league ({room.settings.homeLeague}).
                 </p>
               </div>
 
               {/* Keep Current Roster / Continuity Card */}
               <div
+                className="hex-card"
                 onClick={() => {
                   if (!busy) handlePreSummerMode('SKIP');
                 }}
                 style={{
-                  ...panelStyle,
-                  padding: '18px 20px',
+                  ...cardStyle,
+                  padding: '16px 20px',
                   cursor: busy ? 'not-allowed' : 'pointer',
                   borderColor: continuityHint.border,
+                  background: `linear-gradient(145deg, ${continuityHint.bg} 0%, rgba(10, 18, 34, 0.96) 72%)`,
                 }}
               >
                 <div
@@ -945,45 +820,44 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <SkipForward size={18} strokeWidth={1.75} color={continuityHint.accent} />
+                    <SkipForward size={18} color={continuityHint.accent} />
                     <span
                       style={{
-                        fontFamily: FONT_DISPLAY,
+                        fontFamily: "'Cinzel', serif",
                         fontWeight: 800,
-                        fontSize: 19,
-                        color: '#F1F5FA',
+                        fontSize: 15,
+                        color: '#f0e6d2',
+                        letterSpacing: '0.05em',
                       }}
                     >
-                      Keep Current Roster (Skip)
+                      KEEP CURRENT ROSTER (SKIP)
                     </span>
                   </div>
                   <span
                     style={{
-                      padding: '7px 13px',
+                      padding: '6px 12px',
                       borderRadius: 8,
                       border: `1px solid ${continuityHint.border}`,
                       background: continuityHint.bg,
                       color: continuityHint.accent,
-                      fontWeight: 600,
-                      fontSize: 12,
+                      fontWeight: 800,
+                      fontSize: 11,
+                      letterSpacing: '0.07em',
+                      textTransform: 'uppercase',
                     }}
                   >
-                    Keep 5-Man Core
+                    Keep 5-Man Core →
                   </span>
                 </div>
                 <div
                   style={{
                     fontSize: 12.5,
-                    fontWeight: 500,
+                    fontWeight: 600,
                     color: continuityHint.accent,
                     lineHeight: 1.5,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 7,
                   }}
                 >
-                  <Shield size={14} strokeWidth={1.75} style={{ flexShrink: 0 }} />
-                  <span>{continuityHint.text}</span>
+                  {continuityHint.text}
                 </div>
               </div>
             </div>
@@ -1001,19 +875,9 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   gap: 10,
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    color: '#F1F5FA',
-                    fontFamily: FONT_DISPLAY,
-                    fontWeight: 800,
-                    fontSize: 20,
-                  }}
-                >
-                  <Sparkles size={17} strokeWidth={1.75} color="#4595FF" />
-                  <span>Select 1 of 5 Historical Worlds Teams</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#f5dfa4', fontWeight: 700, fontSize: 14 }}>
+                  <Sparkles size={16} />
+                  SELECT 1 OF 5 HISTORICAL WORLDS TEAMS
                 </div>
                 <button
                   type="button"
@@ -1022,11 +886,11 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   style={{
                     padding: '7px 13px',
                     borderRadius: 7,
-                    border: '1px solid #28374E',
-                    background: '#182232',
-                    color: '#97A9C2',
-                    fontSize: 12.5,
-                    fontWeight: 600,
+                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                    background: 'rgba(15, 23, 42, 0.7)',
+                    color: '#cbd5e1',
+                    fontSize: 12,
+                    fontWeight: 700,
                     cursor: busy ? 'not-allowed' : 'pointer',
                   }}
                 >
@@ -1044,13 +908,15 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 {preSummer.teamOptions.map((hTeam) => (
                   <div
                     key={hTeam.id}
+                    className="hex-card"
                     onClick={() => {
                       if (!busy) handlePreSummerSelectTeam(hTeam.id);
                     }}
                     style={{
-                      ...panelStyle,
+                      ...cardStyle,
                       padding: 15,
                       cursor: busy ? 'not-allowed' : 'pointer',
+                      borderColor: 'rgba(200, 170, 110, 0.45)',
                     }}
                   >
                     <div
@@ -1073,70 +939,35 @@ export const TransferView: React.FC<TransferViewProps> = ({
                         <div style={{ minWidth: 0 }}>
                           <div
                             style={{
-                              fontFamily: FONT_DISPLAY,
+                              fontFamily: "'Cinzel', serif",
                               fontWeight: 800,
-                              fontSize: 18,
-                              color: '#F1F5FA',
+                              fontSize: 15,
+                              color: '#f0e6d2',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
-                              lineHeight: 1.15,
                             }}
                           >
                             {hTeam.teamName}
                           </div>
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              marginTop: 3,
-                              flexWrap: 'wrap',
-                            }}
-                          >
-                            <span
-                              style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 11,
-                                fontWeight: 600,
-                                fontVariantNumeric: 'tabular-nums',
-                                color: '#97A9C2',
-                              }}
-                            >
-                              {hTeam.year}
-                            </span>
-                            <span
-                              style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                padding: '1px 5px',
-                                borderRadius: 4,
-                                background: '#182232',
-                                color: '#97A9C2',
-                              }}
-                            >
-                              {hTeam.region}
-                            </span>
-                            <span style={{ fontSize: 11, color: '#7689A3' }}>
-                              {hTeam.worldsResult}
-                            </span>
+                          <div style={{ fontSize: 11, color: '#c8aa6e' }}>
+                            {hTeam.year} · {hTeam.region} · {hTeam.worldsResult}
                           </div>
                         </div>
                       </div>
                       <span
                         style={{
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          color: '#F1F5FA',
-                          background: '#1D7AFC',
-                          border: '1px solid #4595FF',
-                          padding: '5px 10px',
+                          fontSize: 10,
+                          fontWeight: 800,
+                          color: '#0ac8b9',
+                          background: 'rgba(10, 200, 185, 0.14)',
+                          border: '1px solid rgba(10, 200, 185, 0.35)',
+                          padding: '4px 8px',
                           borderRadius: 6,
                           flexShrink: 0,
                         }}
                       >
-                        Select
+                        SELECT →
                       </span>
                     </div>
 
@@ -1154,9 +985,10 @@ export const TransferView: React.FC<TransferViewProps> = ({
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               gap: 8,
-                              padding: '6px 9px',
+                              padding: '5px 8px',
                               borderRadius: 7,
-                              background: '#182232',
+                              background: 'rgba(6, 13, 24, 0.82)',
+                              border: `1px solid ${dup ? 'rgba(148,163,184,0.15)' : tier.border}`,
                               opacity: dup ? 0.45 : 1,
                             }}
                           >
@@ -1171,10 +1003,9 @@ export const TransferView: React.FC<TransferViewProps> = ({
                               <RoleIcon role={role} size={14} />
                               <span
                                 style={{
-                                  fontFamily: FONT_DISPLAY,
-                                  fontSize: 15,
+                                  fontSize: 12,
                                   fontWeight: 700,
-                                  color: '#F1F5FA',
+                                  color: '#f0e6d2',
                                   whiteSpace: 'nowrap',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
@@ -1186,9 +1017,9 @@ export const TransferView: React.FC<TransferViewProps> = ({
                             <span
                               title={`${tier.label} Tier`}
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 11,
-                                fontWeight: 700,
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: 13,
+                                letterSpacing: '0.06em',
                                 lineHeight: 1,
                                 padding: '3px 7px',
                                 borderRadius: 4,
@@ -1212,7 +1043,7 @@ export const TransferView: React.FC<TransferViewProps> = ({
 
           {/* PRE-SUMMER: PICK 1 PLAYER FROM SELECTED HISTORICAL TEAM */}
           {!isPreSpring && preSummer.status === 'SPIN_TEAMS' && selectedPreSummerTeam && (
-            <div style={{ ...panelStyle, padding: 20 }}>
+            <div className="hex-card" style={{ ...cardStyle, padding: 20 }}>
               <div
                 style={{
                   display: 'flex',
@@ -1229,18 +1060,18 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   style={{
                     padding: '7px 12px',
                     borderRadius: 7,
-                    border: '1px solid #28374E',
-                    background: '#182232',
-                    color: '#F1F5FA',
-                    fontSize: 12.5,
-                    fontWeight: 600,
+                    border: '1px solid rgba(200, 170, 110, 0.4)',
+                    background: 'rgba(6, 13, 24, 0.78)',
+                    color: '#e6cb8e',
+                    fontSize: 12,
+                    fontWeight: 700,
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 6,
                   }}
                 >
-                  <ArrowLeft size={14} strokeWidth={1.75} />
+                  <ArrowLeft size={14} />
                   Back to 5 Teams
                 </button>
 
@@ -1253,33 +1084,11 @@ export const TransferView: React.FC<TransferViewProps> = ({
                     size={38}
                   />
                   <div>
-                    <div
-                      style={{
-                        fontFamily: FONT_DISPLAY,
-                        fontWeight: 800,
-                        fontSize: 19,
-                        color: '#F1F5FA',
-                      }}
-                    >
+                    <div style={{ fontFamily: "'Cinzel', serif", fontWeight: 800, fontSize: 16, color: '#f0e6d2' }}>
                       {selectedPreSummerTeam.teamName} ({selectedPreSummerTeam.year})
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                      <span
-                        style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 10.5,
-                          fontWeight: 600,
-                          padding: '1px 5px',
-                          borderRadius: 4,
-                          background: '#182232',
-                          color: '#97A9C2',
-                        }}
-                      >
-                        {selectedPreSummerTeam.region}
-                      </span>
-                      <span style={{ fontSize: 11.5, color: '#7689A3' }}>
-                        {selectedPreSummerTeam.worldsResult}
-                      </span>
+                    <div style={{ fontSize: 11, color: '#c8aa6e' }}>
+                      {selectedPreSummerTeam.region} · {selectedPreSummerTeam.worldsResult}
                     </div>
                   </div>
                 </div>
@@ -1291,11 +1100,11 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   style={{
                     padding: '7px 12px',
                     borderRadius: 7,
-                    border: '1px solid #28374E',
-                    background: '#182232',
-                    color: '#97A9C2',
-                    fontSize: 12.5,
-                    fontWeight: 600,
+                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                    background: 'rgba(15, 23, 42, 0.75)',
+                    color: '#cbd5e1',
+                    fontSize: 12,
+                    fontWeight: 700,
                     cursor: busy ? 'not-allowed' : 'pointer',
                   }}
                 >
@@ -1303,7 +1112,7 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 </button>
               </div>
 
-              <div style={{ fontSize: 12.5, color: '#97A9C2', marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
                 Click any player below to swap them into that role on your roster immediately:
               </div>
 
@@ -1334,15 +1143,13 @@ export const TransferView: React.FC<TransferViewProps> = ({
           )}
 
           {/* PRE-SUMMER: LEAGUE POACH ROLE PICK */}
-          {!isPreSpring &&
-            preSummer.status === 'CHOOSE_ROLE_FOR_LEAGUE' &&
+          {!isPreSpring && preSummer.status === 'CHOOSE_ROLE_FOR_LEAGUE' &&
             renderChooseRoleCards(handlePreSummerSelectLeagueRole, () =>
               handlePreSummerConfirmLeague(null)
             )}
 
           {/* PRE-SUMMER: LEAGUE POACH 5 PLAYERS */}
-          {!isPreSpring &&
-            preSummer.status === 'CHOOSE_PLAYER' &&
+          {!isPreSpring && preSummer.status === 'CHOOSE_PLAYER' &&
             renderLeaguePlayerOptions(
               preSummer.targetRole,
               preSummer.playerOptions,
@@ -1350,14 +1157,13 @@ export const TransferView: React.FC<TransferViewProps> = ({
             )}
 
           {/* PRE-SUMMER: DONE */}
-          {!isPreSpring &&
-            preSummer.status === 'DONE' &&
+          {!isPreSpring && preSummer.status === 'DONE' &&
             renderDoneSummary(preSummer.swappedIn, preSummer.swappedOut)}
         </div>
 
         {/* RIGHT COLUMN: LIVE ROSTER MINIMAP & POWER RATING */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'sticky', top: 76 }}>
-          <div style={{ ...panelStyle, padding: 16 }}>
+          <div className="hex-card" style={{ ...cardStyle, padding: 16 }}>
             <div
               style={{
                 display: 'flex',
@@ -1375,27 +1181,17 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   size={34}
                 />
                 <div>
-                  <div
-                    style={{
-                      fontFamily: FONT_DISPLAY,
-                      fontWeight: 800,
-                      fontSize: 18,
-                      color: '#F1F5FA',
-                      lineHeight: 1.1,
-                    }}
-                  >
+                  <div style={{ fontWeight: 800, fontSize: 14, color: '#f0e6d2' }}>
                     {myTeam.name}
                   </div>
-                  <div style={{ fontSize: 11.5, color: '#7689A3' }}>Current Starting 5</div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Current Starting 5</div>
                 </div>
               </div>
               <span
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: 20,
-                  fontWeight: 700,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: '#4595FF',
+                  fontFamily: "'Bebas Neue', sans-serif",
+                  fontSize: 24,
+                  color: '#facc15',
                 }}
               >
                 {myTeam.rating.totalOvr} OVR
@@ -1412,59 +1208,23 @@ export const TransferView: React.FC<TransferViewProps> = ({
                 gap: 8,
                 marginTop: 12,
                 paddingTop: 10,
-                borderTop: '1px solid #1E2A3B',
+                borderTop: '1px solid rgba(200, 170, 110, 0.18)',
                 fontSize: 12,
-                color: '#97A9C2',
+                color: '#cbd5e1',
               }}
             >
-              <span>
-                Base Avg{' '}
-                <strong
-                  style={{
-                    fontFamily: FONT_MONO,
-                    fontVariantNumeric: 'tabular-nums',
-                    color: '#F1F5FA',
-                  }}
-                >
-                  {myTeam.rating.baseAvg.toFixed(1)}
-                </strong>
-              </span>
-              <span style={{ color: '#4595FF' }}>
-                Synergy{' '}
-                <strong style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
-                  +{myTeam.rating.synergyBonus.toFixed(1)}
-                </strong>
+              <span>Base Avg: <strong>{myTeam.rating.baseAvg.toFixed(1)}</strong></span>
+              <span style={{ color: '#0ac8b9' }}>
+                Synergy: <strong>+{myTeam.rating.synergyBonus.toFixed(1)}</strong>
               </span>
               {myFormBonus > 0 && (
-                <span
-                  style={{
-                    color: '#E5B95C',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <Flame size={12} strokeWidth={1.75} />
-                  In Form{' '}
-                  <strong style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
-                    +{myFormBonus.toFixed(1)}
-                  </strong>
+                <span style={{ color: '#fb923c' }}>
+                  🔥 In Form: <strong>+{myFormBonus.toFixed(1)}</strong>
                 </span>
               )}
               {myCohesionBonus > 0 && (
-                <span
-                  style={{
-                    color: '#22C58B',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <Shield size={12} strokeWidth={1.75} />
-                  Cohesion{' '}
-                  <strong style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
-                    +{myCohesionBonus.toFixed(1)}
-                  </strong>
+                <span style={{ color: '#7dd3fc' }}>
+                  🛡️ Cohesion: <strong>+{myCohesionBonus.toFixed(1)}</strong>
                 </span>
               )}
             </div>
@@ -1475,46 +1235,37 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   <span
                     key={`syn-${note}-${idx}`}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontSize: 11,
-                      fontWeight: 600,
+                      fontSize: 10,
+                      fontWeight: 700,
                       padding: '3px 8px',
-                      borderRadius: 6,
-                      background: 'rgba(29, 122, 252, 0.12)',
-                      border: '1px solid rgba(29, 122, 252, 0.35)',
-                      color: '#4595FF',
+                      borderRadius: 999,
+                      background: 'rgba(10, 200, 185, 0.14)',
+                      border: '1px solid rgba(10, 200, 185, 0.35)',
+                      color: '#5eead4',
                     }}
                   >
-                    <Sparkles size={11} strokeWidth={1.75} />
-                    {note}
+                    ✦ {note}
                   </span>
                 ))}
                 {myFormBonus > 0 &&
-                  (myFormNotes.length > 0
-                    ? myFormNotes
-                    : [`In Form (+${myFormBonus.toFixed(1)} OVR)`]
-                  ).map((note, idx) => (
-                    <span
-                      key={`form-${note}-${idx}`}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        fontSize: 11,
-                        fontWeight: 600,
-                        padding: '3px 8px',
-                        borderRadius: 6,
-                        background: 'rgba(200, 155, 60, 0.14)',
-                        border: '1px solid rgba(200, 155, 60, 0.38)',
-                        color: '#E5B95C',
-                      }}
-                    >
-                      <Flame size={11} strokeWidth={1.75} />
-                      {note}
-                    </span>
-                  ))}
+                  (myFormNotes.length > 0 ? myFormNotes : [`In Form (+${myFormBonus.toFixed(1)} OVR)`]).map(
+                    (note, idx) => (
+                      <span
+                        key={`form-${note}-${idx}`}
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '3px 8px',
+                          borderRadius: 999,
+                          background: 'rgba(251, 146, 60, 0.16)',
+                          border: '1px solid rgba(251, 146, 60, 0.45)',
+                          color: '#fdba74',
+                        }}
+                      >
+                        🔥 {note}
+                      </span>
+                    )
+                  )}
                 {myCohesionBonus > 0 &&
                   (myCohesionNotes.length > 0
                     ? myCohesionNotes
@@ -1523,20 +1274,16 @@ export const TransferView: React.FC<TransferViewProps> = ({
                     <span
                       key={`coh-${note}-${idx}`}
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        fontSize: 11,
-                        fontWeight: 600,
+                        fontSize: 10,
+                        fontWeight: 700,
                         padding: '3px 8px',
-                        borderRadius: 6,
-                        background: 'rgba(34, 197, 139, 0.12)',
-                        border: '1px solid rgba(34, 197, 139, 0.35)',
-                        color: '#22C58B',
+                        borderRadius: 999,
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(200, 170, 110, 0.45)',
+                        color: '#bae6fd',
                       }}
                     >
-                      <Shield size={11} strokeWidth={1.75} />
-                      {note}
+                      🛡️ {note}
                     </span>
                   ))}
               </div>

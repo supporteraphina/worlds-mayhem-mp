@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Award, Crown, RotateCcw, Sparkles, Swords, Trophy } from 'lucide-react';
 import { CompetitorTeam, ROLE_LABELS, ROLES, RoomState } from '@shared/types';
 import { TeamBadge } from '../components/TeamBadge';
@@ -13,15 +13,11 @@ interface SummaryViewProps {
   onAction: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
 }
 
-const FONT_DISPLAY = "'Barlow Condensed', system-ui, sans-serif";
-const FONT_BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
-const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
-
-const panelStyle: React.CSSProperties = {
-  background: '#111824',
-  border: '1px solid #1E2A3B',
-  borderRadius: 10,
-  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.32)',
+const cardStyle: React.CSSProperties = {
+  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
+  border: '1px solid rgba(200, 170, 110, 0.36)',
+  borderRadius: 12,
+  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.45)',
 };
 
 export const SummaryView: React.FC<SummaryViewProps> = ({
@@ -32,39 +28,33 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
   busy,
   onAction,
 }) => {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [room.phase, room.seasonYear]);
-
   const awards = room.seasonAwards;
   const springChampId = awards?.springChampId ?? room.spring?.playoffs.championId ?? null;
   const msiChampId = awards?.msiChampId ?? room.msi?.championId ?? null;
   const summerChampId = awards?.summerChampId ?? room.summer?.playoffs.championId ?? null;
   const worldsChampId = awards?.worldsChampId ?? room.worlds?.championId ?? null;
-  const goldenRoadTeam = awards?.goldenRoadTeamId
-    ? room.teams[awards.goldenRoadTeamId] ?? null
-    : null;
+  const goldenRoadTeam = awards?.goldenRoadTeamId ? room.teams[awards.goldenRoadTeamId] ?? null : null;
 
   const trophySlots = [
     {
-      label: `${room.settings.homeLeague} Spring Champion`,
+      label: `${room.settings.homeLeague} SPRING CHAMPION`,
       team: springChampId ? room.teams[springChampId] ?? null : null,
-      isWorlds: false,
+      accent: '#38bdf8',
     },
     {
-      label: 'MSI Champion',
+      label: 'MSI CHAMPION',
       team: msiChampId ? room.teams[msiChampId] ?? null : null,
-      isWorlds: false,
+      accent: '#0ac8b9',
     },
     {
-      label: `${room.settings.homeLeague} Summer Champion`,
+      label: `${room.settings.homeLeague} SUMMER CHAMPION`,
       team: summerChampId ? room.teams[summerChampId] ?? null : null,
-      isWorlds: false,
+      accent: '#fb923c',
     },
     {
-      label: 'World Champion',
+      label: 'WORLD CHAMPION',
       team: worldsChampId ? room.teams[worldsChampId] ?? null : null,
-      isWorlds: true,
+      accent: '#facc15',
     },
   ];
 
@@ -94,178 +84,106 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
   };
 
   return (
-    <div
-      style={{
-        maxWidth: 1280,
-        margin: '0 auto',
-        padding: '22px 20px 72px',
-        fontFamily: FONT_BODY,
-      }}
-    >
-      {/* Broadcast Hall of Fame Header */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-end',
-          justifyContent: 'space-between',
-          gap: 12,
-          paddingBottom: 16,
-          marginBottom: 24,
-          borderBottom: '1px solid #1E2A3B',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 10,
-              background: 'rgba(200, 155, 60, 0.14)',
-              border: '1px solid rgba(200, 155, 60, 0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#C89B3C',
-              flexShrink: 0,
-            }}
-          >
-            <Trophy size={22} strokeWidth={1.75} />
-          </div>
-          <div>
-            <h1
-              style={{
-                margin: 0,
-                fontFamily: FONT_DISPLAY,
-                fontSize: 'clamp(28px, 3.6vw, 40px)',
-                fontWeight: 800,
-                letterSpacing: '0.02em',
-                color: '#F1F5FA',
-                lineHeight: 1.05,
-              }}
-            >
-              Year {room.seasonYear} Hall of Fame &amp; Season Recap
-            </h1>
-            <div style={{ fontSize: 13, color: '#97A9C2', marginTop: 4 }}>
-              Official championship honors, MVP awards, and final manager rosters
-            </div>
-          </div>
-        </div>
-
-        <span
+    <div style={{ maxWidth: 1280, margin: '0 auto', padding: '20px 20px 70px' }}>
+      {/* Header Title */}
+      <div style={{ textAlign: 'center', marginBottom: 24 }}>
+        <div
           style={{
-            fontFamily: FONT_MONO,
-            fontSize: 12,
-            fontWeight: 600,
-            fontVariantNumeric: 'tabular-nums',
-            padding: '5px 11px',
-            borderRadius: 7,
-            background: '#111824',
-            border: '1px solid #28374E',
-            color: '#97A9C2',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '5px 14px',
+            borderRadius: 999,
+            border: '1px solid rgba(200, 170, 110, 0.5)',
+            background: 'rgba(200, 170, 110, 0.14)',
+            color: '#f5dfa4',
+            fontSize: 11,
+            fontWeight: 800,
+            letterSpacing: '0.16em',
+            textTransform: 'uppercase',
+            marginBottom: 10,
           }}
         >
-          Dynasty Archive {room.seasonYear}
-        </span>
+          <Trophy size={13} />
+          YEAR {room.seasonYear} · DYNASTY ARCHIVE
+        </div>
+        <h1
+          style={{
+            margin: 0,
+            fontFamily: "'Cinzel', serif",
+            fontSize: 'clamp(26px, 4vw, 42px)',
+            fontWeight: 800,
+            letterSpacing: '0.07em',
+            background: 'linear-gradient(180deg, #fff5dc 0%, #c8aa6e 70%, #8c6b2f 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+          }}
+        >
+          YEAR {room.seasonYear} HALL OF FAME &amp; RECAP
+        </h1>
       </div>
 
       {/* GOLDEN ROAD BANNER */}
       {goldenRoadTeam && (
         <div
+          className="hex-card"
           style={{
-            ...panelStyle,
-            padding: '24px 26px',
-            marginBottom: 24,
-            borderColor: '#C89B3C',
+            ...cardStyle,
+            padding: '26px 24px',
+            marginBottom: 26,
+            textAlign: 'center',
+            border: '2px solid #facc15',
             background:
-              'linear-gradient(135deg, rgba(200, 155, 60, 0.14) 0%, #111824 58%)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 20,
+              'radial-gradient(ellipse at center, rgba(250, 204, 21, 0.24) 0%, rgba(161, 98, 7, 0.18) 45%, rgba(8, 15, 28, 0.98) 100%)',
+            boxShadow: '0 0 42px rgba(250, 204, 21, 0.28)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              color: '#fef08a',
+              fontSize: 12,
+              fontWeight: 900,
+              letterSpacing: '0.2em',
+              marginBottom: 10,
+            }}
+          >
+            <Sparkles size={16} />
+            SPRING · MSI · SUMMER · WORLDS
+            <Sparkles size={16} />
+          </div>
+          <div
+            style={{
+              fontFamily: "'Cinzel', serif",
+              fontSize: 'clamp(26px, 4vw, 40px)',
+              fontWeight: 900,
+              color: '#facc15',
+              letterSpacing: '0.1em',
+              textShadow: '0 0 24px rgba(250, 204, 21, 0.45)',
+              marginBottom: 14,
+            }}
+          >
+            GOLDEN ROAD ACHIEVED
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
             <TeamBadge
               logo={goldenRoadTeam.logo}
               tag={goldenRoadTeam.tag}
               teamName={goldenRoadTeam.name}
               useOfficialLogo={!goldenRoadTeam.isHuman}
-              size={58}
+              size={56}
             />
-            <div>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  color: '#E5B95C',
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 28,
-                  fontWeight: 800,
-                  lineHeight: 1.05,
-                }}
-              >
-                <Crown size={22} strokeWidth={1.75} color="#C89B3C" />
-                <span>Golden Road Achieved</span>
-              </div>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 22,
-                  fontWeight: 700,
-                  color: '#F1F5FA',
-                  marginTop: 4,
-                }}
-              >
+            <div style={{ textAlign: 'left' }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 22, fontWeight: 800, color: '#fffbeb' }}>
                 {goldenRoadTeam.name} [{goldenRoadTeam.tag}]
               </div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                  marginTop: 4,
-                  fontSize: 12.5,
-                  color: '#97A9C2',
-                }}
-              >
-                {goldenRoadTeam.ownerName && <span>Managed by {goldenRoadTeam.ownerName}</span>}
-                <span
-                  style={{
-                    fontFamily: FONT_MONO,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    fontVariantNumeric: 'tabular-nums',
-                    color: '#E5B95C',
-                  }}
-                >
-                  {goldenRoadTeam.rating.totalOvr} OVR
-                </span>
-                <span>Undisputed Dynasty</span>
+              <div style={{ fontSize: 13, color: '#fde68a' }}>
+                {goldenRoadTeam.ownerName ? `Managed by ${goldenRoadTeam.ownerName} · ` : ''}
+                {goldenRoadTeam.rating.totalOvr} Total OVR · Undisputed Dynasty
               </div>
             </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {['Spring', 'MSI', 'Summer', 'Worlds'].map((stage) => (
-              <span
-                key={stage}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 6,
-                  background: 'rgba(200, 155, 60, 0.14)',
-                  border: '1px solid rgba(200, 155, 60, 0.4)',
-                  color: '#E5B95C',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                }}
-              >
-                {stage}
-              </span>
-            ))}
           </div>
         </div>
       )}
@@ -285,16 +203,13 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
           return (
             <div
               key={slot.label}
+              className="hex-card"
               style={{
-                ...panelStyle,
+                ...cardStyle,
                 padding: 20,
                 textAlign: 'center',
-                borderColor: slot.isWorlds
-                  ? 'rgba(200, 155, 60, 0.55)'
-                  : 'rgba(200, 155, 60, 0.28)',
-                background: slot.isWorlds
-                  ? 'linear-gradient(180deg, rgba(200, 155, 60, 0.12) 0%, #111824 62%)'
-                  : '#111824',
+                borderColor: `${slot.accent}88`,
+                background: `radial-gradient(circle at top, ${slot.accent}22 0%, rgba(9, 17, 32, 0.97) 68%)`,
               }}
             >
               <div
@@ -302,14 +217,15 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: slot.isWorlds ? '#E5B95C' : '#C89B3C',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  letterSpacing: '0.12em',
+                  color: slot.accent,
                   marginBottom: 14,
                 }}
               >
-                <Trophy size={14} strokeWidth={1.75} color="#C89B3C" />
-                <span>{slot.label}</span>
+                <Trophy size={14} />
+                {slot.label}
               </div>
 
               {team ? (
@@ -319,78 +235,43 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                     tag={team.tag}
                     teamName={team.name}
                     useOfficialLogo={!team.isHuman}
-                    size={60}
+                    size={64}
                   />
                   <div>
                     <div
                       style={{
-                        fontFamily: FONT_DISPLAY,
-                        fontSize: 22,
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 18,
                         fontWeight: 800,
-                        color: '#F1F5FA',
-                        lineHeight: 1.1,
+                        color: '#f0e6d2',
                       }}
                     >
                       {team.name}
                     </div>
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        marginTop: 6,
-                        fontSize: 12,
-                        color: '#97A9C2',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 11,
-                          padding: '1px 6px',
-                          borderRadius: 4,
-                          background: '#182232',
-                          color: '#97A9C2',
-                        }}
-                      >
-                        {team.region}
-                      </span>
-                      <span
-                        style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: slot.isWorlds ? '#E5B95C' : '#F1F5FA',
-                        }}
-                      >
-                        {team.rating.totalOvr} OVR
-                      </span>
-                      {team.ownerName && <span>{team.ownerName}</span>}
+                    <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
+                      {team.region} · <strong style={{ color: slot.accent }}>{team.rating.totalOvr} OVR</strong>
+                      {team.ownerName ? ` · ${team.ownerName}` : ''}
                     </div>
                     {isMine && (
-                      <div style={{ marginTop: 8 }}>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            color: '#F1F5FA',
-                            background: '#1D7AFC',
-                            padding: '2px 8px',
-                            borderRadius: 5,
-                          }}
-                        >
-                          Your Trophy
-                        </span>
-                      </div>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          marginTop: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          color: '#04121e',
+                          background: '#0ac8b9',
+                          padding: '2px 8px',
+                          borderRadius: 4,
+                        }}
+                      >
+                        YOUR TROPHY
+                      </span>
                     )}
                   </div>
                 </div>
               ) : (
-                <div style={{ color: '#7689A3', fontSize: 13, padding: '20px 0' }}>TBD</div>
+                <div style={{ color: '#64748b', fontSize: 13, padding: '20px 0' }}>TBD</div>
               )}
             </div>
           );
@@ -407,19 +288,19 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
         }}
       >
         {/* Season MVP & Worlds MVP Spotlight Cards */}
-        <div style={{ ...panelStyle, padding: 20 }}>
+        <div className="hex-card" style={{ ...cardStyle, padding: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <Award size={19} strokeWidth={1.75} color="#C89B3C" />
+            <Award size={20} color="#facc15" />
             <h2
               style={{
                 margin: 0,
-                fontFamily: FONT_DISPLAY,
-                fontSize: 22,
-                fontWeight: 800,
-                color: '#F1F5FA',
+                fontFamily: "'Cinzel', serif",
+                fontSize: 17,
+                color: '#f0e6d2',
+                letterSpacing: '0.06em',
               }}
             >
-              MVP Spotlights
+              MVP SPOTLIGHTS
             </h2>
           </div>
 
@@ -431,43 +312,22 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 8,
                     marginBottom: 6,
                   }}
                 >
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: '#4595FF',
-                    }}
-                  >
-                    <Award size={13} strokeWidth={1.75} />
-                    <span>Season MVP</span>
-                    <span style={{ color: '#97A9C2', fontWeight: 500 }}>{seasonMvp.teamName}</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', color: '#38bdf8' }}>
+                    ★ SEASON MVP · {seasonMvp.teamName}
                   </span>
-                  <span
-                    style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 11.5,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: '#97A9C2',
-                    }}
-                  >
-                    {seasonMvp.points} pts
-                  </span>
+                  <span style={{ fontSize: 11, color: '#94a3b8' }}>{seasonMvp.points} MVP pts</span>
                 </div>
                 <PlayerCard
                   player={seasonMvp.player}
                   selected
-                  subtitle={`Season MVP — ${seasonMvp.teamName}`}
+                  subtitle={`Season MVP · ${seasonMvp.teamName}`}
                 />
               </div>
             ) : (
-              <div style={{ fontSize: 13, color: '#7689A3' }}>Season MVP not recorded.</div>
+              <div style={{ fontSize: 13, color: '#64748b' }}>Season MVP not recorded.</div>
             )}
 
             {worldsMvp ? (
@@ -477,61 +337,40 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 8,
                     marginBottom: 6,
                   }}
                 >
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: '#E5B95C',
-                    }}
-                  >
-                    <Trophy size={13} strokeWidth={1.75} color="#C89B3C" />
-                    <span>Worlds Finals MVP</span>
-                    <span style={{ color: '#97A9C2', fontWeight: 500 }}>{worldsMvp.teamName}</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', color: '#facc15' }}>
+                    ★ WORLDS FINALS MVP · {worldsMvp.teamName}
                   </span>
-                  <span
-                    style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 11.5,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: '#97A9C2',
-                    }}
-                  >
-                    {worldsMvp.points} pts
-                  </span>
+                  <span style={{ fontSize: 11, color: '#94a3b8' }}>{worldsMvp.points} pts</span>
                 </div>
                 <PlayerCard
                   player={worldsMvp.player}
                   selected
-                  subtitle={`Worlds MVP — ${worldsMvp.teamName}`}
+                  subtitle={`Worlds MVP · ${worldsMvp.teamName}`}
                 />
               </div>
             ) : (
-              <div style={{ fontSize: 13, color: '#7689A3' }}>Worlds MVP not recorded.</div>
+              <div style={{ fontSize: 13, color: '#64748b' }}>Worlds MVP not recorded.</div>
             )}
           </div>
         </div>
 
         {/* Friend vs Friend Head-to-Head Rivalry Board */}
-        <div style={{ ...panelStyle, padding: 20 }}>
+        <div className="hex-card" style={{ ...cardStyle, padding: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <Swords size={19} strokeWidth={1.75} color="#1D7AFC" />
+            <Swords size={20} color="#0ac8b9" />
             <h2
               style={{
                 margin: 0,
-                fontFamily: FONT_DISPLAY,
-                fontSize: 22,
-                fontWeight: 800,
-                color: '#F1F5FA',
+                fontFamily: "'Cinzel', serif",
+                fontSize: 17,
+                color: '#f0e6d2',
+                letterSpacing: '0.06em',
               }}
             >
-              Head-to-Head Rivalries
+              FRIEND HEAD-TO-HEAD RIVALRIES
             </h2>
           </div>
 
@@ -539,24 +378,25 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
             <div
               style={{
                 padding: '28px 18px',
-                borderRadius: 8,
-                background: '#182232',
-                color: '#97A9C2',
+                borderRadius: 10,
+                background: 'rgba(6, 13, 24, 0.72)',
+                border: '1px dashed rgba(200, 170, 110, 0.25)',
+                color: '#94a3b8',
                 fontSize: 13,
                 textAlign: 'center',
                 lineHeight: 1.6,
               }}
             >
-              Solo Season complete. Invite 1–3 friends in the lobby next season to track full-season
+              Solo Season complete! Invite 1–3 friends in the lobby next season to track full-season
               Friend vs Friend series &amp; game rivalries.
             </div>
           ) : friendH2H.length === 0 ? (
             <div
               style={{
                 padding: '24px 16px',
-                borderRadius: 8,
-                background: '#182232',
-                color: '#97A9C2',
+                borderRadius: 10,
+                background: 'rgba(6, 13, 24, 0.72)',
+                color: '#94a3b8',
                 fontSize: 13,
                 textAlign: 'center',
               }}
@@ -564,7 +404,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
               No head-to-head friend matches recorded this season.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {friendH2H.map((rec) => {
                 const teamA = room.teams[rec.teamAId];
                 const teamB = room.teams[rec.teamBId];
@@ -576,8 +416,9 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                     key={`${rec.teamAId}-${rec.teamBId}`}
                     style={{
                       padding: '14px 16px',
-                      borderRadius: 8,
-                      background: '#182232',
+                      borderRadius: 10,
+                      background: 'rgba(6, 13, 24, 0.82)',
+                      border: '1px solid rgba(200, 170, 110, 0.3)',
                     }}
                   >
                     <div
@@ -594,15 +435,14 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                           tag={teamA.tag}
                           teamName={teamA.name}
                           useOfficialLogo={!teamA.isHuman}
-                          size={34}
+                          size={36}
                         />
                         <div style={{ minWidth: 0 }}>
                           <div
                             style={{
-                              fontFamily: FONT_DISPLAY,
-                              fontWeight: 700,
-                              fontSize: 17,
-                              color: aLeads ? '#4595FF' : '#F1F5FA',
+                              fontWeight: 800,
+                              fontSize: 14,
+                              color: aLeads ? '#facc15' : '#f0e6d2',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -610,7 +450,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                           >
                             {teamA.name}
                           </div>
-                          <div style={{ fontSize: 11, color: '#7689A3' }}>
+                          <div style={{ fontSize: 11, color: '#94a3b8' }}>
                             {teamA.ownerName || teamA.tag}
                           </div>
                         </div>
@@ -619,35 +459,26 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                       <div style={{ textAlign: 'center' }}>
                         <div
                           style={{
-                            fontFamily: FONT_MONO,
-                            fontSize: 22,
-                            fontWeight: 700,
-                            fontVariantNumeric: 'tabular-nums',
-                            lineHeight: 1.1,
-                            color: '#F1F5FA',
+                            fontFamily: "'Bebas Neue', sans-serif",
+                            fontSize: 28,
+                            lineHeight: 1,
+                            letterSpacing: '0.08em',
+                            color: '#f0e6d2',
                           }}
                         >
-                          <span style={{ color: aLeads ? '#22C58B' : '#F1F5FA' }}>
+                          <span style={{ color: aLeads ? '#4ade80' : '#f0e6d2' }}>
                             {rec.seriesWinsA}
                           </span>
-                          <span style={{ color: '#7689A3', margin: '0 6px' }}>-</span>
-                          <span style={{ color: bLeads ? '#22C58B' : '#F1F5FA' }}>
+                          <span style={{ color: '#64748b', margin: '0 6px' }}>-</span>
+                          <span style={{ color: bLeads ? '#4ade80' : '#f0e6d2' }}>
                             {rec.seriesWinsB}
                           </span>
                         </div>
-                        <div style={{ fontSize: 10.5, fontWeight: 600, color: '#7689A3', marginTop: 2 }}>
-                          Series W–L
+                        <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', letterSpacing: '0.08em' }}>
+                          SERIES W–L
                         </div>
-                        <div
-                          style={{
-                            fontFamily: FONT_MONO,
-                            fontSize: 11,
-                            fontVariantNumeric: 'tabular-nums',
-                            color: '#97A9C2',
-                            marginTop: 2,
-                          }}
-                        >
-                          Games {rec.gameWinsA}–{rec.gameWinsB}
+                        <div style={{ fontSize: 11, color: '#0ac8b9', marginTop: 2 }}>
+                          Games: {rec.gameWinsA} – {rec.gameWinsB}
                         </div>
                       </div>
 
@@ -663,10 +494,9 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                         <div style={{ minWidth: 0, textAlign: 'right' }}>
                           <div
                             style={{
-                              fontFamily: FONT_DISPLAY,
-                              fontWeight: 700,
-                              fontSize: 17,
-                              color: bLeads ? '#FF6B70' : '#F1F5FA',
+                              fontWeight: 800,
+                              fontSize: 14,
+                              color: bLeads ? '#facc15' : '#f0e6d2',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -674,7 +504,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                           >
                             {teamB.name}
                           </div>
-                          <div style={{ fontSize: 11, color: '#7689A3' }}>
+                          <div style={{ fontSize: 11, color: '#94a3b8' }}>
                             {teamB.ownerName || teamB.tag}
                           </div>
                         </div>
@@ -683,7 +513,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                           tag={teamB.tag}
                           teamName={teamB.name}
                           useOfficialLogo={!teamB.isHuman}
-                          size={34}
+                          size={36}
                         />
                       </div>
                     </div>
@@ -699,17 +529,17 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
       {yearAllPro.length > 0 && (
         <div style={{ marginBottom: 28 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-            <Award size={19} strokeWidth={1.75} color="#C89B3C" />
+            <Award size={18} color="#facc15" />
             <h2
               style={{
                 margin: 0,
-                fontFamily: FONT_DISPLAY,
-                fontSize: 24,
-                fontWeight: 800,
-                color: '#F1F5FA',
+                fontFamily: "'Cinzel', serif",
+                fontSize: 18,
+                color: '#f0e6d2',
+                letterSpacing: '0.06em',
               }}
             >
-              Year {room.seasonYear} All-Pro 1st Team
+              YEAR {room.seasonYear} ALL-PRO 1ST TEAM AWARDS
             </h2>
           </div>
 
@@ -722,14 +552,16 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
           >
             {yearAllPro.map((allPro) => {
               const isSummer = allPro.split === 'SUMMER';
-              const accent = isSummer ? '#C89B3C' : '#1D7AFC';
-              const accentHi = isSummer ? '#E5B95C' : '#4595FF';
+              const accent = isSummer ? '#fb923c' : '#38bdf8';
               return (
                 <div
                   key={`${allPro.seasonYear}-${allPro.split}`}
+                  className="hex-card"
                   style={{
-                    ...panelStyle,
+                    ...cardStyle,
                     padding: 18,
+                    borderColor: `${accent}66`,
+                    background: `radial-gradient(circle at top right, ${accent}18 0%, rgba(8, 15, 28, 0.97) 65%)`,
                   }}
                 >
                   <div
@@ -737,36 +569,22 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      paddingBottom: 10,
                       marginBottom: 12,
-                      borderBottom: '1px solid #1E2A3B',
                     }}
                   >
                     <span
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 7,
-                        fontFamily: FONT_DISPLAY,
-                        fontSize: 19,
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 15,
                         fontWeight: 800,
-                        color: accentHi,
+                        color: accent,
+                        letterSpacing: '0.07em',
                       }}
                     >
-                      <Award size={15} strokeWidth={1.75} color={accent} />
-                      <span>
-                        {isSummer ? 'Summer' : 'Spring'} All-Pro 1st Team
-                      </span>
+                      ★ {allPro.split} ALL-PRO 1ST TEAM
                     </span>
-                    <span
-                      style={{
-                        fontFamily: FONT_MONO,
-                        fontSize: 11.5,
-                        fontVariantNumeric: 'tabular-nums',
-                        color: '#97A9C2',
-                      }}
-                    >
-                      {room.settings.homeLeague} {allPro.seasonYear}
+                    <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>
+                      {room.settings.homeLeague} · Year {allPro.seasonYear}
                     </span>
                   </div>
 
@@ -784,21 +602,22 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                             gap: 10,
                             padding: '8px 11px',
                             borderRadius: 8,
-                            background: '#182232',
+                            background: 'rgba(6, 13, 24, 0.8)',
+                            border: '1px solid rgba(200, 170, 110, 0.22)',
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                             <span
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 10.5,
-                                fontWeight: 700,
-                                color: accentHi,
-                                background: '#111824',
-                                border: '1px solid #28374E',
+                                fontSize: 10,
+                                fontWeight: 900,
+                                letterSpacing: '0.08em',
+                                color: accent,
+                                background: `${accent}20`,
+                                border: `1px solid ${accent}55`,
                                 padding: '2px 6px',
                                 borderRadius: 5,
-                                minWidth: 36,
+                                minWidth: 34,
                                 textAlign: 'center',
                                 flexShrink: 0,
                               }}
@@ -808,38 +627,21 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                             <div style={{ minWidth: 0 }}>
                               <div
                                 style={{
-                                  display: 'flex',
-                                  alignItems: 'baseline',
-                                  gap: 6,
-                                  minWidth: 0,
+                                  fontWeight: 800,
+                                  fontSize: 13,
+                                  color: '#f0e6d2',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
                                 }}
                               >
-                                <span
-                                  style={{
-                                    fontFamily: FONT_DISPLAY,
-                                    fontWeight: 700,
-                                    fontSize: 16,
-                                    color: '#F1F5FA',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                  }}
-                                >
-                                  {entry.player.ign}
-                                </span>
-                                <span
-                                  style={{
-                                    fontFamily: FONT_MONO,
-                                    fontSize: 11,
-                                    color: '#7689A3',
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  {entry.player.year} {entry.player.teamShort}
+                                {entry.player.ign}{' '}
+                                <span style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8' }}>
+                                  ({entry.player.year} {entry.player.teamShort})
                                 </span>
                               </div>
-                              <div style={{ fontSize: 11.5, color: '#97A9C2' }}>
-                                {ROLE_LABELS[role]} — {entry.teamName} [{entry.teamTag}]
+                              <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                                {ROLE_LABELS[role]} · {entry.teamName} [{entry.teamTag}]
                               </div>
                             </div>
                           </div>
@@ -847,24 +649,15 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                           <div style={{ textAlign: 'right', flexShrink: 0 }}>
                             <div
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 17,
-                                fontWeight: 700,
-                                fontVariantNumeric: 'tabular-nums',
-                                lineHeight: 1.1,
-                                color: '#E5B95C',
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: 20,
+                                lineHeight: 1,
+                                color: '#facc15',
                               }}
                             >
                               {entry.player.rating}
                             </div>
-                            <div
-                              style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 10.5,
-                                fontVariantNumeric: 'tabular-nums',
-                                color: '#7689A3',
-                              }}
-                            >
+                            <div style={{ fontSize: 10, color: '#64748b' }}>
                               {entry.mvpPoints} pts
                             </div>
                           </div>
@@ -882,17 +675,17 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
       {/* FINAL HUMAN ROSTERS SHOWCASE */}
       <div style={{ marginBottom: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <Crown size={19} strokeWidth={1.75} color="#C89B3C" />
+          <Crown size={18} color="#c8aa6e" />
           <h2
             style={{
               margin: 0,
-              fontFamily: FONT_DISPLAY,
-              fontSize: 24,
-              fontWeight: 800,
-              color: '#F1F5FA',
+              fontFamily: "'Cinzel', serif",
+              fontSize: 18,
+              color: '#f0e6d2',
+              letterSpacing: '0.06em',
             }}
           >
-            Final Manager Rosters
+            FINAL MANAGER ROSTERS
           </h2>
         </div>
 
@@ -908,10 +701,11 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
             return (
               <div
                 key={team.id}
+                className="hex-card"
                 style={{
-                  ...panelStyle,
+                  ...cardStyle,
                   padding: 18,
-                  borderColor: isMine ? 'rgba(29, 122, 252, 0.55)' : '#1E2A3B',
+                  borderColor: isMine ? 'rgba(10, 200, 185, 0.6)' : 'rgba(200, 170, 110, 0.35)',
                 }}
               >
                 <div
@@ -934,44 +728,34 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                     <div style={{ minWidth: 0 }}>
                       <div
                         style={{
-                          fontFamily: FONT_DISPLAY,
+                          fontFamily: "'Cinzel', serif",
                           fontWeight: 800,
-                          fontSize: 20,
-                          color: '#F1F5FA',
+                          fontSize: 16,
+                          color: '#f0e6d2',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
-                          lineHeight: 1.1,
                         }}
                       >
                         {team.name}
                       </div>
-                      <div style={{ fontSize: 12, color: '#97A9C2', marginTop: 2 }}>
-                        {team.ownerName || 'Manager'} [{team.tag}]
+                      <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                        {team.ownerName || 'Manager'} · [{team.tag}]
                       </div>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div
                       style={{
-                        fontFamily: FONT_MONO,
-                        fontSize: 20,
-                        fontWeight: 700,
-                        fontVariantNumeric: 'tabular-nums',
-                        lineHeight: 1.1,
-                        color: '#4595FF',
+                        fontFamily: "'Bebas Neue', sans-serif",
+                        fontSize: 26,
+                        lineHeight: 1,
+                        color: '#facc15',
                       }}
                     >
                       {team.rating.totalOvr} OVR
                     </div>
-                    <div
-                      style={{
-                        fontFamily: FONT_MONO,
-                        fontSize: 11,
-                        fontVariantNumeric: 'tabular-nums',
-                        color: '#22C58B',
-                      }}
-                    >
+                    <div style={{ fontSize: 10, color: '#0ac8b9' }}>
                       +{team.rating.synergyBonus.toFixed(1)} Syn
                     </div>
                   </div>
@@ -992,40 +776,36 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                     >
                       <span
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
+                          fontSize: 11,
+                          fontWeight: 800,
                           padding: '3px 9px',
-                          borderRadius: 6,
-                          background: 'rgba(34, 197, 139, 0.12)',
-                          border: '1px solid rgba(34, 197, 139, 0.35)',
-                          color: '#22C58B',
+                          borderRadius: 999,
+                          background: 'rgba(16, 185, 129, 0.15)',
+                          border: '1px solid rgba(52, 211, 153, 0.45)',
+                          color: '#6ee7b7',
                         }}
                       >
-                        Budget ${team.budget.toFixed(1)}M
+                        Budget: ${team.budget.toFixed(1)}M
                       </span>
                       <span
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          fontVariantNumeric: 'tabular-nums',
+                          fontSize: 11,
+                          fontWeight: 800,
                           padding: '3px 9px',
-                          borderRadius: 6,
-                          background: 'rgba(200, 155, 60, 0.12)',
-                          border: '1px solid rgba(200, 155, 60, 0.35)',
-                          color: '#E5B95C',
+                          borderRadius: 999,
+                          background: 'rgba(200, 170, 110, 0.14)',
+                          border: '1px solid rgba(200, 170, 110, 0.45)',
+                          color: '#f5dfa4',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
-                        title={`Worlds: ${dt.worlds}, MSI: ${dt.msi}, Summer: ${dt.summer}, Spring: ${dt.spring}, Golden Roads: ${dt.goldenRoads}`}
+                        title={`Worlds: ${dt.worlds} · MSI: ${dt.msi} · Summer: ${dt.summer} · Spring: ${dt.spring} · Golden Roads: ${dt.goldenRoads}`}
                       >
-                        <Crown size={11} strokeWidth={1.75} />
-                        Career Titles {careerTotal}
+                        <Crown size={11} />
+                        Dynasty Career Titles: {careerTotal}
                         {dt.worlds > 0 ? ` (${dt.worlds}W)` : ''}
-                        {dt.goldenRoads > 0 ? ` (${dt.goldenRoads} GR)` : ''}
+                        {dt.goldenRoads > 0 ? ` · ${dt.goldenRoads}★ GR` : ''}
                       </span>
                     </div>
                   );
@@ -1046,15 +826,15 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                         title={team.coach.perkLabel}
                         style={{
                           fontSize: 11,
-                          fontWeight: 600,
+                          fontWeight: 700,
                           padding: '3px 9px',
-                          borderRadius: 6,
-                          background: '#182232',
-                          border: '1px solid #28374E',
-                          color: '#97A9C2',
+                          borderRadius: 999,
+                          background: 'rgba(10, 200, 185, 0.12)',
+                          border: '1px solid rgba(10, 200, 185, 0.42)',
+                          color: '#5eead4',
                         }}
                       >
-                        Coach: {team.coach.name} ({team.coach.perkLabel})
+                        Coach: {team.coach.name} · {team.coach.perkLabel}
                       </span>
                     )}
                     {team.sponsor && (
@@ -1062,30 +842,30 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                         title={`${team.sponsor.goalLabel} (+$${team.sponsor.payoutM}M)`}
                         style={{
                           fontSize: 11,
-                          fontWeight: 600,
+                          fontWeight: 800,
                           padding: '3px 9px',
-                          borderRadius: 6,
+                          borderRadius: 999,
                           background:
                             team.sponsor.status === 'PAID'
-                              ? 'rgba(34, 197, 139, 0.12)'
+                              ? 'rgba(16, 185, 129, 0.18)'
                               : team.sponsor.status === 'FAILED'
-                                ? 'rgba(229, 72, 77, 0.12)'
-                                : 'rgba(200, 155, 60, 0.12)',
+                                ? 'rgba(239, 68, 68, 0.18)'
+                                : 'rgba(250, 204, 21, 0.15)',
                           border:
                             team.sponsor.status === 'PAID'
-                              ? '1px solid rgba(34, 197, 139, 0.35)'
+                              ? '1px solid rgba(52, 211, 153, 0.55)'
                               : team.sponsor.status === 'FAILED'
-                                ? '1px solid rgba(229, 72, 77, 0.38)'
-                                : '1px solid rgba(200, 155, 60, 0.35)',
+                                ? '1px solid rgba(248, 113, 113, 0.55)'
+                                : '1px solid rgba(250, 204, 21, 0.45)',
                           color:
                             team.sponsor.status === 'PAID'
-                              ? '#22C58B'
+                              ? '#6ee7b7'
                               : team.sponsor.status === 'FAILED'
-                                ? '#FF6B70'
-                                : '#E5B95C',
+                                ? '#fca5a5'
+                                : '#fef08a',
                         }}
                       >
-                        Sponsor: {team.sponsor.name} — {team.sponsor.status}
+                        Sponsor: {team.sponsor.name} · {team.sponsor.status}
                         {team.sponsor.status === 'PAID' ? ` (+$${team.sponsor.payoutM}M)` : ''}
                       </span>
                     )}
@@ -1099,25 +879,23 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                       <span
                         key={`${title}-${idx}`}
                         style={{
-                          fontSize: 11,
-                          fontWeight: 700,
+                          fontSize: 10,
+                          fontWeight: 800,
                           padding: '3px 8px',
-                          borderRadius: 6,
-                          background: 'rgba(200, 155, 60, 0.14)',
-                          border: '1px solid rgba(200, 155, 60, 0.4)',
-                          color: '#E5B95C',
+                          borderRadius: 999,
+                          background: 'rgba(250, 204, 21, 0.16)',
+                          border: '1px solid rgba(250, 204, 21, 0.45)',
+                          color: '#fde047',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 4,
                         }}
                       >
-                        <Trophy size={11} strokeWidth={1.75} /> {title}
+                        <Trophy size={10} /> {title}
                       </span>
                     ))
                   ) : (
-                    <span style={{ fontSize: 11.5, color: '#7689A3' }}>
-                      No major trophies this season
-                    </span>
+                    <span style={{ fontSize: 11, color: '#64748b' }}>No major trophies this season</span>
                   )}
                 </div>
 
@@ -1143,7 +921,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
               flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 12,
+              gap: 14,
             }}
           >
             <button
@@ -1151,25 +929,27 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
               disabled={busy}
               onClick={handleStartOffseason}
               style={{
-                padding: '13px 28px',
-                borderRadius: 8,
-                border: '1px solid #4595FF',
-                background: '#1D7AFC',
-                color: '#F1F5FA',
-                fontFamily: FONT_BODY,
-                fontWeight: 700,
-                fontSize: 14.5,
+                padding: '15px 32px',
+                borderRadius: 10,
+                border: '1.5px solid #fef08a',
+                background: 'linear-gradient(135deg, #facc15 0%, #c8aa6e 58%, #9b7939 100%)',
+                color: '#09111f',
+                fontFamily: "'Cinzel', serif",
+                fontWeight: 900,
+                fontSize: 15,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
                 cursor: busy ? 'not-allowed' : 'pointer',
-                opacity: busy ? 0.6 : 1,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 9,
+                gap: 10,
+                boxShadow: '0 0 34px rgba(250, 204, 21, 0.42)',
               }}
             >
-              <Sparkles size={16} strokeWidth={1.75} />
+              <Sparkles size={18} />
               {busy
                 ? 'Launching Offseason...'
-                : `Continue to Year ${room.seasonYear + 1} Offseason`}
+                : `Continue to Year ${room.seasonYear + 1} Offseason (Dynasty)`}
             </button>
 
             <button
@@ -1177,21 +957,21 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
               disabled={busy}
               onClick={handleNewSeason}
               style={{
-                padding: '13px 20px',
-                borderRadius: 8,
-                border: '1px solid #28374E',
-                background: '#182232',
-                color: '#97A9C2',
-                fontFamily: FONT_BODY,
-                fontWeight: 600,
-                fontSize: 13.5,
+                padding: '13px 22px',
+                borderRadius: 10,
+                border: '1px solid rgba(148, 163, 184, 0.4)',
+                background: 'rgba(15, 23, 42, 0.55)',
+                color: '#cbd5e1',
+                fontWeight: 700,
+                fontSize: 13,
+                letterSpacing: '0.05em',
                 cursor: busy ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
               }}
             >
-              <RotateCcw size={14} strokeWidth={1.75} />
+              <RotateCcw size={15} />
               Full Reset to Lobby
             </button>
           </div>
@@ -1200,10 +980,10 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
             style={{
               display: 'inline-block',
               padding: '12px 24px',
-              borderRadius: 8,
-              background: '#111824',
-              border: '1px solid #1E2A3B',
-              color: '#97A9C2',
+              borderRadius: 10,
+              background: 'rgba(10, 200, 185, 0.1)',
+              border: '1px solid rgba(10, 200, 185, 0.35)',
+              color: '#99f6e4',
               fontSize: 13,
               fontWeight: 600,
             }}

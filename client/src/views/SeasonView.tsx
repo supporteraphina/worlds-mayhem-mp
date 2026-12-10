@@ -1,22 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Award,
-  BarChart3,
-  Check,
   ChevronRight,
-  ChevronUp,
   FastForward,
   Flame,
   Globe,
   Play,
   RotateCcw,
-  Shield,
   Sparkles,
   Swords,
   Trophy,
   Tv,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   CompetitorTeam,
@@ -41,15 +35,11 @@ interface SeasonViewProps {
   onReplayMatch: (matchId: string) => void;
 }
 
-const FONT_DISPLAY = "'Barlow Condensed', system-ui, sans-serif";
-const FONT_BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
-const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
-
-const panelStyle: React.CSSProperties = {
-  background: '#111824',
-  border: '1px solid #1E2A3B',
-  borderRadius: 10,
-  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.32)',
+const cardStyle: React.CSSProperties = {
+  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
+  border: '1px solid rgba(200, 170, 110, 0.34)',
+  borderRadius: 12,
+  boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
 };
 
 const CALENDAR_STAGES: Array<{ id: string; label: string; phases: GamePhase[] }> = [
@@ -68,13 +58,13 @@ const CALENDAR_STAGES: Array<{ id: string; label: string; phases: GamePhase[] }>
 ];
 
 const REGION_BADGE_COLORS: Record<string, string> = {
-  LEC: '#22C58B',
-  LCK: '#4595FF',
-  LPL: '#FF6B70',
-  LCS: '#E5B95C',
-  PCS: '#C084FC',
-  VCS: '#FB923C',
-  WILDCARD: '#97A9C2',
+  LEC: '#0ac8b9',
+  LCK: '#60a5fa',
+  LPL: '#f87171',
+  LCS: '#facc15',
+  PCS: '#c084fc',
+  VCS: '#fb923c',
+  WILDCARD: '#94a3b8',
 };
 
 function getCalendarIndex(phase: GamePhase): number {
@@ -83,9 +73,9 @@ function getCalendarIndex(phase: GamePhase): number {
 }
 
 function formatStreak(streak: number): { text: string; color: string } {
-  if (streak > 0) return { text: `W${streak}`, color: '#22C58B' };
-  if (streak < 0) return { text: `L${Math.abs(streak)}`, color: '#E5484D' };
-  return { text: '—', color: '#7689A3' };
+  if (streak > 0) return { text: `W${streak}`, color: '#4ade80' };
+  if (streak < 0) return { text: `L${Math.abs(streak)}`, color: '#f87171' };
+  return { text: '—', color: '#64748b' };
 }
 
 function getFormBonus(team: CompetitorTeam): number {
@@ -123,11 +113,6 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         ? room.summer
         : null;
 
-  // Scroll to top when phase changes
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [room.phase]);
-
   // Auto-follow current round when split advances
   useEffect(() => {
     if (activeSplit && (room.phase === 'SPRING_REGULAR' || room.phase === 'SUMMER_REGULAR')) {
@@ -153,9 +138,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         );
         const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
         return {
-          title: `${league} Spring Split`,
-          badge: `Round ${curRound} / ${split?.totalRounds ?? 7}`,
-          subtitle: 'Single Round Robin (Bo1) — Top 4 teams qualify for Spring Playoffs',
+          title: `${league} SPRING SPLIT · ROUND ${curRound} / ${split?.totalRounds ?? 7}`,
+          subtitle: 'Single Round Robin (Bo1) · Top 4 teams qualify for Spring Playoffs',
           canAdvance: allDone,
           advanceLabel: 'Advance to Spring Playoffs',
           simRoundLabel: `Sim Round ${curRound}`,
@@ -166,9 +150,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'SPRING_PLAYOFFS': {
         const finalsDone = room.spring?.playoffs.finals?.status === 'COMPLETED';
         return {
-          title: `${league} Spring Playoffs`,
-          badge: 'Top 4 Bo5',
-          subtitle: 'Top 2 teams qualify for the Mid-Season Invitational (MSI)',
+          title: `${league} SPRING PLAYOFFS · TOP 4 Bo5`,
+          subtitle: 'Top 2 teams qualify for the Mid-Season Invitational (MSI)!',
           canAdvance: Boolean(finalsDone),
           advanceLabel: 'Proceed to MSI',
           simRoundLabel: 'Sim Round',
@@ -180,16 +163,15 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         const finalsDone = room.msi?.finals?.status === 'COMPLETED';
         const subStage =
           room.msi?.finals && room.msi.finals.status !== 'COMPLETED'
-            ? 'Grand Finals'
+            ? 'GRAND FINALS'
             : room.msi && room.msi.semifinals.some((m) => m.status !== 'COMPLETED')
-              ? 'Semifinals'
+              ? 'SEMIFINALS'
               : finalsDone
-                ? 'Champion Crowned'
-                : 'Quarterfinals';
+                ? 'CHAMPION CROWNED'
+                : 'QUARTERFINALS';
         return {
-          title: `Mid-Season Invitational — ${subStage}`,
-          badge: `Year ${room.seasonYear}`,
-          subtitle: `8-Team International Bo5 Bracket — Top 2 from ${room.settings.homeLeague} vs 6 Global Contenders`,
+          title: `MSI · YEAR ${room.seasonYear} · ${subStage}`,
+          subtitle: `8-Team International Bo5 Bracket · Top 2 from ${room.settings.homeLeague} vs 6 Global Contenders`,
           canAdvance: Boolean(finalsDone),
           advanceLabel: 'Proceed to Pre-Summer Bidding War',
           simRoundLabel: 'Sim Round',
@@ -204,9 +186,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         );
         const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
         return {
-          title: `${league} Summer Split`,
-          badge: `Round ${curRound} / ${split?.totalRounds ?? 7}`,
-          subtitle: 'Single Round Robin (Bo1) — Top 4 qualify for Summer Playoffs & Worlds',
+          title: `${league} SUMMER SPLIT · ROUND ${curRound} / ${split?.totalRounds ?? 7}`,
+          subtitle: 'Single Round Robin (Bo1) · Top 4 qualify for Summer Playoffs & Worlds!',
           canAdvance: allDone,
           advanceLabel: 'Advance to Summer Playoffs',
           simRoundLabel: `Sim Round ${curRound}`,
@@ -217,9 +198,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'SUMMER_PLAYOFFS': {
         const finalsDone = room.summer?.playoffs.finals?.status === 'COMPLETED';
         return {
-          title: `${league} Summer Playoffs`,
-          badge: 'Top 4 Bo5',
-          subtitle: 'Crown the Summer Champion and finalize seeding for the World Championship',
+          title: `${league} SUMMER PLAYOFFS · TOP 4 Bo5`,
+          subtitle: 'Crown the Summer Champion & finalize seeding for the World Championship!',
           canAdvance: Boolean(finalsDone),
           advanceLabel: 'Proceed to Worlds Groups',
           simRoundLabel: 'Sim Round',
@@ -234,9 +214,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         );
         const curRound = w ? Math.min(w.currentGroupRound, 3) : 1;
         return {
-          title: 'World Championship Group Stage',
-          badge: `Round ${curRound} / 3`,
-          subtitle: '16 International Teams across Groups A–D — Top 2 per group advance to Knockouts',
+          title: `WORLD CHAMPIONSHIP · GROUP STAGE (ROUND ${curRound} / 3)`,
+          subtitle: '16 International Teams across Groups A–D · Top 2 per group advance to Knockouts',
           canAdvance: allDone,
           advanceLabel: 'Advance to Worlds Knockouts',
           simRoundLabel: `Sim Group Round ${curRound}`,
@@ -248,15 +227,14 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         const w = room.worlds;
         const finalsDone = w?.finals?.status === 'COMPLETED';
         const subStage = finalsDone
-          ? 'World Champion Crowned'
+          ? 'WORLD CHAMPION CROWNED'
           : w?.finals
-            ? 'Grand Finals'
+            ? 'GRAND FINALS'
             : w && w.semifinals.length > 0 && w.semifinals.some((m) => m.status !== 'COMPLETED')
-              ? 'Semifinals'
-              : 'Quarterfinals';
+              ? 'SEMIFINALS'
+              : 'QUARTERFINALS';
         return {
-          title: `World Championship — ${subStage}`,
-          badge: 'Knockout Bo5',
+          title: `WORLD CHAMPIONSHIP · ${subStage}`,
           subtitle: '8-Team Bo5 Single-Elimination Bracket for the Summoner’s Cup',
           canAdvance: Boolean(finalsDone),
           advanceLabel: 'View Season Recap & Awards',
@@ -267,8 +245,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       }
       default:
         return {
-          title: 'Season in Progress',
-          badge: `Year ${room.seasonYear}`,
+          title: 'SEASON IN PROGRESS',
           subtitle: '',
           canAdvance: false,
           advanceLabel: 'Advance',
@@ -311,17 +288,18 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
     return (
       <div
         key={match.id}
+        className="hex-card"
         style={{
-          ...panelStyle,
+          ...cardStyle,
           padding: compact ? '10px 12px' : '14px 16px',
           borderColor: isFriendH2H
-            ? 'rgba(200, 155, 60, 0.55)'
+            ? 'rgba(250, 204, 21, 0.72)'
             : involvesMe
-              ? 'rgba(29, 122, 252, 0.55)'
-              : '#1E2A3B',
+              ? 'rgba(10, 200, 185, 0.55)'
+              : 'rgba(200, 170, 110, 0.25)',
           background: isFriendH2H
-            ? 'linear-gradient(135deg, rgba(200, 155, 60, 0.08) 0%, #111824 55%)'
-            : '#111824',
+            ? 'linear-gradient(145deg, rgba(250, 204, 21, 0.11) 0%, rgba(10, 18, 34, 0.97) 65%)'
+            : cardStyle.background,
         }}
       >
         {/* Top Meta Strip */}
@@ -332,24 +310,14 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             justifyContent: 'space-between',
             gap: 8,
             marginBottom: compact ? 8 : 10,
-            fontSize: 11,
-            fontWeight: 600,
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: '0.09em',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ color: '#97A9C2' }}>{match.label}</span>
-            <span
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 10,
-                fontWeight: 700,
-                padding: '1px 6px',
-                borderRadius: 4,
-                background: '#182232',
-                color: '#7689A3',
-              }}
-            >
-              Bo{match.bestOf}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ color: '#94a3b8' }}>
+              {match.label} · Bo{match.bestOf}
             </span>
             {isFriendH2H && (
               <span
@@ -358,27 +326,23 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   alignItems: 'center',
                   gap: 4,
                   padding: '2px 7px',
-                  borderRadius: 5,
-                  background: 'rgba(200, 155, 60, 0.14)',
-                  border: '1px solid rgba(200, 155, 60, 0.45)',
-                  color: '#E5B95C',
-                  fontSize: 10.5,
-                  fontWeight: 700,
+                  borderRadius: 999,
+                  background: 'rgba(250, 204, 21, 0.2)',
+                  border: '1px solid rgba(250, 204, 21, 0.65)',
+                  color: '#fde047',
                 }}
               >
-                <Flame size={11} strokeWidth={1.75} /> Friend H2H
+                <Flame size={10} /> FRIEND H2H
               </span>
             )}
           </div>
 
           <span
             style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: isLive ? '#FF6B70' : isCompleted ? '#22C58B' : '#4595FF',
+              color: isLive ? '#f87171' : isCompleted ? '#4ade80' : '#0ac8b9',
             }}
           >
-            {isLive ? 'Live' : isCompleted ? 'Final' : 'Upcoming'}
+            {isLive ? '● LIVE' : isCompleted ? 'FINAL' : 'UPCOMING'}
           </span>
         </div>
 
@@ -406,7 +370,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               gap: 8,
               minWidth: 0,
               textAlign: 'left',
-              opacity: isCompleted && match.winnerId !== teamA.id ? 0.55 : 1,
+              opacity: isCompleted && match.winnerId !== teamA.id ? 0.58 : 1,
             }}
           >
             <TeamBadge
@@ -421,12 +385,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 5,
-                  fontFamily: FONT_DISPLAY,
-                  fontWeight: 700,
-                  fontSize: compact ? 15 : 17,
-                  color: match.winnerId === teamA.id ? '#F1F5FA' : '#F1F5FA',
-                  lineHeight: 1.1,
+                  gap: 4,
+                  fontWeight: 800,
+                  fontSize: compact ? 12 : 14,
+                  color: match.winnerId === teamA.id ? '#facc15' : '#f0e6d2',
                 }}
               >
                 <span
@@ -440,70 +402,55 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 </span>
                 {getFormBonus(teamA) > 0 && (
                   <span
-                    title={getFormNotes(teamA).join(', ') || 'In Form (+0.6 OVR)'}
+                    title={getFormNotes(teamA).join(' · ') || 'In Form (+0.6 OVR)'}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      padding: '2px 4px',
-                      borderRadius: 4,
-                      background: 'rgba(200, 155, 60, 0.14)',
-                      color: '#E5B95C',
+                      fontSize: compact ? 10 : 11,
+                      lineHeight: 1,
+                      padding: '1px 4px',
+                      borderRadius: 999,
+                      background: 'rgba(251, 146, 60, 0.18)',
+                      border: '1px solid rgba(251, 146, 60, 0.5)',
+                      color: '#fdba74',
                       flexShrink: 0,
                     }}
                   >
-                    <Flame size={11} strokeWidth={1.75} />
+                    🔥
                   </span>
                 )}
               </div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  marginTop: 2,
-                  fontSize: 11,
-                  color: '#7689A3',
-                }}
-              >
-                <span style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
-                  {match.teamAOvr} OVR
-                </span>
-                {teamA.isHuman && (
-                  <span style={{ color: '#97A9C2' }}>{teamA.ownerName || 'Human'}</span>
-                )}
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                {match.teamAOvr} OVR{teamA.isHuman ? ` · ${teamA.ownerName || 'Human'}` : ''}
               </div>
             </div>
           </button>
 
           {/* Center Score / VS */}
-          <div style={{ textAlign: 'center', minWidth: 56 }}>
+          <div style={{ textAlign: 'center', minWidth: 54 }}>
             {isCompleted ? (
               <div
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: compact ? 18 : 22,
-                  fontWeight: 700,
-                  fontVariantNumeric: 'tabular-nums',
+                  fontFamily: "'Bebas Neue', sans-serif",
+                  fontSize: compact ? 22 : 26,
                   lineHeight: 1,
-                  color: '#F1F5FA',
+                  letterSpacing: '0.08em',
+                  color: '#f0e6d2',
                 }}
               >
-                <span style={{ color: match.winnerId === teamA.id ? '#22C58B' : '#7689A3' }}>
+                <span style={{ color: match.winnerId === teamA.id ? '#4ade80' : '#94a3b8' }}>
                   {match.scoreA}
                 </span>
-                <span style={{ color: '#3B5070', margin: '0 4px' }}>-</span>
-                <span style={{ color: match.winnerId === teamB.id ? '#22C58B' : '#7689A3' }}>
+                <span style={{ color: '#475569', margin: '0 4px' }}>-</span>
+                <span style={{ color: match.winnerId === teamB.id ? '#4ade80' : '#94a3b8' }}>
                   {match.scoreB}
                 </span>
               </div>
             ) : (
               <div
                 style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: compact ? 16 : 19,
-                  fontWeight: 800,
-                  color: '#7689A3',
-                  letterSpacing: '0.06em',
+                  fontFamily: "'Bebas Neue', sans-serif",
+                  fontSize: compact ? 18 : 20,
+                  color: '#c8aa6e',
+                  letterSpacing: '0.1em',
                 }}
               >
                 VS
@@ -526,7 +473,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               gap: 8,
               minWidth: 0,
               textAlign: 'right',
-              opacity: isCompleted && match.winnerId !== teamB.id ? 0.55 : 1,
+              opacity: isCompleted && match.winnerId !== teamB.id ? 0.58 : 1,
             }}
           >
             <div style={{ minWidth: 0 }}>
@@ -535,28 +482,27 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'flex-end',
-                  gap: 5,
-                  fontFamily: FONT_DISPLAY,
-                  fontWeight: 700,
-                  fontSize: compact ? 15 : 17,
-                  color: '#F1F5FA',
-                  lineHeight: 1.1,
+                  gap: 4,
+                  fontWeight: 800,
+                  fontSize: compact ? 12 : 14,
+                  color: match.winnerId === teamB.id ? '#facc15' : '#f0e6d2',
                 }}
               >
                 {getFormBonus(teamB) > 0 && (
                   <span
-                    title={getFormNotes(teamB).join(', ') || 'In Form (+0.6 OVR)'}
+                    title={getFormNotes(teamB).join(' · ') || 'In Form (+0.6 OVR)'}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      padding: '2px 4px',
-                      borderRadius: 4,
-                      background: 'rgba(200, 155, 60, 0.14)',
-                      color: '#E5B95C',
+                      fontSize: compact ? 10 : 11,
+                      lineHeight: 1,
+                      padding: '1px 4px',
+                      borderRadius: 999,
+                      background: 'rgba(251, 146, 60, 0.18)',
+                      border: '1px solid rgba(251, 146, 60, 0.5)',
+                      color: '#fdba74',
                       flexShrink: 0,
                     }}
                   >
-                    <Flame size={11} strokeWidth={1.75} />
+                    🔥
                   </span>
                 )}
                 <span
@@ -569,23 +515,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   {compact ? teamB.tag : teamB.name}
                 </span>
               </div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: 6,
-                  marginTop: 2,
-                  fontSize: 11,
-                  color: '#7689A3',
-                }}
-              >
-                {teamB.isHuman && (
-                  <span style={{ color: '#97A9C2' }}>{teamB.ownerName || 'Human'}</span>
-                )}
-                <span style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
-                  {match.teamBOvr} OVR
-                </span>
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                {match.teamBOvr} OVR{teamB.isHuman ? ` · ${teamB.ownerName || 'Human'}` : ''}
               </div>
             </div>
             <TeamBadge
@@ -598,22 +529,20 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           </button>
         </div>
 
-        {/* Win Probability Bar (Blue-Side vs Red-Side) */}
+        {/* Win Probability Bar */}
         {!compact && !isCompleted && (
           <div style={{ marginBottom: 10 }}>
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                fontFamily: FONT_MONO,
-                fontSize: 10.5,
-                fontVariantNumeric: 'tabular-nums',
-                color: '#97A9C2',
-                marginBottom: 4,
+                fontSize: 10,
+                color: '#94a3b8',
+                marginBottom: 3,
               }}
             >
-              <span style={{ color: '#4595FF' }}>{probA}% win odds</span>
-              <span style={{ color: '#FF6B70' }}>{probB}% win odds</span>
+              <span>{probA}% win odds</span>
+              <span>{probB}% win odds</span>
             </div>
             <div
               style={{
@@ -621,11 +550,11 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 borderRadius: 999,
                 overflow: 'hidden',
                 display: 'flex',
-                background: '#182232',
+                background: 'rgba(148, 163, 184, 0.2)',
               }}
             >
-              <div style={{ width: `${probA}%`, background: '#1D7AFC' }} />
-              <div style={{ width: `${probB}%`, background: '#E5484D' }} />
+              <div style={{ width: `${probA}%`, background: '#0ac8b9' }} />
+              <div style={{ width: `${probB}%`, background: '#c8aa6e' }} />
             </div>
           </div>
         )}
@@ -633,29 +562,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         {/* Action Buttons */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           {isCompleted && match.mvpPlayer ? (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                fontSize: 11.5,
-                color: '#97A9C2',
-                fontWeight: 600,
-              }}
-            >
-              <Award size={13} strokeWidth={1.75} color="#C89B3C" />
-              <span>MVP</span>
-              <strong style={{ color: '#F1F5FA' }}>{match.mvpPlayer.ign}</strong>
-              <span
-                style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: 11,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: '#E5B95C',
-                }}
-              >
-                ({match.mvpPlayer.rating})
-              </span>
+            <span style={{ fontSize: 11, color: '#c8aa6e', fontWeight: 600 }}>
+              ★ MVP: {match.mvpPlayer.ign} ({match.mvpPlayer.rating})
             </span>
           ) : (
             <span />
@@ -671,18 +579,18 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   style={{
                     padding: compact ? '5px 9px' : '6px 12px',
                     borderRadius: 6,
-                    border: '1px solid rgba(29, 122, 252, 0.55)',
-                    background: 'rgba(29, 122, 252, 0.14)',
-                    color: '#4595FF',
-                    fontSize: 11.5,
-                    fontWeight: 700,
+                    border: '1px solid rgba(10, 200, 185, 0.65)',
+                    background: 'rgba(10, 200, 185, 0.16)',
+                    color: '#5eead4',
+                    fontSize: 11,
+                    fontWeight: 800,
                     cursor: busy ? 'not-allowed' : 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 5,
                   }}
                 >
-                  <Tv size={12} strokeWidth={1.75} />
+                  <Tv size={12} />
                   Watch Live
                 </button>
                 <button
@@ -692,18 +600,18 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   style={{
                     padding: compact ? '5px 8px' : '6px 10px',
                     borderRadius: 6,
-                    border: '1px solid #28374E',
-                    background: '#182232',
-                    color: '#97A9C2',
-                    fontSize: 11.5,
-                    fontWeight: 600,
+                    border: '1px solid rgba(200, 170, 110, 0.4)',
+                    background: 'rgba(200, 170, 110, 0.12)',
+                    color: '#e6cb8e',
+                    fontSize: 11,
+                    fontWeight: 700,
                     cursor: busy ? 'not-allowed' : 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 4,
                   }}
                 >
-                  <FastForward size={11} strokeWidth={1.75} />
+                  <FastForward size={11} />
                   Quick Sim
                 </button>
               </>
@@ -716,18 +624,18 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 style={{
                   padding: compact ? '5px 9px' : '6px 12px',
                   borderRadius: 6,
-                  border: '1px solid #28374E',
-                  background: '#182232',
-                  color: '#F1F5FA',
-                  fontSize: 11.5,
-                  fontWeight: 600,
+                  border: '1px solid rgba(200, 170, 110, 0.45)',
+                  background: 'rgba(200, 170, 110, 0.12)',
+                  color: '#f5dfa4',
+                  fontSize: 11,
+                  fontWeight: 700,
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 5,
                 }}
               >
-                <RotateCcw size={11} strokeWidth={1.75} />
+                <RotateCcw size={11} />
                 Replay
               </button>
             )}
@@ -749,10 +657,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         <div
           style={{
             padding: '18px 16px',
-            borderRadius: 10,
-            border: `1px dashed ${goldAccent ? 'rgba(200, 155, 60, 0.35)' : '#28374E'}`,
-            background: '#111824',
-            color: '#7689A3',
+            borderRadius: 12,
+            border: `1px dashed ${goldAccent ? 'rgba(250, 204, 21, 0.35)' : 'rgba(148, 163, 184, 0.28)'}`,
+            background: 'rgba(8, 15, 28, 0.5)',
+            color: '#64748b',
             textAlign: 'center',
             minHeight: 124,
             display: 'flex',
@@ -761,14 +669,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             gap: 4,
           }}
         >
-          <div
-            style={{
-              fontFamily: FONT_DISPLAY,
-              fontSize: 15,
-              fontWeight: 700,
-              color: '#97A9C2',
-            }}
-          >
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', color: '#94a3b8' }}>
             {placeholderLabel}
           </div>
           <div style={{ fontSize: 12 }}>Awaiting previous round winners...</div>
@@ -782,16 +683,13 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
     const isFriendH2H = teamA.isHuman && teamB.isHuman;
     const isCompleted = match.status === 'COMPLETED';
-    const isFinals =
-      match.label.toLowerCase().includes('final') &&
-      !match.label.toLowerCase().includes('semi') &&
-      !match.label.toLowerCase().includes('quarter');
+    const isFinals = match.label.toLowerCase().includes('final') && !match.label.toLowerCase().includes('semi') && !match.label.toLowerCase().includes('quarter');
 
     const renderTeamRow = (team: CompetitorTeam, ovr: number, score: number) => {
       const won = isCompleted && match.winnerId === team.id;
       const lost = isCompleted && match.winnerId !== team.id;
       const isMine = myTeam && team.id === myTeam.id;
-      const regColor = REGION_BADGE_COLORS[team.region] ?? '#97A9C2';
+      const regColor = REGION_BADGE_COLORS[team.region] ?? '#94a3b8';
 
       return (
         <div
@@ -802,20 +700,18 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             justifyContent: 'space-between',
             gap: 10,
             padding: '8px 10px',
-            borderRadius: 7,
+            borderRadius: 8,
             cursor: 'pointer',
             background: won
               ? goldAccent
-                ? 'rgba(200, 155, 60, 0.14)'
-                : 'rgba(34, 197, 139, 0.12)'
-              : isMine
-                ? 'rgba(29, 122, 252, 0.14)'
-                : '#182232',
+                ? 'rgba(250, 204, 21, 0.16)'
+                : 'rgba(16, 185, 129, 0.14)'
+              : 'rgba(6, 13, 24, 0.8)',
             border: won
-              ? `1px solid ${goldAccent ? 'rgba(200, 155, 60, 0.5)' : 'rgba(34, 197, 139, 0.4)'}`
+              ? `1px solid ${goldAccent ? 'rgba(250, 204, 21, 0.65)' : 'rgba(52, 211, 153, 0.5)'}`
               : isMine
-                ? '1px solid rgba(29, 122, 252, 0.45)'
-                : '1px solid transparent',
+                ? '1px solid rgba(10, 200, 185, 0.5)'
+                : '1px solid rgba(148, 163, 184, 0.16)',
             opacity: lost ? 0.55 : 1,
           }}
         >
@@ -828,45 +724,43 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               size={28}
             />
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <span
                   style={{
-                    fontFamily: FONT_DISPLAY,
-                    fontWeight: 700,
-                    fontSize: 16,
-                    color: won && goldAccent ? '#E5B95C' : '#F1F5FA',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    color: won ? '#fef08a' : '#f0e6d2',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    lineHeight: 1.1,
                   }}
                 >
                   {team.name}
                 </span>
                 {getFormBonus(team) > 0 && (
                   <span
-                    title={getFormNotes(team).join(', ') || 'In Form (+0.6 OVR)'}
+                    title={getFormNotes(team).join(' · ') || 'In Form (+0.6 OVR)'}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      padding: '2px 4px',
-                      borderRadius: 4,
-                      background: 'rgba(200, 155, 60, 0.14)',
-                      color: '#E5B95C',
+                      fontSize: 10,
+                      lineHeight: 1,
+                      padding: '1px 4px',
+                      borderRadius: 999,
+                      background: 'rgba(251, 146, 60, 0.18)',
+                      border: '1px solid rgba(251, 146, 60, 0.5)',
+                      color: '#fdba74',
                       flexShrink: 0,
                     }}
                   >
-                    <Flame size={10} strokeWidth={1.75} />
+                    🔥
                   </span>
                 )}
                 {showRegions && (
                   <span
                     style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 9.5,
-                      fontWeight: 700,
+                      fontSize: 9,
+                      fontWeight: 800,
                       color: regColor,
-                      background: '#111824',
+                      background: `${regColor}22`,
                       padding: '1px 5px',
                       borderRadius: 4,
                       flexShrink: 0,
@@ -878,37 +772,30 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 {isMine && (
                   <span
                     style={{
-                      fontSize: 9.5,
-                      fontWeight: 700,
-                      color: '#F1F5FA',
-                      background: '#1D7AFC',
-                      padding: '1px 5px',
-                      borderRadius: 4,
+                      fontSize: 9,
+                      fontWeight: 800,
+                      color: '#04121e',
+                      background: '#0ac8b9',
+                      padding: '1px 4px',
+                      borderRadius: 3,
                     }}
                   >
                     YOU
                   </span>
                 )}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#7689A3', marginTop: 1 }}>
-                <span style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
-                  {ovr} OVR
-                </span>
-                {team.isHuman && (
-                  <span style={{ color: '#97A9C2' }}>{team.ownerName || 'Human'}</span>
-                )}
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                {ovr} OVR{team.isHuman ? ` · ${team.ownerName || 'Human'}` : ''}
               </div>
             </div>
           </div>
 
           <span
             style={{
-              fontFamily: FONT_MONO,
-              fontSize: 19,
-              fontWeight: 700,
-              fontVariantNumeric: 'tabular-nums',
+              fontFamily: "'Bebas Neue', sans-serif",
+              fontSize: 24,
               lineHeight: 1,
-              color: won ? '#22C58B' : isCompleted ? '#7689A3' : '#3B5070',
+              color: won ? '#4ade80' : isCompleted ? '#94a3b8' : '#475569',
               minWidth: 20,
               textAlign: 'right',
             }}
@@ -921,15 +808,19 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
     return (
       <div
+        className="hex-card"
         style={{
-          ...panelStyle,
+          ...cardStyle,
           padding: 14,
           borderColor:
             isFinals || goldAccent
-              ? 'rgba(200, 155, 60, 0.45)'
+              ? 'rgba(250, 204, 21, 0.58)'
               : isFriendH2H
-                ? 'rgba(200, 155, 60, 0.5)'
-                : '#1E2A3B',
+                ? 'rgba(250, 204, 21, 0.65)'
+                : 'rgba(200, 170, 110, 0.35)',
+          boxShadow: isFinals
+            ? '0 0 28px rgba(250, 204, 21, 0.2)'
+            : cardStyle.boxShadow,
         }}
       >
         <div
@@ -937,43 +828,25 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 8,
             marginBottom: 8,
-            fontSize: 11.5,
-            fontWeight: 700,
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: '0.1em',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ color: isFinals || goldAccent ? '#E5B95C' : '#97A9C2' }}>
-              {match.label}
-            </span>
-            <span
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 10,
-                padding: '1px 5px',
-                borderRadius: 4,
-                background: '#182232',
-                color: '#7689A3',
-              }}
-            >
-              Bo{match.bestOf}
-            </span>
-          </div>
+          <span style={{ color: isFinals || goldAccent ? '#facc15' : '#c8aa6e' }}>
+            {match.label.toUpperCase()} · Bo{match.bestOf}
+          </span>
           {isFriendH2H && (
             <span
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
                 padding: '1px 6px',
-                borderRadius: 5,
-                background: 'rgba(200, 155, 60, 0.14)',
-                color: '#E5B95C',
-                fontSize: 10.5,
+                borderRadius: 999,
+                background: 'rgba(250, 204, 21, 0.2)',
+                color: '#fde047',
               }}
             >
-              <Flame size={10} strokeWidth={1.75} /> Friend H2H
+              FRIEND H2H
             </span>
           )}
         </div>
@@ -984,75 +857,77 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-          {match.status === 'PENDING' &&
-            (() => {
-              const isWorldsKnockoutHuman =
-                (match.stage === 'WORLDS_KNOCKOUT' || room.phase === 'WORLDS_KNOCKOUT') &&
-                (teamA.isHuman || teamB.isHuman);
-              return (
-                <>
+          {match.status === 'PENDING' && (() => {
+            const isWorldsKnockoutHuman =
+              (match.stage === 'WORLDS_KNOCKOUT' || room.phase === 'WORLDS_KNOCKOUT') &&
+              (teamA.isHuman || teamB.isHuman);
+            return (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handlePlayMatch(match.id, true)}
+                  style={{
+                    flex: 1,
+                    padding: isWorldsKnockoutHuman ? '9px 12px' : '7px 10px',
+                    borderRadius: 6,
+                    border: isWorldsKnockoutHuman
+                      ? '1px solid #facc15'
+                      : '1px solid rgba(10, 200, 185, 0.65)',
+                    background: isWorldsKnockoutHuman
+                      ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.24) 0%, rgba(200, 170, 110, 0.2) 100%)'
+                      : 'rgba(10, 200, 185, 0.16)',
+                    color: isWorldsKnockoutHuman ? '#fef08a' : '#5eead4',
+                    fontSize: isWorldsKnockoutHuman ? 12 : 11,
+                    fontWeight: 800,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    boxShadow: isWorldsKnockoutHuman
+                      ? '0 0 16px rgba(250, 204, 21, 0.22)'
+                      : undefined,
+                  }}
+                >
+                  <Tv size={isWorldsKnockoutHuman ? 13 : 12} />
+                  Watch Live Bo5
+                </button>
+                {!isWorldsKnockoutHuman && (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => handlePlayMatch(match.id, true)}
+                    onClick={() => handlePlayMatch(match.id, false)}
                     style={{
-                      flex: 1,
-                      padding: isWorldsKnockoutHuman ? '9px 12px' : '7px 10px',
+                      padding: '7px 10px',
                       borderRadius: 6,
-                      border: isWorldsKnockoutHuman
-                        ? '1px solid #C89B3C'
-                        : '1px solid rgba(29, 122, 252, 0.55)',
-                      background: isWorldsKnockoutHuman
-                        ? 'rgba(200, 155, 60, 0.16)'
-                        : 'rgba(29, 122, 252, 0.14)',
-                      color: isWorldsKnockoutHuman ? '#E5B95C' : '#4595FF',
-                      fontSize: 12,
+                      border: '1px solid rgba(200, 170, 110, 0.45)',
+                      background: 'rgba(200, 170, 110, 0.14)',
+                      color: '#e6cb8e',
+                      fontSize: 11,
                       fontWeight: 700,
                       cursor: busy ? 'not-allowed' : 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
                     }}
                   >
-                    <Tv size={13} strokeWidth={1.75} />
-                    Watch Live Bo5
+                    Quick Sim
                   </button>
-                  {!isWorldsKnockoutHuman && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handlePlayMatch(match.id, false)}
-                      style={{
-                        padding: '7px 10px',
-                        borderRadius: 6,
-                        border: '1px solid #28374E',
-                        background: '#182232',
-                        color: '#97A9C2',
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        cursor: busy ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      Quick Sim
-                    </button>
-                  )}
-                </>
-              );
-            })()}
+                )}
+              </>
+            );
+          })()}
           {isCompleted && (
             <button
               type="button"
               onClick={() => onReplayMatch(match.id)}
               style={{
                 width: '100%',
-                padding: '7px 10px',
+                padding: '6px 10px',
                 borderRadius: 6,
-                border: '1px solid #28374E',
-                background: '#182232',
-                color: '#F1F5FA',
-                fontSize: 11.5,
-                fontWeight: 600,
+                border: '1px solid rgba(200, 170, 110, 0.45)',
+                background: 'rgba(200, 170, 110, 0.12)',
+                color: '#f5dfa4',
+                fontSize: 11,
+                fontWeight: 700,
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -1060,7 +935,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 gap: 6,
               }}
             >
-              <RotateCcw size={11} strokeWidth={1.75} />
+              <RotateCcw size={11} />
               Replay Series{match.mvpPlayer ? ` (MVP: ${match.mvpPlayer.ign})` : ''}
             </button>
           )}
@@ -1069,7 +944,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
     );
   };
 
-  // Reusable Broadcast Standings Table
+  // Reusable Standings Table
   const renderStandingsTable = (
     rows: LeagueStandingRow[],
     cutoffRank: number,
@@ -1079,20 +954,12 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
-          <tr
-            style={{
-              background: '#182232',
-              borderBottom: '1px solid #1E2A3B',
-              color: '#7689A3',
-              fontSize: 11,
-              fontWeight: 700,
-            }}
-          >
-            <th style={{ padding: '9px 8px', textAlign: 'center', width: 36 }}>#</th>
-            <th style={{ padding: '9px 8px', textAlign: 'left' }}>Team</th>
-            <th style={{ padding: '9px 8px', textAlign: 'center' }}>W-L</th>
-            <th style={{ padding: '9px 8px', textAlign: 'center' }}>OVR</th>
-            {!showRegion && <th style={{ padding: '9px 8px', textAlign: 'center' }}>Streak</th>}
+          <tr style={{ borderBottom: '1px solid rgba(200, 170, 110, 0.25)', color: '#94a3b8', fontSize: 10, letterSpacing: '0.1em' }}>
+            <th style={{ padding: '8px 8px', textAlign: 'center', width: 32 }}>#</th>
+            <th style={{ padding: '8px 8px', textAlign: 'left' }}>TEAM</th>
+            <th style={{ padding: '8px 8px', textAlign: 'center' }}>W-L</th>
+            <th style={{ padding: '8px 8px', textAlign: 'center' }}>OVR</th>
+            {!showRegion && <th style={{ padding: '8px 8px', textAlign: 'center' }}>STRK</th>}
           </tr>
         </thead>
         <tbody>
@@ -1103,7 +970,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             const isMine = myTeam && team.id === myTeam.id;
             const qualifies = rank <= cutoffRank;
             const streak = formatStreak(row.streak);
-            const regColor = REGION_BADGE_COLORS[team.region] ?? '#97A9C2';
+            const regColor = REGION_BADGE_COLORS[team.region] ?? '#94a3b8';
 
             return (
               <React.Fragment key={row.teamId}>
@@ -1113,22 +980,25 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   style={{
                     cursor: 'pointer',
                     background: isMine
-                      ? 'rgba(29, 122, 252, 0.14)'
+                      ? 'rgba(10, 200, 185, 0.14)'
                       : team.isHuman
-                        ? 'rgba(24, 34, 50, 0.55)'
-                        : 'transparent',
-                    borderBottom: '1px solid #1E2A3B',
+                        ? 'rgba(200, 170, 110, 0.08)'
+                        : idx % 2 === 0
+                          ? 'rgba(6, 13, 24, 0.45)'
+                          : 'transparent',
+                    borderLeft: qualifies
+                      ? '3px solid #22c55e'
+                      : '3px solid transparent',
+                    borderBottom: '1px solid rgba(148, 163, 184, 0.1)',
                   }}
                 >
                   <td
                     style={{
                       padding: '10px 8px',
                       textAlign: 'center',
-                      fontFamily: FONT_MONO,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: qualifies ? '#22C58B' : '#7689A3',
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 18,
+                      color: qualifies ? '#4ade80' : '#64748b',
                     }}
                   >
                     {rank}
@@ -1144,55 +1014,48 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                       />
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span
-                            style={{
-                              fontFamily: FONT_DISPLAY,
-                              fontWeight: 700,
-                              fontSize: 16,
-                              color: isMine ? '#F1F5FA' : '#F1F5FA',
-                              lineHeight: 1.1,
-                            }}
-                          >
-                            {team.name}
-                          </span>
+                          <span style={{ fontWeight: 700, color: '#f0e6d2' }}>{team.name}</span>
                           {getFormBonus(team) > 0 && (
                             <span
-                              title={getFormNotes(team).join(', ') || 'In Form (+0.6 OVR)'}
+                              title={getFormNotes(team).join(' · ') || 'In Form (+0.6 OVR)'}
                               style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '2px 4px',
-                                borderRadius: 4,
-                                background: 'rgba(200, 155, 60, 0.14)',
-                                color: '#E5B95C',
+                                fontSize: 10,
+                                fontWeight: 800,
+                                lineHeight: 1,
+                                padding: '2px 5px',
+                                borderRadius: 999,
+                                background: 'rgba(251, 146, 60, 0.18)',
+                                border: '1px solid rgba(251, 146, 60, 0.55)',
+                                color: '#fdba74',
                               }}
                             >
-                              <Flame size={11} strokeWidth={1.75} />
+                              🔥
                             </span>
                           )}
                           {getCohesionBonus(team) > 0 && (
                             <span
-                              title={getCohesionNotes(team).join(', ') || 'Roster Cohesion'}
+                              title={getCohesionNotes(team).join(' · ') || 'Roster Cohesion'}
                               style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '2px 4px',
-                                borderRadius: 4,
-                                background: 'rgba(34, 197, 139, 0.14)',
-                                color: '#22C58B',
+                                fontSize: 10,
+                                fontWeight: 800,
+                                lineHeight: 1,
+                                padding: '2px 5px',
+                                borderRadius: 999,
+                                background: 'rgba(56, 189, 248, 0.15)',
+                                border: '1px solid rgba(200, 170, 110, 0.48)',
+                                color: '#bae6fd',
                               }}
                             >
-                              <Shield size={11} strokeWidth={1.75} />
+                              🛡️
                             </span>
                           )}
                           {showRegion && (
                             <span
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontSize: 9.5,
-                                fontWeight: 700,
+                                fontSize: 9,
+                                fontWeight: 800,
                                 color: regColor,
-                                background: '#182232',
+                                background: `${regColor}22`,
                                 padding: '1px 5px',
                                 borderRadius: 4,
                               }}
@@ -1203,11 +1066,11 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                           {isMine ? (
                             <span
                               style={{
-                                fontSize: 9.5,
-                                fontWeight: 700,
-                                color: '#F1F5FA',
-                                background: '#1D7AFC',
-                                padding: '1px 6px',
+                                fontSize: 9,
+                                fontWeight: 900,
+                                color: '#04121e',
+                                background: '#0ac8b9',
+                                padding: '1px 5px',
                                 borderRadius: 4,
                               }}
                             >
@@ -1216,23 +1079,20 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                           ) : team.isHuman ? (
                             <span
                               style={{
-                                fontSize: 9.5,
-                                fontWeight: 700,
-                                color: '#E5B95C',
-                                background: 'rgba(200, 155, 60, 0.14)',
-                                border: '1px solid rgba(200, 155, 60, 0.35)',
+                                fontSize: 9,
+                                fontWeight: 800,
+                                color: '#09111f',
+                                background: '#c8aa6e',
                                 padding: '1px 5px',
                                 borderRadius: 4,
                               }}
                             >
-                              Human
+                              HUMAN
                             </span>
                           ) : null}
                         </div>
                         {team.isHuman && team.ownerName && (
-                          <div style={{ fontSize: 11, color: '#7689A3', marginTop: 1 }}>
-                            {team.ownerName}
-                          </div>
+                          <div style={{ fontSize: 10, color: '#94a3b8' }}>{team.ownerName}</div>
                         )}
                       </div>
                     </div>
@@ -1241,11 +1101,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     style={{
                       padding: '10px 8px',
                       textAlign: 'center',
-                      fontFamily: FONT_MONO,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: '#F1F5FA',
+                      fontWeight: 800,
+                      color: '#f0e6d2',
                     }}
                   >
                     {row.wins}-{row.losses}
@@ -1254,11 +1111,9 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     style={{
                       padding: '10px 8px',
                       textAlign: 'center',
-                      fontFamily: FONT_MONO,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: '#4595FF',
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 17,
+                      color: '#38bdf8',
                     }}
                   >
                     {team.rating.totalOvr}
@@ -1268,10 +1123,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                       style={{
                         padding: '10px 8px',
                         textAlign: 'center',
-                        fontFamily: FONT_MONO,
                         fontWeight: 700,
                         fontSize: 12,
-                        fontVariantNumeric: 'tabular-nums',
                         color: streak.color,
                       }}
                     >
@@ -1285,25 +1138,18 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     <td
                       colSpan={showRegion ? 4 : 5}
                       style={{
-                        padding: '5px 10px',
-                        background: 'rgba(34, 197, 139, 0.08)',
-                        borderBottom: '1px solid rgba(34, 197, 139, 0.35)',
-                        color: '#22C58B',
-                        fontSize: 11,
-                        fontWeight: 700,
+                        padding: '4px 10px',
+                        background: 'rgba(34, 197, 94, 0.1)',
+                        borderTop: '1px dashed rgba(34, 197, 94, 0.65)',
+                        borderBottom: '1px dashed rgba(34, 197, 94, 0.65)',
+                        color: '#4ade80',
+                        fontSize: 10,
+                        fontWeight: 800,
+                        letterSpacing: '0.12em',
                         textAlign: 'center',
                       }}
                     >
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 5,
-                        }}
-                      >
-                        <ChevronUp size={13} strokeWidth={2} />
-                        {cutoffLabel}
-                      </span>
+                      ▲ {cutoffLabel}
                     </td>
                   </tr>
                 )}
@@ -1316,41 +1162,36 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
   );
 
   return (
-    <div
-      style={{
-        maxWidth: 1340,
-        margin: '0 auto',
-        padding: '16px 20px 64px',
-        fontFamily: FONT_BODY,
-      }}
-    >
+    <div style={{ maxWidth: 1340, margin: '0 auto', padding: '16px 20px 64px' }}>
       {/* Top Season Calendar Progress Bar */}
       <div
         style={{
-          ...panelStyle,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 6,
           overflowX: 'auto',
           padding: '10px 14px',
-          marginBottom: 16,
+          marginBottom: 18,
+          borderRadius: 10,
+          background: 'rgba(8, 15, 28, 0.88)',
+          border: '1px solid rgba(200, 170, 110, 0.28)',
         }}
       >
         <div
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            padding: '5px 10px',
-            borderRadius: 6,
+            padding: '5px 11px',
+            borderRadius: 999,
             whiteSpace: 'nowrap',
-            fontFamily: FONT_MONO,
-            fontSize: 12,
-            fontWeight: 700,
-            fontVariantNumeric: 'tabular-nums',
-            background: '#182232',
-            border: '1px solid #28374E',
-            color: '#F1F5FA',
+            fontSize: 11,
+            fontWeight: 900,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            background: 'rgba(200, 170, 110, 0.18)',
+            border: '1px solid rgba(200, 170, 110, 0.55)',
+            color: '#f5dfa4',
             flexShrink: 0,
             marginRight: 4,
           }}
@@ -1366,42 +1207,38 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 6,
-                  padding: '5px 11px',
-                  borderRadius: 6,
+                  gap: 7,
+                  padding: '5px 12px',
+                  borderRadius: 999,
                   whiteSpace: 'nowrap',
                   fontSize: 12,
-                  fontWeight: isCurrent ? 700 : 600,
+                  fontWeight: isCurrent ? 800 : 600,
                   background: isCurrent
                     ? stageMeta.isGoldTheme
-                      ? 'rgba(200, 155, 60, 0.16)'
-                      : 'rgba(29, 122, 252, 0.16)'
+                      ? 'rgba(250, 204, 21, 0.2)'
+                      : 'rgba(10, 200, 185, 0.2)'
                     : isCompleted
-                      ? 'rgba(34, 197, 139, 0.1)'
+                      ? 'rgba(34, 197, 94, 0.12)'
                       : 'transparent',
                   border: isCurrent
-                    ? `1px solid ${stageMeta.isGoldTheme ? '#C89B3C' : '#1D7AFC'}`
+                    ? `1px solid ${stageMeta.isGoldTheme ? '#facc15' : '#0ac8b9'}`
                     : isCompleted
-                      ? '1px solid rgba(34, 197, 139, 0.3)'
-                      : '1px solid transparent',
+                      ? '1px solid rgba(34, 197, 94, 0.35)'
+                      : '1px solid rgba(148, 163, 184, 0.15)',
                   color: isCurrent
                     ? stageMeta.isGoldTheme
-                      ? '#E5B95C'
-                      : '#4595FF'
+                      ? '#fef08a'
+                      : '#5eead4'
                     : isCompleted
-                      ? '#22C58B'
-                      : '#7689A3',
+                      ? '#86efac'
+                      : '#64748b',
                 }}
               >
-                {isCompleted ? (
-                  <Check size={12} strokeWidth={2.25} />
-                ) : (
-                  <span style={{ fontFamily: FONT_MONO, fontSize: 11 }}>{idx + 1}.</span>
-                )}
+                <span>{isCompleted ? '✓' : `${idx + 1}.`}</span>
                 <span>{stage.label}</span>
               </div>
               {idx < CALENDAR_STAGES.length - 1 && (
-                <ChevronRight size={13} color="#3B5070" style={{ flexShrink: 0 }} />
+                <ChevronRight size={14} color="#475569" style={{ flexShrink: 0 }} />
               )}
             </React.Fragment>
           );
@@ -1412,7 +1249,6 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       {room.activeMeta && (
         <div
           style={{
-            ...panelStyle,
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -1420,50 +1256,51 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             gap: 10,
             padding: '10px 16px',
             marginBottom: 16,
+            borderRadius: 10,
+            background:
+              'linear-gradient(90deg, rgba(168, 85, 247, 0.14) 0%, rgba(10, 200, 185, 0.1) 55%, rgba(8, 15, 28, 0.92) 100%)',
+            border: '1px solid rgba(168, 85, 247, 0.42)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontFamily: FONT_MONO,
                 fontSize: 12,
-                fontWeight: 700,
-                color: '#F1F5FA',
+                fontWeight: 800,
+                color: '#e9d5ff',
+                letterSpacing: '0.04em',
               }}
             >
-              <Zap size={14} strokeWidth={1.75} color="#1D7AFC" />
-              <span>Patch {room.activeMeta.patch}</span>
-            </span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#F1F5FA' }}>
-              {room.activeMeta.name}
+              ⚡ Patch {room.activeMeta.patch} · {room.activeMeta.name}
             </span>
             <span
               style={{
-                fontSize: 11.5,
-                fontWeight: 600,
+                fontSize: 11,
+                fontWeight: 800,
                 padding: '2px 9px',
-                borderRadius: 6,
-                background: 'rgba(29, 122, 252, 0.14)',
-                border: '1px solid rgba(29, 122, 252, 0.35)',
-                color: '#4595FF',
+                borderRadius: 999,
+                background: 'rgba(10, 200, 185, 0.16)',
+                border: '1px solid rgba(10, 200, 185, 0.48)',
+                color: '#5eead4',
+                letterSpacing: '0.05em',
               }}
             >
               Featured: {room.activeMeta.featuredRoles.join(', ')}
             </span>
           </div>
           {room.activeMeta.description && (
-            <span style={{ fontSize: 12, color: '#97A9C2' }}>{room.activeMeta.description}</span>
+            <span style={{ fontSize: 11, color: '#cbd5e1' }}>
+              {room.activeMeta.description}
+            </span>
           )}
         </div>
       )}
 
       {/* Stage Action Toolbar */}
       <div
+        className="hex-card"
         style={{
-          ...panelStyle,
+          ...cardStyle,
           padding: '16px 22px',
           marginBottom: 22,
           display: 'flex',
@@ -1471,48 +1308,37 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 14,
-          borderColor: stageMeta.isGoldTheme ? 'rgba(200, 155, 60, 0.45)' : '#1E2A3B',
+          borderColor: stageMeta.isGoldTheme
+            ? 'rgba(250, 204, 21, 0.6)'
+            : 'rgba(200, 170, 110, 0.45)',
+          background: stageMeta.isGoldTheme
+            ? 'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(250, 204, 21, 0.14) 55%, rgba(16, 27, 46, 0.96) 100%)'
+            : 'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(10, 200, 185, 0.12) 55%, rgba(16, 27, 46, 0.96) 100%)',
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {stageMeta.isGoldTheme ? (
-              <Trophy size={20} strokeWidth={1.75} color="#C89B3C" />
+              <Trophy size={20} color="#facc15" />
             ) : room.phase === 'MSI' ? (
-              <Globe size={20} strokeWidth={1.75} color="#1D7AFC" />
+              <Globe size={20} color="#0ac8b9" />
             ) : (
-              <Swords size={20} strokeWidth={1.75} color="#1D7AFC" />
+              <Swords size={20} color="#c8aa6e" />
             )}
             <h1
               style={{
                 margin: 0,
-                fontFamily: FONT_DISPLAY,
-                fontSize: 'clamp(22px, 2.4vw, 28px)',
+                fontFamily: "'Cinzel', serif",
+                fontSize: 'clamp(17px, 2.2vw, 23px)',
                 fontWeight: 800,
-                letterSpacing: '0.02em',
-                color: stageMeta.isGoldTheme ? '#E5B95C' : '#F1F5FA',
-                lineHeight: 1.1,
+                letterSpacing: '0.07em',
+                color: stageMeta.isGoldTheme ? '#fef08a' : '#f0e6d2',
               }}
             >
               {stageMeta.title}
             </h1>
-            <span
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 11.5,
-                fontWeight: 700,
-                fontVariantNumeric: 'tabular-nums',
-                padding: '3px 8px',
-                borderRadius: 6,
-                background: '#182232',
-                border: '1px solid #28374E',
-                color: '#97A9C2',
-              }}
-            >
-              {stageMeta.badge}
-            </span>
           </div>
-          <div style={{ fontSize: 12.5, color: '#97A9C2', marginTop: 4 }}>{stageMeta.subtitle}</div>
+          <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>{stageMeta.subtitle}</div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -1521,35 +1347,26 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               type="button"
               onClick={() => setRankingsOpen(true)}
               style={{
-                padding: '9px 14px',
-                borderRadius: 8,
-                border: '1px solid #28374E',
-                background: '#182232',
-                color: '#F1F5FA',
-                fontWeight: 600,
-                fontSize: 12.5,
+                padding: '9px 15px',
+                borderRadius: 999,
+                border: '1px solid rgba(168, 85, 247, 0.6)',
+                background:
+                  'linear-gradient(135deg, rgba(168, 85, 247, 0.22) 0%, rgba(250, 204, 21, 0.14) 100%)',
+                color: '#f3e8ff',
+                fontWeight: 800,
+                fontSize: 12,
+                letterSpacing: '0.04em',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 7,
+                gap: 6,
+                boxShadow: '0 0 18px rgba(168, 85, 247, 0.2)',
               }}
             >
-              <BarChart3 size={14} strokeWidth={1.75} color="#4595FF" />
-              <span>Global Power Rankings</span>
-              {room.powerRankings.groupOfDeath && (
-                <span
-                  style={{
-                    fontSize: 11,
-                    padding: '1px 6px',
-                    borderRadius: 4,
-                    background: 'rgba(229, 72, 77, 0.14)',
-                    color: '#FF6B70',
-                    fontWeight: 700,
-                  }}
-                >
-                  Group {room.powerRankings.groupOfDeath} of Death
-                </span>
-              )}
+              📊 Global Power Rankings
+              {room.powerRankings.groupOfDeath
+                ? ` · Group ${room.powerRankings.groupOfDeath} of Death`
+                : ''}
             </button>
           )}
           {stageMeta.canAdvance ? (
@@ -1558,20 +1375,23 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               disabled={busy}
               onClick={handleAdvance}
               style={{
-                padding: '10px 20px',
+                padding: '11px 22px',
                 borderRadius: 8,
-                border: stageMeta.isGoldTheme ? '1px solid #E5B95C' : '1px solid #4595FF',
-                background: stageMeta.isGoldTheme ? '#C89B3C' : '#1D7AFC',
-                color: stageMeta.isGoldTheme ? '#0B1018' : '#F1F5FA',
-                fontWeight: 700,
-                fontSize: 13.5,
+                border: '1.5px solid #fef08a',
+                background: 'linear-gradient(135deg, #facc15 0%, #c8aa6e 60%, #9b7939 100%)',
+                color: '#09111f',
+                fontWeight: 900,
+                fontSize: 13,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
                 cursor: busy ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
+                boxShadow: '0 0 26px rgba(250, 204, 21, 0.38)',
               }}
             >
-              <Sparkles size={15} strokeWidth={1.75} />
+              <Sparkles size={16} />
               {stageMeta.advanceLabel}
             </button>
           ) : room.phase === 'WORLDS_KNOCKOUT' ? (
@@ -1580,17 +1400,17 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                padding: '8px 14px',
-                borderRadius: 8,
-                border: '1px solid rgba(200, 155, 60, 0.45)',
-                background: 'rgba(200, 155, 60, 0.12)',
-                color: '#E5B95C',
-                fontWeight: 600,
-                fontSize: 12.5,
+                padding: '9px 16px',
+                borderRadius: 999,
+                border: '1px solid rgba(250, 204, 21, 0.58)',
+                background: 'rgba(250, 204, 21, 0.14)',
+                color: '#fef08a',
+                fontWeight: 800,
+                fontSize: 12,
+                letterSpacing: '0.04em',
               }}
             >
-              <Trophy size={14} strokeWidth={1.75} color="#C89B3C" />
-              <span>Play each Worlds Knockout Bo5 individually</span>
+              🏆 Play each Worlds Knockout Bo5 individually
             </div>
           ) : (
             <>
@@ -1601,18 +1421,20 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 style={{
                   padding: '10px 18px',
                   borderRadius: 8,
-                  border: '1px solid #4595FF',
-                  background: '#1D7AFC',
-                  color: '#F1F5FA',
-                  fontWeight: 700,
+                  border: '1px solid #38bdf8',
+                  background: 'linear-gradient(135deg, #0ac8b9 0%, #0284c7 100%)',
+                  color: '#04121e',
+                  fontWeight: 800,
                   fontSize: 13,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
                   cursor: busy ? 'not-allowed' : 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 7,
                 }}
               >
-                <Play size={14} strokeWidth={1.75} />
+                <Play size={15} />
                 {stageMeta.simRoundLabel}
               </button>
 
@@ -1621,20 +1443,21 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 disabled={busy}
                 onClick={handleSimToEnd}
                 style={{
-                  padding: '10px 15px',
+                  padding: '10px 16px',
                   borderRadius: 8,
-                  border: '1px solid #28374E',
-                  background: '#182232',
-                  color: '#F1F5FA',
-                  fontWeight: 600,
+                  border: '1px solid rgba(200, 170, 110, 0.5)',
+                  background: 'rgba(200, 170, 110, 0.14)',
+                  color: '#f5dfa4',
+                  fontWeight: 700,
                   fontSize: 13,
+                  letterSpacing: '0.05em',
                   cursor: busy ? 'not-allowed' : 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 7,
                 }}
               >
-                <FastForward size={14} strokeWidth={1.75} color="#97A9C2" />
+                <FastForward size={15} />
                 {stageMeta.simEndLabel}
               </button>
             </>
@@ -1655,31 +1478,30 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           }}
         >
           {/* Left: 8-Team League Standings */}
-          <div style={{ ...panelStyle, overflow: 'hidden' }}>
+          <div className="hex-card" style={{ ...cardStyle, padding: 18 }}>
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '14px 16px',
-                borderBottom: '1px solid #1E2A3B',
+                marginBottom: 12,
               }}
             >
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 20,
-                  fontWeight: 800,
-                  color: '#F1F5FA',
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 16,
+                  color: '#f0e6d2',
+                  letterSpacing: '0.06em',
                 }}
               >
-                {league} Standings
+                {league} STANDINGS
               </h2>
-              <span style={{ fontSize: 11.5, color: '#7689A3' }}>Click any team to inspect</span>
+              <span style={{ fontSize: 11, color: '#94a3b8' }}>Click any team to inspect roster</span>
             </div>
 
-            {renderStandingsTable(activeSplit.standings, 4, 'Top 4 Qualify for Playoffs', false)}
+            {renderStandingsTable(activeSplit.standings, 4, 'TOP 4 QUALIFY FOR PLAYOFFS', false)}
           </div>
 
           {/* Right: Round Tabs & 4 Matchups */}
@@ -1694,26 +1516,23 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     type="button"
                     onClick={() => setSelectedRoundIdx(idx)}
                     style={{
-                      padding: '7px 12px',
-                      borderRadius: 7,
+                      padding: '7px 13px',
+                      borderRadius: 8,
                       border: isSelected
-                        ? '1px solid #1D7AFC'
+                        ? '1px solid #0ac8b9'
                         : roundDone
-                          ? '1px solid rgba(34, 197, 139, 0.35)'
-                          : '1px solid #1E2A3B',
-                      background: isSelected ? '#1F2D42' : '#111824',
-                      color: isSelected ? '#F1F5FA' : roundDone ? '#22C58B' : '#97A9C2',
-                      fontFamily: FONT_MONO,
-                      fontWeight: 700,
+                          ? '1px solid rgba(34, 197, 94, 0.35)'
+                          : '1px solid rgba(200, 170, 110, 0.25)',
+                      background: isSelected
+                        ? 'rgba(10, 200, 185, 0.2)'
+                        : 'rgba(11, 20, 36, 0.85)',
+                      color: isSelected ? '#5eead4' : roundDone ? '#86efac' : '#cbd5e1',
+                      fontWeight: 800,
                       fontSize: 12,
                       cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
                     }}
                   >
-                    <span>R{idx + 1}</span>
-                    {roundDone && <Check size={12} strokeWidth={2.25} />}
+                    R{idx + 1} {roundDone ? '✓' : ''}
                   </button>
                 );
               })}
@@ -1734,12 +1553,13 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           {/* Champion & Qualification Banner */}
           {activeSplit.playoffs.championId && room.teams[activeSplit.playoffs.championId] && (
             <div
+              className="hex-card"
               style={{
-                ...panelStyle,
+                ...cardStyle,
                 padding: '18px 24px',
-                borderColor: 'rgba(200, 155, 60, 0.5)',
+                borderColor: '#facc15',
                 background:
-                  'linear-gradient(90deg, rgba(200, 155, 60, 0.12) 0%, #111824 55%)',
+                  'linear-gradient(90deg, rgba(250, 204, 21, 0.16) 0%, rgba(16, 27, 46, 0.96) 60%)',
                 display: 'flex',
                 flexWrap: 'wrap',
                 alignItems: 'center',
@@ -1748,27 +1568,19 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <Trophy size={28} strokeWidth={1.75} color="#C89B3C" />
+                <Trophy size={32} color="#facc15" />
                 <TeamBadge
                   logo={room.teams[activeSplit.playoffs.championId].logo}
                   tag={room.teams[activeSplit.playoffs.championId].tag}
                   teamName={room.teams[activeSplit.playoffs.championId].name}
                   useOfficialLogo={!room.teams[activeSplit.playoffs.championId].isHuman}
-                  size={46}
+                  size={48}
                 />
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#E5B95C' }}>
-                    {league} {activeSplit.name === 'SPRING' ? 'Spring' : 'Summer'} Champion
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#facc15', letterSpacing: '0.14em' }}>
+                    {league} {activeSplit.name} CHAMPION
                   </div>
-                  <div
-                    style={{
-                      fontFamily: FONT_DISPLAY,
-                      fontSize: 26,
-                      fontWeight: 800,
-                      color: '#F1F5FA',
-                      lineHeight: 1.05,
-                    }}
-                  >
+                  <div style={{ fontFamily: "'Cinzel', serif", fontSize: 22, fontWeight: 800, color: '#f0e6d2' }}>
                     {room.teams[activeSplit.playoffs.championId].name}
                   </div>
                 </div>
@@ -1776,8 +1588,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
               {activeSplit.playoffs.qualifiedIds.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#4595FF' }}>
-                    {activeSplit.name === 'SPRING' ? 'MSI Qualified' : 'Worlds Qualified'}
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#5eead4' }}>
+                    {activeSplit.name === 'SPRING' ? 'MSI QUALIFIED:' : 'WORLDS QUALIFIED:'}
                   </span>
                   {activeSplit.playoffs.qualifiedIds.map((qid) => {
                     const qt = room.teams[qid];
@@ -1790,10 +1602,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                           alignItems: 'center',
                           gap: 6,
                           padding: '4px 10px',
-                          borderRadius: 6,
-                          background: '#182232',
-                          border: '1px solid #28374E',
-                          color: '#F1F5FA',
+                          borderRadius: 999,
+                          background: 'rgba(10, 200, 185, 0.15)',
+                          border: '1px solid rgba(10, 200, 185, 0.45)',
+                          color: '#f0e6d2',
                           fontSize: 12,
                           fontWeight: 700,
                         }}
@@ -1814,7 +1626,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             </div>
           )}
 
-          {/* 4-Team Bo5 Bracket Grid with Connector */}
+          {/* 4-Team Bo5 Bracket Grid */}
           <div
             style={{
               display: 'grid',
@@ -1823,41 +1635,19 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               alignItems: 'center',
             }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: '#97A9C2',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid #1E2A3B',
-                }}
-              >
-                Semifinals (Bo5)
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#c8aa6e', letterSpacing: '0.1em' }}>
+                SEMIFINALS (Bo5)
               </div>
-              {renderBracketCard(activeSplit.playoffs.semifinal1, 'Semifinal 1 (#1 vs #4)')}
-              {renderBracketCard(activeSplit.playoffs.semifinal2, 'Semifinal 2 (#2 vs #3)')}
+              {renderBracketCard(activeSplit.playoffs.semifinal1, 'SEMIFINAL 1 (#1 vs #4)')}
+              {renderBracketCard(activeSplit.playoffs.semifinal2, 'SEMIFINAL 2 (#2 vs #3)')}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: '#E5B95C',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid rgba(200, 155, 60, 0.35)',
-                }}
-              >
-                Grand Finals (Bo5)
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#facc15', letterSpacing: '0.1em' }}>
+                GRAND FINALS (Bo5)
               </div>
-              {renderBracketCard(
-                activeSplit.playoffs.finals,
-                `${league} ${activeSplit.name === 'SPRING' ? 'Spring' : 'Summer'} Grand Finals`,
-                true
-              )}
+              {renderBracketCard(activeSplit.playoffs.finals, `${league} ${activeSplit.name} GRAND FINALS`, true)}
             </div>
           </div>
         </div>
@@ -1870,38 +1660,31 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
           {room.msi.championId && room.teams[room.msi.championId] && (
             <div
+              className="hex-card"
               style={{
-                ...panelStyle,
+                ...cardStyle,
                 padding: '18px 24px',
-                borderColor: 'rgba(29, 122, 252, 0.5)',
+                borderColor: '#0ac8b9',
                 background:
-                  'linear-gradient(90deg, rgba(29, 122, 252, 0.14) 0%, #111824 60%)',
+                  'linear-gradient(90deg, rgba(10, 200, 185, 0.18) 0%, rgba(16, 27, 46, 0.96) 65%)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 16,
               }}
             >
-              <Trophy size={28} strokeWidth={1.75} color="#4595FF" />
+              <Trophy size={32} color="#5eead4" />
               <TeamBadge
                 logo={room.teams[room.msi.championId].logo}
                 tag={room.teams[room.msi.championId].tag}
                 teamName={room.teams[room.msi.championId].name}
                 useOfficialLogo={!room.teams[room.msi.championId].isHuman}
-                size={46}
+                size={48}
               />
               <div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#4595FF' }}>
-                  Mid-Season Invitational Champion
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#5eead4', letterSpacing: '0.14em' }}>
+                  MID-SEASON INVITATIONAL CHAMPION
                 </div>
-                <div
-                  style={{
-                    fontFamily: FONT_DISPLAY,
-                    fontSize: 26,
-                    fontWeight: 800,
-                    color: '#F1F5FA',
-                    lineHeight: 1.05,
-                  }}
-                >
+                <div style={{ fontFamily: "'Cinzel', serif", fontSize: 22, fontWeight: 800, color: '#f0e6d2' }}>
                   {room.teams[room.msi.championId].name} ({room.teams[room.msi.championId].region})
                 </div>
               </div>
@@ -1918,17 +1701,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           >
             {/* Quarterfinals */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: '#4595FF',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid #1E2A3B',
-                }}
-              >
-                Quarterfinals (Bo5)
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#0ac8b9', letterSpacing: '0.1em' }}>
+                QUARTERFINALS (Bo5)
               </div>
               {[0, 1, 2, 3].map((i) => (
                 <React.Fragment key={`msi-qf-${i}`}>
@@ -1939,45 +1713,22 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
             {/* Semifinals */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: '#97A9C2',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid #1E2A3B',
-                }}
-              >
-                Semifinals (Bo5)
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#c8aa6e', letterSpacing: '0.1em' }}>
+                SEMIFINALS (Bo5)
               </div>
               {[0, 1].map((i) => (
                 <React.Fragment key={`msi-sf-${i}`}>
-                  {renderBracketCard(
-                    room.msi!.semifinals[i] ?? null,
-                    `MSI Semifinal ${i + 1}`,
-                    false,
-                    true
-                  )}
+                  {renderBracketCard(room.msi!.semifinals[i] ?? null, `MSI SEMIFINAL ${i + 1}`, false, true)}
                 </React.Fragment>
               ))}
             </div>
 
             {/* Finals */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: '#E5B95C',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid rgba(200, 155, 60, 0.35)',
-                }}
-              >
-                MSI Grand Finals (Bo5)
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#facc15', letterSpacing: '0.1em' }}>
+                MSI GRAND FINALS (Bo5)
               </div>
-              {renderBracketCard(room.msi.finals, 'MSI Grand Finals', true, true)}
+              {renderBracketCard(room.msi.finals, 'MSI GRAND FINALS', true, true)}
             </div>
           </div>
         </div>
@@ -1997,10 +1748,11 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           {room.worlds.groups.map((group) => (
             <div
               key={group.name}
+              className="hex-card"
               style={{
-                ...panelStyle,
+                ...cardStyle,
                 padding: 18,
-                borderColor: 'rgba(200, 155, 60, 0.32)',
+                borderColor: 'rgba(250, 204, 21, 0.36)',
               }}
             >
               <div
@@ -2014,31 +1766,32 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 <h2
                   style={{
                     margin: 0,
-                    fontFamily: FONT_DISPLAY,
-                    fontSize: 22,
-                    fontWeight: 800,
-                    color: '#E5B95C',
+                    fontFamily: "'Cinzel', serif",
+                    fontSize: 18,
+                    color: '#facc15',
+                    letterSpacing: '0.08em',
                   }}
                 >
-                  Group {group.name}
+                  GROUP {group.name}
                 </h2>
-                <span style={{ fontSize: 11.5, color: '#22C58B', fontWeight: 600 }}>
+                <span style={{ fontSize: 11, color: '#4ade80', fontWeight: 700 }}>
                   Top 2 Advance to Knockouts
                 </span>
               </div>
 
-              {renderStandingsTable(group.standings, 2, 'Top 2 Advance to Knockouts', true)}
+              {renderStandingsTable(group.standings, 2, 'TOP 2 ADVANCE TO KNOCKOUTS', true)}
 
               <div style={{ marginTop: 14 }}>
                 <div
                   style={{
-                    fontSize: 11.5,
-                    fontWeight: 700,
-                    color: '#7689A3',
+                    fontSize: 10,
+                    fontWeight: 800,
+                    letterSpacing: '0.12em',
+                    color: '#94a3b8',
                     marginBottom: 8,
                   }}
                 >
-                  Group {group.name} Matches (Bo1)
+                  GROUP {group.name} MATCHES (Bo1)
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {group.matches.map((m) => renderMatchCard(m, true))}
@@ -2050,18 +1803,20 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       )}
 
       {/* ================================================================= */}
-      {/* VIEW 5: WORLDS KNOCKOUTS (8-TEAM CHAMPIONSHIP BRACKET)            */}
+      {/* VIEW 5: WORLDS KNOCKOUTS (8-TEAM GOLD HEXTECH BRACKET)            */}
       {/* ================================================================= */}
       {room.phase === 'WORLDS_KNOCKOUT' && room.worlds && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
           {room.worlds.championId && room.teams[room.worlds.championId] && (
             <div
+              className="hex-card"
               style={{
-                ...panelStyle,
+                ...cardStyle,
                 padding: '22px 26px',
-                borderColor: '#C89B3C',
+                border: '2px solid #facc15',
                 background:
-                  'linear-gradient(135deg, rgba(200, 155, 60, 0.16) 0%, #111824 60%)',
+                  'radial-gradient(ellipse at center, rgba(250, 204, 21, 0.22) 0%, rgba(16, 27, 46, 0.97) 68%)',
+                boxShadow: '0 0 36px rgba(250, 204, 21, 0.25)',
                 display: 'flex',
                 flexWrap: 'wrap',
                 alignItems: 'center',
@@ -2070,27 +1825,19 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <Trophy size={36} strokeWidth={1.75} color="#C89B3C" />
+                <Trophy size={40} color="#facc15" />
                 <TeamBadge
                   logo={room.teams[room.worlds.championId].logo}
                   tag={room.teams[room.worlds.championId].tag}
                   teamName={room.teams[room.worlds.championId].name}
                   useOfficialLogo={!room.teams[room.worlds.championId].isHuman}
-                  size={54}
+                  size={56}
                 />
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#E5B95C' }}>
-                    World Champions
+                  <div style={{ fontSize: 12, fontWeight: 900, color: '#facc15', letterSpacing: '0.16em' }}>
+                    WORLD CHAMPIONS
                   </div>
-                  <div
-                    style={{
-                      fontFamily: FONT_DISPLAY,
-                      fontSize: 30,
-                      fontWeight: 800,
-                      color: '#F1F5FA',
-                      lineHeight: 1.05,
-                    }}
-                  >
+                  <div style={{ fontFamily: "'Cinzel', serif", fontSize: 26, fontWeight: 900, color: '#fffbeb' }}>
                     {room.teams[room.worlds.championId].name} ({room.teams[room.worlds.championId].region})
                   </div>
                 </div>
@@ -2099,31 +1846,16 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               {room.worlds.worldsMvp && (
                 <div
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '10px 14px',
-                    borderRadius: 8,
-                    background: '#182232',
-                    border: '1px solid rgba(200, 155, 60, 0.45)',
+                    padding: '10px 16px',
+                    borderRadius: 10,
+                    background: 'rgba(6, 13, 24, 0.8)',
+                    border: '1px solid rgba(250, 204, 21, 0.5)',
                     fontSize: 13,
-                    color: '#F1F5FA',
+                    color: '#fef08a',
                   }}
                 >
-                  <Award size={16} strokeWidth={1.75} color="#C89B3C" />
-                  <span style={{ color: '#E5B95C', fontWeight: 700 }}>Finals MVP</span>
-                  <strong>{room.worlds.worldsMvp.player.ign}</strong>
-                  <span
-                    style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 12,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: '#97A9C2',
-                    }}
-                  >
-                    {room.worlds.worldsMvp.player.rating} OVR
-                  </span>
-                  <span style={{ color: '#97A9C2' }}>{room.worlds.worldsMvp.teamName}</span>
+                  ★ Finals MVP: <strong>{room.worlds.worldsMvp.player.ign}</strong> (
+                  {room.worlds.worldsMvp.player.rating} OVR · {room.worlds.worldsMvp.teamName})
                 </div>
               )}
             </div>
@@ -2139,75 +1871,34 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           >
             {/* Quarterfinals */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: '#97A9C2',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid #1E2A3B',
-                }}
-              >
-                Quarterfinals (Bo5)
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 800, color: '#c8aa6e', letterSpacing: '0.12em' }}>
+                QUARTERFINALS (Bo5)
               </div>
               {[0, 1, 2, 3].map((i) => (
                 <React.Fragment key={`w-qf-${i}`}>
-                  {renderBracketCard(
-                    room.worlds!.quarterfinals[i] ?? null,
-                    `Worlds QF ${i + 1}`,
-                    true,
-                    true
-                  )}
+                  {renderBracketCard(room.worlds!.quarterfinals[i] ?? null, `WORLDS QF ${i + 1}`, true, true)}
                 </React.Fragment>
               ))}
             </div>
 
             {/* Semifinals */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-              <div
-                style={{
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: '#E5B95C',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid rgba(200, 155, 60, 0.3)',
-                }}
-              >
-                Semifinals (Bo5)
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 800, color: '#f5dfa4', letterSpacing: '0.12em' }}>
+                SEMIFINALS (Bo5)
               </div>
               {[0, 1].map((i) => (
                 <React.Fragment key={`w-sf-${i}`}>
-                  {renderBracketCard(
-                    room.worlds!.semifinals[i] ?? null,
-                    `Worlds Semifinal ${i + 1}`,
-                    true,
-                    true
-                  )}
+                  {renderBracketCard(room.worlds!.semifinals[i] ?? null, `WORLDS SEMIFINAL ${i + 1}`, true, true)}
                 </React.Fragment>
               ))}
             </div>
 
             {/* Worlds Grand Finals */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 7,
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 18,
-                  fontWeight: 800,
-                  color: '#E5B95C',
-                  paddingBottom: 6,
-                  borderBottom: '1px solid rgba(200, 155, 60, 0.45)',
-                }}
-              >
-                <Trophy size={15} strokeWidth={1.75} color="#C89B3C" />
-                <span>Worlds Grand Finals (Bo5)</span>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 14, fontWeight: 900, color: '#facc15', letterSpacing: '0.14em' }}>
+                ★ WORLDS GRAND FINALS (Bo5)
               </div>
-              {renderBracketCard(room.worlds.finals, 'Worlds Grand Finals', true, true)}
+              {renderBracketCard(room.worlds.finals, 'WORLDS GRAND FINALS', true, true)}
             </div>
           </div>
         </div>
@@ -2223,7 +1914,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             position: 'fixed',
             inset: 0,
             zIndex: 95,
-            background: 'rgba(5, 9, 16, 0.82)',
+            background: 'rgba(3, 8, 18, 0.8)',
             backdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
@@ -2232,15 +1923,16 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           }}
         >
           <div
+            className="hex-card"
             onClick={(e) => e.stopPropagation()}
             style={{
-              ...panelStyle,
+              ...cardStyle,
               width: '100%',
               maxWidth: 860,
               maxHeight: '90vh',
               overflowY: 'auto',
               padding: 24,
-              borderColor: '#28374E',
+              borderColor: 'rgba(200, 170, 110, 0.6)',
             }}
           >
             <div
@@ -2265,66 +1957,57 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     <h2
                       style={{
                         margin: 0,
-                        fontFamily: FONT_DISPLAY,
-                        fontSize: 24,
-                        fontWeight: 800,
-                        color: '#F1F5FA',
-                        lineHeight: 1.1,
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 20,
+                        color: '#f0e6d2',
                       }}
                     >
                       {inspectTeam.name} [{inspectTeam.tag}]
                     </h2>
                     <span
                       style={{
-                        fontFamily: FONT_MONO,
                         fontSize: 11,
-                        fontWeight: 700,
-                        color: REGION_BADGE_COLORS[inspectTeam.region] ?? '#97A9C2',
-                        background: '#182232',
+                        fontWeight: 800,
+                        color: REGION_BADGE_COLORS[inspectTeam.region] ?? '#cbd5e1',
+                        background: 'rgba(148, 163, 184, 0.14)',
                         padding: '2px 8px',
-                        borderRadius: 5,
+                        borderRadius: 4,
                       }}
                     >
                       {inspectTeam.region}
                     </span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                    <span style={{ fontSize: 12, color: '#97A9C2' }}>
-                      {inspectTeam.isHuman
-                        ? `Manager: ${inspectTeam.ownerName || 'Human'}`
-                        : 'AI Roster'}
+                    <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                      {inspectTeam.isHuman ? `Manager: ${inspectTeam.ownerName || 'Human'}` : 'AI Roster'}
                     </span>
                     {inspectTeam.isHuman && (
                       <>
                         <span
                           style={{
-                            fontFamily: FONT_MONO,
                             fontSize: 11,
-                            fontWeight: 700,
-                            fontVariantNumeric: 'tabular-nums',
+                            fontWeight: 800,
                             padding: '2px 8px',
-                            borderRadius: 5,
-                            background: 'rgba(34, 197, 139, 0.12)',
-                            border: '1px solid rgba(34, 197, 139, 0.35)',
-                            color: '#22C58B',
+                            borderRadius: 999,
+                            background: 'rgba(16, 185, 129, 0.15)',
+                            border: '1px solid rgba(52, 211, 153, 0.45)',
+                            color: '#6ee7b7',
                           }}
                         >
-                          Org Budget ${inspectTeam.budget.toFixed(1)}M
+                          Org Budget: ${inspectTeam.budget.toFixed(1)}M
                         </span>
                         <span
                           style={{
-                            fontFamily: FONT_MONO,
                             fontSize: 11,
-                            fontWeight: 600,
-                            fontVariantNumeric: 'tabular-nums',
+                            fontWeight: 800,
                             padding: '2px 8px',
-                            borderRadius: 5,
-                            background: '#182232',
-                            border: '1px solid #28374E',
-                            color: '#97A9C2',
+                            borderRadius: 999,
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.42)',
+                            color: '#bae6fd',
                           }}
                         >
-                          Bench {inspectTeam.bench.length}/2
+                          Bench: {inspectTeam.bench.length} / 2
                         </span>
                       </>
                     )}
@@ -2336,18 +2019,15 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 type="button"
                 onClick={() => setInspectTeamId(null)}
                 style={{
-                  background: '#182232',
-                  border: '1px solid #28374E',
+                  background: 'rgba(148, 163, 184, 0.14)',
+                  border: '1px solid rgba(148, 163, 184, 0.3)',
                   borderRadius: 8,
                   padding: 7,
-                  color: '#97A9C2',
+                  color: '#cbd5e1',
                   cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
                 }}
               >
-                <X size={18} strokeWidth={1.75} />
+                <X size={18} />
               </button>
             </div>
 
@@ -2365,9 +2045,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   <div
                     style={{
                       flex: '1 1 240px',
-                      padding: '10px 12px',
+                      padding: '8px 12px',
                       borderRadius: 8,
-                      background: '#182232',
+                      background: 'rgba(10, 200, 185, 0.08)',
+                      border: `1px solid ${inspectTeam.coach.accentColor || 'rgba(10, 200, 185, 0.4)'}66`,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -2375,21 +2056,22 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: 10.5, fontWeight: 600, color: '#7689A3' }}>
-                        Head Coach
+                      <div style={{ fontSize: 10, fontWeight: 800, color: '#94a3b8', letterSpacing: '0.08em' }}>
+                        HEAD COACH
                       </div>
-                      <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F1F5FA' }}>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: '#f0e6d2' }}>
                         {inspectTeam.coach.name}
                       </div>
                     </div>
                     <span
                       style={{
                         fontSize: 11,
-                        fontWeight: 600,
+                        fontWeight: 700,
                         padding: '3px 8px',
-                        borderRadius: 6,
-                        background: 'rgba(29, 122, 252, 0.14)',
-                        color: '#4595FF',
+                        borderRadius: 999,
+                        background: 'rgba(10, 200, 185, 0.14)',
+                        border: '1px solid rgba(10, 200, 185, 0.4)',
+                        color: '#5eead4',
                       }}
                     >
                       {inspectTeam.coach.perkLabel}
@@ -2401,9 +2083,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   <div
                     style={{
                       flex: '1 1 240px',
-                      padding: '10px 12px',
+                      padding: '8px 12px',
                       borderRadius: 8,
-                      background: '#182232',
+                      background: 'rgba(200, 170, 110, 0.08)',
+                      border: '1px solid rgba(200, 170, 110, 0.35)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -2411,34 +2094,41 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: 10.5, fontWeight: 600, color: '#7689A3' }}>
-                        Season Sponsor
+                      <div style={{ fontSize: 10, fontWeight: 800, color: '#94a3b8', letterSpacing: '0.08em' }}>
+                        SEASON SPONSOR
                       </div>
-                      <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F1F5FA' }}>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: '#f5dfa4' }}>
                         {inspectTeam.sponsor.name}
                       </div>
-                      <div style={{ fontSize: 11, color: '#97A9C2' }}>
+                      <div style={{ fontSize: 10, color: '#94a3b8' }}>
                         {inspectTeam.sponsor.goalLabel} (+${inspectTeam.sponsor.payoutM}M)
                       </div>
                     </div>
                     <span
                       style={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
+                        fontSize: 10,
+                        fontWeight: 900,
+                        letterSpacing: '0.08em',
                         padding: '3px 8px',
-                        borderRadius: 6,
+                        borderRadius: 999,
                         background:
                           inspectTeam.sponsor.status === 'PAID'
-                            ? 'rgba(34, 197, 139, 0.14)'
+                            ? 'rgba(16, 185, 129, 0.2)'
                             : inspectTeam.sponsor.status === 'FAILED'
-                              ? 'rgba(229, 72, 77, 0.14)'
-                              : 'rgba(200, 155, 60, 0.14)',
+                              ? 'rgba(239, 68, 68, 0.2)'
+                              : 'rgba(250, 204, 21, 0.16)',
+                        border:
+                          inspectTeam.sponsor.status === 'PAID'
+                            ? '1px solid rgba(52, 211, 153, 0.55)'
+                            : inspectTeam.sponsor.status === 'FAILED'
+                              ? '1px solid rgba(248, 113, 113, 0.55)'
+                              : '1px solid rgba(250, 204, 21, 0.5)',
                         color:
                           inspectTeam.sponsor.status === 'PAID'
-                            ? '#22C58B'
+                            ? '#6ee7b7'
                             : inspectTeam.sponsor.status === 'FAILED'
-                              ? '#FF6B70'
-                              : '#E5B95C',
+                              ? '#fca5a5'
+                              : '#fef08a',
                       }}
                     >
                       {inspectTeam.sponsor.status}
@@ -2473,21 +2163,20 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   >
                     <div
                       style={{
-                        padding: '9px 10px',
+                        padding: '8px 10px',
                         borderRadius: 8,
-                        background: '#182232',
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border: '1px solid rgba(148, 163, 184, 0.22)',
                         textAlign: 'center',
                       }}
                     >
-                      <div style={{ fontSize: 11, fontWeight: 600, color: '#7689A3' }}>Base Avg</div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8' }}>BASE AVG</div>
                       <div
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 20,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: '#F1F5FA',
-                          marginTop: 2,
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: '#f0e6d2',
                         }}
                       >
                         {inspectTeam.rating.baseAvg.toFixed(1)}
@@ -2496,21 +2185,20 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
                     <div
                       style={{
-                        padding: '9px 10px',
+                        padding: '8px 10px',
                         borderRadius: 8,
-                        background: '#182232',
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border: '1px solid rgba(10, 200, 185, 0.35)',
                         textAlign: 'center',
                       }}
                     >
-                      <div style={{ fontSize: 11, fontWeight: 600, color: '#4595FF' }}>Synergy</div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#5eead4' }}>SYNERGY</div>
                       <div
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 20,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: inspectTeam.rating.synergyBonus > 0 ? '#4595FF' : '#7689A3',
-                          marginTop: 2,
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: inspectTeam.rating.synergyBonus > 0 ? '#0ac8b9' : '#64748b',
                         }}
                       >
                         +{inspectTeam.rating.synergyBonus.toFixed(1)}
@@ -2519,32 +2207,31 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
                     <div
                       style={{
-                        padding: '9px 10px',
+                        padding: '8px 10px',
                         borderRadius: 8,
-                        background: '#182232',
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border:
+                          inspectFormBonus > 0
+                            ? '1px solid rgba(251, 146, 60, 0.5)'
+                            : '1px solid rgba(148, 163, 184, 0.18)',
                         textAlign: 'center',
                       }}
                     >
                       <div
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: inspectFormBonus > 0 ? '#E5B95C' : '#7689A3',
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: inspectFormBonus > 0 ? '#fdba74' : '#94a3b8',
                         }}
                       >
-                        <Flame size={12} strokeWidth={1.75} /> Form
+                        🔥 FORM
                       </div>
                       <div
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 20,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: inspectFormBonus > 0 ? '#E5B95C' : '#7689A3',
-                          marginTop: 2,
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: inspectFormBonus > 0 ? '#fb923c' : '#64748b',
                         }}
                       >
                         +{inspectFormBonus.toFixed(1)}
@@ -2553,32 +2240,31 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
                     <div
                       style={{
-                        padding: '9px 10px',
+                        padding: '8px 10px',
                         borderRadius: 8,
-                        background: '#182232',
+                        background: 'rgba(6, 13, 24, 0.78)',
+                        border:
+                          inspectCohesionBonus > 0
+                            ? '1px solid rgba(56, 189, 248, 0.48)'
+                            : '1px solid rgba(148, 163, 184, 0.18)',
                         textAlign: 'center',
                       }}
                     >
                       <div
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: inspectCohesionBonus > 0 ? '#22C58B' : '#7689A3',
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: inspectCohesionBonus > 0 ? '#bae6fd' : '#94a3b8',
                         }}
                       >
-                        <Shield size={12} strokeWidth={1.75} /> Cohesion
+                        🛡️ COHESION
                       </div>
                       <div
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 20,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: inspectCohesionBonus > 0 ? '#22C58B' : '#7689A3',
-                          marginTop: 2,
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 24,
+                          lineHeight: 1.1,
+                          color: inspectCohesionBonus > 0 ? '#38bdf8' : '#64748b',
                         }}
                       >
                         +{inspectCohesionBonus.toFixed(1)}
@@ -2587,24 +2273,20 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
 
                     <div
                       style={{
-                        padding: '9px 10px',
+                        padding: '8px 10px',
                         borderRadius: 8,
-                        background: 'rgba(29, 122, 252, 0.14)',
-                        border: '1px solid rgba(29, 122, 252, 0.4)',
+                        background: 'rgba(250, 204, 21, 0.1)',
+                        border: '1px solid rgba(250, 204, 21, 0.5)',
                         textAlign: 'center',
                       }}
                     >
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#4595FF' }}>
-                        Total OVR
-                      </div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#fef08a' }}>TOTAL OVR</div>
                       <div
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 22,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: '#F1F5FA',
-                          marginTop: 1,
+                          fontFamily: "'Bebas Neue', sans-serif",
+                          fontSize: 26,
+                          lineHeight: 1.05,
+                          color: '#facc15',
                         }}
                       >
                         {inspectTeam.rating.totalOvr}
@@ -2618,19 +2300,16 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                         <span
                           key={`syn-${note}-${idx}`}
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
                             fontSize: 11,
-                            fontWeight: 600,
-                            padding: '4px 9px',
-                            borderRadius: 6,
-                            background: 'rgba(29, 122, 252, 0.12)',
-                            border: '1px solid rgba(29, 122, 252, 0.35)',
-                            color: '#4595FF',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            background: 'rgba(10, 200, 185, 0.14)',
+                            border: '1px solid rgba(10, 200, 185, 0.38)',
+                            color: '#5eead4',
                           }}
                         >
-                          <Sparkles size={11} strokeWidth={1.75} /> {note}
+                          ✦ {note}
                         </span>
                       ))}
                       {(inspectFormNotes.length > 0
@@ -2642,19 +2321,16 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                         <span
                           key={`form-${note}-${idx}`}
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
                             fontSize: 11,
-                            fontWeight: 600,
-                            padding: '4px 9px',
-                            borderRadius: 6,
-                            background: 'rgba(200, 155, 60, 0.14)',
-                            border: '1px solid rgba(200, 155, 60, 0.38)',
-                            color: '#E5B95C',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            background: 'rgba(251, 146, 60, 0.16)',
+                            border: '1px solid rgba(251, 146, 60, 0.48)',
+                            color: '#fdba74',
                           }}
                         >
-                          <Flame size={11} strokeWidth={1.75} /> {note}
+                          🔥 {note}
                         </span>
                       ))}
                       {(inspectCohesionNotes.length > 0
@@ -2666,19 +2342,16 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                         <span
                           key={`coh-${note}-${idx}`}
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
                             fontSize: 11,
-                            fontWeight: 600,
-                            padding: '4px 9px',
-                            borderRadius: 6,
-                            background: 'rgba(34, 197, 139, 0.12)',
-                            border: '1px solid rgba(34, 197, 139, 0.35)',
-                            color: '#22C58B',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(200, 170, 110, 0.48)',
+                            color: '#bae6fd',
                           }}
                         >
-                          <Shield size={11} strokeWidth={1.75} /> {note}
+                          🛡️ {note}
                         </span>
                       ))}
                     </div>
@@ -2707,7 +2380,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     style={{
                       marginTop: 8,
                       paddingTop: 10,
-                      borderTop: '1px solid #1E2A3B',
+                      borderTop: '1px solid rgba(200, 170, 110, 0.22)',
                     }}
                   >
                     <div
@@ -2716,20 +2389,15 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         marginBottom: 8,
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        color: '#97A9C2',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: '0.1em',
+                        color: '#bae6fd',
                       }}
                     >
-                      <span>Bench ({inspectTeam.bench.length} / 2)</span>
-                      <span
-                        style={{
-                          fontFamily: FONT_MONO,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: '#22C58B',
-                        }}
-                      >
-                        Budget ${inspectTeam.budget.toFixed(1)}M
+                      <span>BENCH ({inspectTeam.bench.length} / 2)</span>
+                      <span style={{ color: '#6ee7b7' }}>
+                        Budget: ${inspectTeam.budget.toFixed(1)}M
                       </span>
                     </div>
                     {inspectTeam.bench.length > 0 ? (
@@ -2743,9 +2411,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                         style={{
                           padding: '10px 12px',
                           borderRadius: 8,
-                          background: '#182232',
+                          background: 'rgba(6, 13, 24, 0.65)',
+                          border: '1px dashed rgba(148, 163, 184, 0.25)',
                           fontSize: 12,
-                          color: '#7689A3',
+                          color: '#64748b',
                           textAlign: 'center',
                         }}
                       >

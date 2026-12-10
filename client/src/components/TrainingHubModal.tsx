@@ -35,9 +35,9 @@ export interface TrainingHubModalProps {
 type HubTab = 'training' | 'academy' | 'facilities';
 type FacilityKey = keyof FacilityLevels;
 
-const FONT_DISPLAY = "var(--font-display, 'Barlow Condensed', system-ui, sans-serif)";
-const FONT_BODY = "var(--font-body, 'Plus Jakarta Sans', system-ui, sans-serif)";
-const FONT_MONO = "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)";
+const FONT_SERIF = "var(--font-serif, 'Cinzel', serif)";
+const FONT_DISPLAY = "var(--font-display, 'Bebas Neue', sans-serif)";
+const FONT_BODY = "var(--font-sans, 'Inter', system-ui, sans-serif)";
 
 const BOOTCAMP_COST_M = 2.5;
 const REGEN_SIGN_COST_M = 1.2;
@@ -49,7 +49,7 @@ interface TrainingProgramConfig {
   summary: string;
   detail: string;
   icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
-  accent: 'blue' | 'emerald' | 'gold';
+  accent: 'teal' | 'emerald' | 'gold';
 }
 
 const TRAINING_PROGRAMS: TrainingProgramConfig[] = [
@@ -60,7 +60,7 @@ const TRAINING_PROGRAMS: TrainingProgramConfig[] = [
     summary: 'Boosts young players (<= 22y / Prodigies) +1 to +2 OVR toward Potential.',
     detail: 'Slight fatigue risk for high-volume starters.',
     icon: Dumbbell,
-    accent: 'blue',
+    accent: 'teal',
   },
   {
     id: 'MACRO_LAB',
@@ -266,14 +266,14 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 96,
-        background: 'rgba(6, 10, 16, 0.82)',
+        background: 'rgba(3, 7, 16, 0.82)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 16,
         fontFamily: FONT_BODY,
-        color: '#F1F5FA',
+        color: '#f0e6d2',
       }}
     >
       <style>{`
@@ -288,31 +288,39 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
           gap: 12px;
         }
         .thm-program-card {
-          transition: background-color 140ms ease, border-color 140ms ease;
+          transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
         }
         .thm-program-card:not(:disabled):hover {
-          background-color: #1F2D42 !important;
-          border-color: #3B5070 !important;
+          background-color: rgba(16, 27, 46, 0.96) !important;
+          border-color: rgba(200, 170, 110, 0.65) !important;
+          transform: translateY(-1px);
         }
-        .thm-btn-primary {
+        .thm-btn-gold {
+          transition: filter 140ms ease, transform 140ms ease;
+        }
+        .thm-btn-gold:not(:disabled):hover {
+          filter: brightness(1.08);
+        }
+        .thm-btn-teal {
           transition: background-color 140ms ease, border-color 140ms ease;
         }
-        .thm-btn-primary:not(:disabled):hover {
-          background-color: #4595FF !important;
+        .thm-btn-teal:not(:disabled):hover {
+          background-color: rgba(10, 200, 185, 0.25) !important;
+          border-color: rgba(10, 200, 185, 0.8) !important;
         }
         .thm-focus-btn {
           transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
         }
         .thm-focus-btn:not(:disabled):hover {
-          background-color: #1F2D42 !important;
-          color: #F1F5FA !important;
+          background-color: rgba(10, 200, 185, 0.16) !important;
+          color: #f0e6d2 !important;
         }
         .thm-tab-btn {
           transition: color 140ms ease, background-color 140ms ease;
         }
         .thm-tab-btn:hover {
-          color: #F1F5FA !important;
-          background-color: rgba(31, 45, 66, 0.55) !important;
+          color: #f0d79a !important;
+          background-color: rgba(200, 170, 110, 0.1) !important;
         }
         @media (max-width: 820px) {
           .thm-cards-3 {
@@ -335,10 +343,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          background: '#111824',
-          border: '1px solid #1E2A3B',
-          borderRadius: 12,
-          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 64px rgba(4, 8, 15, 0.82)',
+          background:
+            'linear-gradient(165deg, rgba(16, 27, 46, 0.98) 0%, rgba(6, 12, 24, 0.99) 100%)',
+          border: '1px solid rgba(200, 170, 110, 0.45)',
+          borderRadius: 14,
+          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.7)',
         }}
       >
         {/* Header */}
@@ -350,8 +359,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
             justifyContent: 'space-between',
             gap: 12,
             padding: '16px 20px',
-            background: '#0B1018',
-            borderBottom: '1px solid #1E2A3B',
+            background: 'rgba(6, 12, 24, 0.65)',
+            borderBottom: '1px solid rgba(200, 170, 110, 0.28)',
             flexShrink: 0,
           }}
         >
@@ -367,12 +376,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 24,
+                  fontFamily: FONT_SERIF,
+                  fontSize: 21,
                   fontWeight: 700,
-                  letterSpacing: '0.01em',
-                  color: '#F1F5FA',
-                  lineHeight: 1.1,
+                  letterSpacing: '0.06em',
+                  color: '#f0e6d2',
+                  lineHeight: 1.15,
                 }}
               >
                 Development Hub
@@ -385,16 +394,16 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   gap: 10,
                   marginTop: 3,
                   fontSize: 12.5,
-                  color: '#97A9C2',
+                  color: '#9fb0c8',
                 }}
               >
                 <span>{myTeam.name}</span>
-                <span style={{ width: 1, height: 12, background: '#28374E' }} />
-                <span style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
-                  Season {room.seasonYear}
+                <span style={{ width: 1, height: 12, background: 'rgba(200, 170, 110, 0.3)' }} />
+                <span>Season {room.seasonYear}</span>
+                <span style={{ width: 1, height: 12, background: 'rgba(200, 170, 110, 0.3)' }} />
+                <span style={{ color: '#c8aa6e', fontWeight: 600 }}>
+                  {room.settings.homeLeague}
                 </span>
-                <span style={{ width: 1, height: 12, background: '#28374E' }} />
-                <span>{room.settings.homeLeague}</span>
               </div>
             </div>
           </div>
@@ -405,21 +414,20 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                padding: '6px 12px',
+                padding: '5px 12px',
                 borderRadius: 8,
-                background: '#182232',
-                border: '1px solid #28374E',
-                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+                background: 'rgba(8, 15, 28, 0.85)',
+                border: '1px solid rgba(10, 200, 185, 0.45)',
               }}
             >
-              <span style={{ fontSize: 12, color: '#97A9C2' }}>Org Budget</span>
+              <span style={{ fontSize: 11.5, color: '#9fb0c8' }}>Org Budget</span>
               <span
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontVariantNumeric: 'tabular-nums',
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  color: '#22C58B',
+                  fontFamily: FONT_DISPLAY,
+                  fontSize: 20,
+                  letterSpacing: '0.04em',
+                  lineHeight: 1,
+                  color: '#5eead4',
                 }}
               >
                 {formatMoney(myTeam.budget)}
@@ -437,9 +445,9 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 width: 34,
                 height: 34,
                 borderRadius: 8,
-                background: '#182232',
-                border: '1px solid #28374E',
-                color: '#97A9C2',
+                background: 'rgba(8, 15, 28, 0.85)',
+                border: '1px solid rgba(200, 170, 110, 0.35)',
+                color: '#c8aa6e',
                 cursor: 'pointer',
               }}
             >
@@ -456,8 +464,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'stretch',
-            background: '#111824',
-            borderBottom: '1px solid #1E2A3B',
+            background: 'rgba(5, 11, 20, 0.72)',
+            borderBottom: '1px solid rgba(200, 170, 110, 0.24)',
             padding: '0 20px',
             gap: 4,
             flexShrink: 0,
@@ -494,14 +502,14 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 8,
-                  padding: '12px 14px',
-                  background: active ? '#1F2D42' : 'transparent',
+                  padding: '12px 15px',
+                  background: active ? 'rgba(200, 170, 110, 0.14)' : 'transparent',
                   border: 'none',
-                  borderBottom: active ? '2px solid #1D7AFC' : '2px solid transparent',
-                  color: active ? '#F1F5FA' : '#97A9C2',
+                  borderBottom: active ? '2px solid #c8aa6e' : '2px solid transparent',
+                  color: active ? '#f0d79a' : '#9fb0c8',
                   fontFamily: FONT_BODY,
                   fontSize: 13.5,
-                  fontWeight: active ? 600 : 500,
+                  fontWeight: active ? 700 : 500,
                   cursor: 'pointer',
                 }}
               >
@@ -510,14 +518,13 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 {item.badge !== undefined && (
                   <span
                     style={{
-                      fontFamily: FONT_MONO,
-                      fontVariantNumeric: 'tabular-nums',
                       fontSize: 11,
-                      fontWeight: 700,
+                      fontWeight: 800,
                       padding: '1px 6px',
                       borderRadius: 999,
-                      background: 'rgba(34, 197, 139, 0.14)',
-                      color: '#22C58B',
+                      background: 'rgba(10, 200, 185, 0.18)',
+                      border: '1px solid rgba(10, 200, 185, 0.45)',
+                      color: '#5eead4',
                     }}
                   >
                     {item.badge}
@@ -551,10 +558,9 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   justifyContent: 'space-between',
                   gap: 12,
                   padding: '12px 16px',
-                  background: '#182232',
-                  border: '1px solid #1E2A3B',
+                  background: 'rgba(8, 15, 28, 0.85)',
+                  border: '1px solid rgba(200, 170, 110, 0.28)',
                   borderRadius: 10,
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -566,11 +572,14 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                       padding: '4px 10px',
                       borderRadius: 6,
                       fontSize: 12.5,
-                      fontWeight: 600,
+                      fontWeight: 700,
                       background: trainingUsed
-                        ? 'rgba(118, 137, 163, 0.14)'
-                        : 'rgba(34, 197, 139, 0.14)',
-                      color: trainingUsed ? '#97A9C2' : '#22C58B',
+                        ? 'rgba(159, 176, 200, 0.12)'
+                        : 'rgba(10, 200, 185, 0.16)',
+                      border: trainingUsed
+                        ? '1px solid rgba(200, 170, 110, 0.2)'
+                        : '1px solid rgba(10, 200, 185, 0.45)',
+                      color: trainingUsed ? '#9fb0c8' : '#5eead4',
                     }}
                   >
                     <Check size={14} strokeWidth={1.75} />
@@ -579,8 +588,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                       : '1 session available this stage'}
                   </span>
                   {trainingUsed && activeProgramTitle && (
-                    <span style={{ fontSize: 12.5, color: '#97A9C2' }}>
-                      Ran {activeProgramTitle}
+                    <span style={{ fontSize: 12.5, color: '#9fb0c8' }}>
+                      Ran <strong style={{ color: '#f0d79a' }}>{activeProgramTitle}</strong>
                     </span>
                   )}
                 </div>
@@ -592,29 +601,31 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                     alignItems: 'center',
                     gap: 14,
                     fontSize: 12.5,
-                    color: '#97A9C2',
+                    color: '#9fb0c8',
                   }}
                 >
                   <span>
                     Training Facility{' '}
                     <strong
                       style={{
-                        fontFamily: FONT_MONO,
-                        fontVariantNumeric: 'tabular-nums',
-                        color: '#F1F5FA',
+                        fontFamily: FONT_DISPLAY,
+                        fontSize: 17,
+                        letterSpacing: '0.04em',
+                        color: '#f0d79a',
                       }}
                     >
                       Lv {facilities.training}
                     </strong>
                   </span>
-                  <span style={{ width: 1, height: 12, background: '#28374E' }} />
+                  <span style={{ width: 1, height: 12, background: 'rgba(200, 170, 110, 0.3)' }} />
                   <span>
                     Budget{' '}
                     <strong
                       style={{
-                        fontFamily: FONT_MONO,
-                        fontVariantNumeric: 'tabular-nums',
-                        color: '#22C58B',
+                        fontFamily: FONT_DISPLAY,
+                        fontSize: 17,
+                        letterSpacing: '0.04em',
+                        color: '#5eead4',
                       }}
                     >
                       {formatMoney(myTeam.budget)}
@@ -637,15 +648,16 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   <h3
                     style={{
                       margin: 0,
-                      fontFamily: FONT_DISPLAY,
-                      fontSize: 20,
+                      fontFamily: FONT_SERIF,
+                      fontSize: 17,
                       fontWeight: 700,
-                      color: '#F1F5FA',
+                      letterSpacing: '0.06em',
+                      color: '#f0d79a',
                     }}
                   >
                     Stage Training Programs
                   </h3>
-                  <span style={{ fontSize: 12.5, color: '#7689A3' }}>
+                  <span style={{ fontSize: 12.5, color: '#9fb0c8' }}>
                     Select one program to run for your roster this stage
                   </span>
                 </div>
@@ -659,17 +671,17 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                     const iconColor =
                       prog.accent === 'gold'
-                        ? '#C89B3C'
+                        ? '#f0d79a'
                         : prog.accent === 'emerald'
-                          ? '#22C58B'
-                          : '#4595FF';
+                          ? '#34d399'
+                          : '#5eead4';
 
                     const iconBg =
                       prog.accent === 'gold'
-                        ? 'rgba(200, 155, 60, 0.14)'
+                        ? 'rgba(200, 170, 110, 0.16)'
                         : prog.accent === 'emerald'
-                          ? 'rgba(34, 197, 139, 0.14)'
-                          : 'rgba(29, 122, 252, 0.14)';
+                          ? 'rgba(16, 185, 129, 0.16)'
+                          : 'rgba(10, 200, 185, 0.16)';
 
                     return (
                       <button
@@ -685,15 +697,16 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                           justifyContent: 'space-between',
                           gap: 12,
                           padding: 16,
-                          borderRadius: 10,
-                          background: wasSelected ? '#1F2D42' : '#182232',
+                          borderRadius: 11,
+                          background: wasSelected
+                            ? 'linear-gradient(155deg, rgba(16, 36, 54, 0.95), rgba(8, 15, 28, 0.96))'
+                            : 'rgba(8, 15, 28, 0.85)',
                           border: wasSelected
-                            ? '1px solid #22C58B'
-                            : '1px solid #1E2A3B',
-                          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+                            ? '1px solid rgba(10, 200, 185, 0.65)'
+                            : '1px solid rgba(200, 170, 110, 0.28)',
                           cursor: disabled ? 'not-allowed' : 'pointer',
                           opacity: trainingUsed && !wasSelected ? 0.52 : !canAfford ? 0.65 : 1,
-                          color: '#F1F5FA',
+                          color: '#f0e6d2',
                           fontFamily: FONT_BODY,
                         }}
                       >
@@ -716,6 +729,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                   height: 34,
                                   borderRadius: 8,
                                   background: iconBg,
+                                  border: `1px solid ${iconColor}44`,
                                   color: iconColor,
                                   flexShrink: 0,
                                 }}
@@ -724,11 +738,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                               </span>
                               <span
                                 style={{
-                                  fontFamily: FONT_DISPLAY,
-                                  fontSize: 19,
+                                  fontFamily: FONT_SERIF,
+                                  fontSize: 15.5,
                                   fontWeight: 700,
-                                  lineHeight: 1.15,
-                                  color: '#F1F5FA',
+                                  letterSpacing: '0.04em',
+                                  lineHeight: 1.2,
+                                  color: '#f0e6d2',
                                 }}
                               >
                                 {prog.title}
@@ -737,28 +752,33 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                             <span
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontVariantNumeric: 'tabular-nums',
-                                fontSize: 12,
-                                fontWeight: 700,
-                                padding: '3px 8px',
+                                fontFamily: FONT_DISPLAY,
+                                fontSize: 16,
+                                letterSpacing: '0.05em',
+                                padding: '2px 9px',
                                 borderRadius: 6,
                                 flexShrink: 0,
                                 background:
                                   prog.costM > 0
                                     ? canAfford
-                                      ? 'rgba(200, 155, 60, 0.14)'
-                                      : 'rgba(229, 72, 77, 0.14)'
-                                    : 'rgba(34, 197, 139, 0.14)',
+                                      ? 'rgba(200, 170, 110, 0.16)'
+                                      : 'rgba(244, 63, 94, 0.16)'
+                                    : 'rgba(10, 200, 185, 0.16)',
+                                border:
+                                  prog.costM > 0
+                                    ? canAfford
+                                      ? '1px solid rgba(200, 170, 110, 0.45)'
+                                      : '1px solid rgba(251, 113, 133, 0.45)'
+                                    : '1px solid rgba(10, 200, 185, 0.45)',
                                 color:
                                   prog.costM > 0
                                     ? canAfford
-                                      ? '#E5B95C'
-                                      : '#FF6B70'
-                                    : '#22C58B',
+                                      ? '#f0d79a'
+                                      : '#fb7185'
+                                    : '#5eead4',
                               }}
                             >
-                              {prog.costM > 0 ? formatMoney(prog.costM) : 'Free'}
+                              {prog.costM > 0 ? formatMoney(prog.costM) : 'FREE'}
                             </span>
                           </div>
 
@@ -767,7 +787,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                               margin: 0,
                               fontSize: 13,
                               lineHeight: 1.45,
-                              color: '#F1F5FA',
+                              color: '#e2d9c5',
                             }}
                           >
                             {prog.summary}
@@ -781,19 +801,19 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             justifyContent: 'space-between',
                             gap: 8,
                             paddingTop: 10,
-                            borderTop: '1px solid #1E2A3B',
+                            borderTop: '1px solid rgba(200, 170, 110, 0.18)',
                             fontSize: 12,
                           }}
                         >
-                          <span style={{ color: '#97A9C2' }}>{prog.detail}</span>
+                          <span style={{ color: '#9fb0c8' }}>{prog.detail}</span>
                           {wasSelected ? (
                             <span
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 4,
-                                fontWeight: 600,
-                                color: '#22C58B',
+                                fontWeight: 700,
+                                color: '#5eead4',
                                 flexShrink: 0,
                               }}
                             >
@@ -801,12 +821,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                               Completed
                             </span>
                           ) : !canAfford && !trainingUsed ? (
-                            <span style={{ color: '#E5484D', fontWeight: 600, flexShrink: 0 }}>
+                            <span style={{ color: '#fb7185', fontWeight: 700, flexShrink: 0 }}>
                               Low budget
                             </span>
                           ) : !trainingUsed ? (
-                            <span style={{ color: '#4595FF', fontWeight: 600, flexShrink: 0 }}>
-                              Run session
+                            <span style={{ color: '#c8aa6e', fontWeight: 700, flexShrink: 0 }}>
+                              Run session →
                             </span>
                           ) : null}
                         </div>
@@ -830,15 +850,16 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   <h3
                     style={{
                       margin: 0,
-                      fontFamily: FONT_DISPLAY,
-                      fontSize: 20,
+                      fontFamily: FONT_SERIF,
+                      fontSize: 17,
                       fontWeight: 700,
-                      color: '#F1F5FA',
+                      letterSpacing: '0.06em',
+                      color: '#f0d79a',
                     }}
                   >
                     Squad Development
                   </h3>
-                  <span style={{ fontSize: 12.5, color: '#7689A3' }}>
+                  <span style={{ fontSize: 12.5, color: '#9fb0c8' }}>
                     Assign individual training focus for starters and bench
                   </span>
                 </div>
@@ -846,9 +867,9 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 <div
                   style={{
                     overflowX: 'auto',
-                    background: '#111824',
-                    border: '1px solid #1E2A3B',
-                    borderRadius: 10,
+                    background: 'rgba(8, 15, 28, 0.85)',
+                    border: '1px solid rgba(200, 170, 110, 0.28)',
+                    borderRadius: 11,
                   }}
                 >
                   <table
@@ -861,12 +882,14 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                     <thead>
                       <tr
                         style={{
-                          background: '#182232',
-                          borderBottom: '1px solid #1E2A3B',
+                          background: 'rgba(16, 27, 46, 0.85)',
+                          borderBottom: '1px solid rgba(200, 170, 110, 0.24)',
                           textAlign: 'left',
-                          fontSize: 12,
-                          fontWeight: 600,
-                          color: '#97A9C2',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          letterSpacing: '0.08em',
+                          textTransform: 'uppercase',
+                          color: '#c8aa6e',
                         }}
                       >
                         <th style={{ padding: '10px 14px' }}>Player</th>
@@ -890,8 +913,10 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             key={player.id}
                             style={{
                               borderBottom:
-                                idx === squadRows.length - 1 ? 'none' : '1px solid #1E2A3B',
-                              background: isStarter ? 'transparent' : 'rgba(11, 16, 24, 0.35)',
+                                idx === squadRows.length - 1
+                                  ? 'none'
+                                  : '1px solid rgba(200, 170, 110, 0.14)',
+                              background: isStarter ? 'transparent' : 'rgba(5, 11, 20, 0.45)',
                             }}
                           >
                             {/* Player */}
@@ -905,8 +930,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                     width: 28,
                                     height: 28,
                                     borderRadius: 6,
-                                    background: '#182232',
-                                    border: '1px solid #1E2A3B',
+                                    background: 'rgba(16, 27, 46, 0.9)',
+                                    border: '1px solid rgba(200, 170, 110, 0.28)',
                                     flexShrink: 0,
                                   }}
                                 >
@@ -924,10 +949,10 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                     <span
                                       style={{
                                         fontFamily: FONT_DISPLAY,
-                                        fontSize: 17,
-                                        fontWeight: 700,
-                                        color: '#F1F5FA',
-                                        lineHeight: 1.1,
+                                        fontSize: 20,
+                                        letterSpacing: '0.04em',
+                                        color: '#f0e6d2',
+                                        lineHeight: 1.05,
                                       }}
                                     >
                                       {player.ign}
@@ -935,14 +960,13 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                     {player.nationality && (
                                       <span
                                         style={{
-                                          fontFamily: FONT_MONO,
                                           fontSize: 10.5,
-                                          fontWeight: 600,
-                                          padding: '1px 5px',
+                                          fontWeight: 700,
+                                          padding: '1px 6px',
                                           borderRadius: 4,
-                                          background: '#182232',
-                                          border: '1px solid #28374E',
-                                          color: '#97A9C2',
+                                          background: 'rgba(16, 27, 46, 0.9)',
+                                          border: '1px solid rgba(200, 170, 110, 0.28)',
+                                          color: '#c8aa6e',
                                         }}
                                       >
                                         {player.nationality}
@@ -955,8 +979,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                           fontWeight: 600,
                                           padding: '1px 6px',
                                           borderRadius: 4,
-                                          background: 'rgba(151, 169, 194, 0.14)',
-                                          color: '#97A9C2',
+                                          background: 'rgba(159, 176, 200, 0.14)',
+                                          color: '#9fb0c8',
                                         }}
                                       >
                                         Bench
@@ -966,11 +990,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                       <span
                                         style={{
                                           fontSize: 11,
-                                          fontWeight: 600,
+                                          fontWeight: 700,
                                           padding: '1px 6px',
                                           borderRadius: 4,
-                                          background: 'rgba(229, 72, 77, 0.14)',
-                                          color: '#FF6B70',
+                                          background: 'rgba(244, 63, 94, 0.16)',
+                                          border: '1px solid rgba(251, 113, 133, 0.4)',
+                                          color: '#fb7185',
                                         }}
                                       >
                                         Fatigued
@@ -980,11 +1005,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                       <span
                                         style={{
                                           fontSize: 11,
-                                          fontWeight: 600,
+                                          fontWeight: 700,
                                           padding: '1px 6px',
                                           borderRadius: 4,
-                                          background: 'rgba(34, 197, 139, 0.14)',
-                                          color: '#22C58B',
+                                          background: 'rgba(10, 200, 185, 0.16)',
+                                          border: '1px solid rgba(10, 200, 185, 0.4)',
+                                          color: '#5eead4',
                                         }}
                                       >
                                         Fresh Sub
@@ -997,11 +1023,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                           alignItems: 'center',
                                           gap: 3,
                                           fontSize: 11,
-                                          fontWeight: 600,
+                                          fontWeight: 700,
                                           padding: '1px 6px',
                                           borderRadius: 4,
-                                          background: 'rgba(200, 155, 60, 0.14)',
-                                          color: '#E5B95C',
+                                          background: 'rgba(200, 170, 110, 0.18)',
+                                          border: '1px solid rgba(200, 170, 110, 0.45)',
+                                          color: '#f0d79a',
                                         }}
                                       >
                                         <Sparkles size={11} strokeWidth={1.75} />
@@ -1009,7 +1036,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                       </span>
                                     )}
                                   </div>
-                                  <div style={{ fontSize: 11.5, color: '#7689A3', marginTop: 2 }}>
+                                  <div style={{ fontSize: 11.5, color: '#9fb0c8', marginTop: 2 }}>
                                     {ROLE_LABELS[player.role]}
                                   </div>
                                 </div>
@@ -1020,11 +1047,10 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             <td
                               style={{
                                 padding: '11px 12px',
-                                fontFamily: FONT_MONO,
-                                fontVariantNumeric: 'tabular-nums',
-                                fontSize: 13,
-                                fontWeight: 600,
-                                color: isYoung ? '#22C58B' : '#97A9C2',
+                                fontFamily: FONT_DISPLAY,
+                                fontSize: 17,
+                                letterSpacing: '0.04em',
+                                color: isYoung ? '#5eead4' : '#9fb0c8',
                               }}
                             >
                               {player.age !== undefined ? `${player.age}y` : '—'}
@@ -1039,26 +1065,22 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                     alignItems: 'baseline',
                                     justifyContent: 'space-between',
                                     gap: 8,
-                                    fontFamily: FONT_MONO,
-                                    fontVariantNumeric: 'tabular-nums',
                                   }}
                                 >
-                                  <div>
+                                  <div style={{ fontFamily: FONT_DISPLAY, letterSpacing: '0.04em' }}>
                                     <span
                                       style={{
-                                        fontSize: 14,
-                                        fontWeight: 700,
-                                        color: '#F1F5FA',
+                                        fontSize: 18,
+                                        color: '#f0e6d2',
                                       }}
                                     >
                                       {ovr}
                                     </span>
-                                    <span style={{ fontSize: 12, color: '#7689A3' }}> / </span>
+                                    <span style={{ fontSize: 14, color: '#7d8fa8' }}> / </span>
                                     <span
                                       style={{
-                                        fontSize: 13,
-                                        fontWeight: 700,
-                                        color: isElitePot ? '#E5B95C' : '#22C58B',
+                                        fontSize: 17,
+                                        color: isElitePot ? '#f0d79a' : '#5eead4',
                                       }}
                                     >
                                       {pot}
@@ -1067,8 +1089,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                   <span
                                     style={{
                                       fontSize: 11,
-                                      fontWeight: 600,
-                                      color: roomToGrow > 0 ? '#22C58B' : '#7689A3',
+                                      fontWeight: 700,
+                                      color: roomToGrow > 0 ? '#5eead4' : '#7d8fa8',
                                     }}
                                   >
                                     {roomToGrow > 0 ? `+${roomToGrow} upside` : 'Peak'}
@@ -1080,8 +1102,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                     height: 6,
                                     width: '100%',
                                     borderRadius: 999,
-                                    background: '#0B1018',
-                                    border: '1px solid #1E2A3B',
+                                    background: 'rgba(5, 11, 20, 0.9)',
+                                    border: '1px solid rgba(200, 170, 110, 0.24)',
                                     overflow: 'hidden',
                                     position: 'relative',
                                   }}
@@ -1093,7 +1115,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                       inset: 0,
                                       background:
                                         roomToGrow > 0
-                                          ? 'rgba(34, 197, 139, 0.22)'
+                                          ? 'rgba(10, 200, 185, 0.22)'
                                           : 'transparent',
                                     }}
                                   />
@@ -1103,7 +1125,10 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                       position: 'relative',
                                       height: '100%',
                                       width: `${fillPct}%`,
-                                      background: roomToGrow > 0 ? '#22C58B' : '#3B5070',
+                                      background:
+                                        roomToGrow > 0
+                                          ? 'linear-gradient(90deg, #0ac8b9 0%, #5eead4 100%)'
+                                          : 'linear-gradient(90deg, #9b7939 0%, #c8aa6e 100%)',
                                       borderRadius: 999,
                                     }}
                                   />
@@ -1122,8 +1147,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                   gap: 4,
                                   padding: 3,
                                   borderRadius: 8,
-                                  background: '#0B1018',
-                                  border: '1px solid #1E2A3B',
+                                  background: 'rgba(5, 11, 20, 0.85)',
+                                  border: '1px solid rgba(200, 170, 110, 0.24)',
                                 }}
                               >
                                 {FOCUS_OPTIONS.map((opt) => {
@@ -1138,12 +1163,16 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                       style={{
                                         padding: '4px 8px',
                                         borderRadius: 6,
-                                        border: 'none',
-                                        background: selected ? '#1D7AFC' : 'transparent',
-                                        color: selected ? '#F1F5FA' : '#97A9C2',
+                                        border: selected
+                                          ? '1px solid rgba(10, 200, 185, 0.55)'
+                                          : '1px solid transparent',
+                                        background: selected
+                                          ? 'rgba(10, 200, 185, 0.2)'
+                                          : 'transparent',
+                                        color: selected ? '#5eead4' : '#9fb0c8',
                                         fontFamily: FONT_BODY,
                                         fontSize: 11.5,
-                                        fontWeight: selected ? 600 : 500,
+                                        fontWeight: selected ? 700 : 500,
                                         cursor: busy ? 'not-allowed' : 'pointer',
                                       }}
                                     >
@@ -1166,10 +1195,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 <h3
                   style={{
                     margin: 0,
-                    fontFamily: FONT_DISPLAY,
-                    fontSize: 19,
+                    fontFamily: FONT_SERIF,
+                    fontSize: 16.5,
                     fontWeight: 700,
-                    color: '#F1F5FA',
+                    letterSpacing: '0.06em',
+                    color: '#f0d79a',
                   }}
                 >
                   Recent Training Log
@@ -1177,8 +1207,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                 <div
                   style={{
-                    background: '#182232',
-                    border: '1px solid #1E2A3B',
+                    background: 'rgba(8, 15, 28, 0.85)',
+                    border: '1px solid rgba(200, 170, 110, 0.28)',
                     borderRadius: 10,
                     overflow: 'hidden',
                   }}
@@ -1188,7 +1218,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                       style={{
                         padding: '14px 16px',
                         fontSize: 13,
-                        color: '#7689A3',
+                        color: '#9fb0c8',
                       }}
                     >
                       No training sessions logged yet this season.
@@ -1203,16 +1233,18 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                           gap: 10,
                           padding: '10px 14px',
                           borderBottom:
-                            idx === recentLogs.length - 1 ? 'none' : '1px solid #1E2A3B',
+                            idx === recentLogs.length - 1
+                              ? 'none'
+                              : '1px solid rgba(200, 170, 110, 0.14)',
                           fontSize: 13,
                           lineHeight: 1.4,
-                          color: '#F1F5FA',
+                          color: '#f0e6d2',
                         }}
                       >
                         <TrendingUp
                           size={14}
                           strokeWidth={1.75}
-                          style={{ color: '#22C58B', marginTop: 2, flexShrink: 0 }}
+                          style={{ color: '#0ac8b9', marginTop: 2, flexShrink: 0 }}
                         />
                         <span>{entry}</span>
                       </div>
@@ -1234,10 +1266,9 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   justifyContent: 'space-between',
                   gap: 14,
                   padding: '16px 18px',
-                  background: '#182232',
-                  border: '1px solid #1E2A3B',
-                  borderRadius: 10,
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+                  background: 'rgba(8, 15, 28, 0.85)',
+                  border: '1px solid rgba(200, 170, 110, 0.28)',
+                  borderRadius: 11,
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -1245,33 +1276,37 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                     <h3
                       style={{
                         margin: 0,
-                        fontFamily: FONT_DISPLAY,
-                        fontSize: 22,
+                        fontFamily: FONT_SERIF,
+                        fontSize: 19,
                         fontWeight: 700,
-                        color: '#F1F5FA',
+                        letterSpacing: '0.06em',
+                        color: '#f0e6d2',
                       }}
                     >
                       {room.settings.homeLeague} Regens
                     </h3>
                     <span
                       style={{
-                        fontFamily: FONT_MONO,
-                        fontVariantNumeric: 'tabular-nums',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        padding: '3px 8px',
+                        fontFamily: FONT_DISPLAY,
+                        fontSize: 15,
+                        letterSpacing: '0.05em',
+                        padding: '2px 9px',
                         borderRadius: 6,
                         background:
                           facilities.academy === 3
-                            ? 'rgba(200, 155, 60, 0.14)'
-                            : 'rgba(29, 122, 252, 0.14)',
-                        color: facilities.academy === 3 ? '#E5B95C' : '#4595FF',
+                            ? 'rgba(200, 170, 110, 0.18)'
+                            : 'rgba(10, 200, 185, 0.16)',
+                        border:
+                          facilities.academy === 3
+                            ? '1px solid rgba(200, 170, 110, 0.5)'
+                            : '1px solid rgba(10, 200, 185, 0.45)',
+                        color: facilities.academy === 3 ? '#f0d79a' : '#5eead4',
                       }}
                     >
                       Youth Academy Lv {facilities.academy} / 3
                     </span>
                   </div>
-                  <p style={{ margin: 0, fontSize: 13, color: '#97A9C2' }}>
+                  <p style={{ margin: 0, fontSize: 13, color: '#9fb0c8' }}>
                     Scout emerging regional talent aged 17 to 21 on affordable 3-year development
                     contracts. Upgrade your Youth Academy to raise prospect potential ceilings.
                   </p>
@@ -1279,7 +1314,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                 <button
                   type="button"
-                  className="thm-btn-primary"
+                  className="thm-btn-gold"
                   disabled={busy}
                   onClick={handleScoutRegens}
                   style={{
@@ -1288,18 +1323,18 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                     gap: 8,
                     padding: '10px 16px',
                     borderRadius: 8,
-                    border: 'none',
-                    background: '#1D7AFC',
-                    color: '#F1F5FA',
+                    border: '1px solid rgba(240, 215, 154, 0.65)',
+                    background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                    color: '#09111f',
                     fontFamily: FONT_BODY,
-                    fontSize: 13.5,
-                    fontWeight: 600,
+                    fontSize: 13,
+                    fontWeight: 800,
                     cursor: busy ? 'not-allowed' : 'pointer',
                     opacity: busy ? 0.6 : 1,
                     flexShrink: 0,
                   }}
                 >
-                  <GraduationCap size={16} strokeWidth={1.75} />
+                  <GraduationCap size={16} strokeWidth={2} />
                   <span>Scout 3 Regional Prospects</span>
                 </button>
               </div>
@@ -1309,9 +1344,9 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   style={{
                     padding: '36px 20px',
                     textAlign: 'center',
-                    background: '#182232',
-                    border: '1px solid #1E2A3B',
-                    borderRadius: 10,
+                    background: 'rgba(8, 15, 28, 0.85)',
+                    border: '1px solid rgba(200, 170, 110, 0.28)',
+                    borderRadius: 11,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -1326,23 +1361,25 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                       width: 44,
                       height: 44,
                       borderRadius: 10,
-                      background: 'rgba(29, 122, 252, 0.14)',
-                      color: '#4595FF',
+                      background: 'rgba(200, 170, 110, 0.16)',
+                      border: '1px solid rgba(200, 170, 110, 0.4)',
+                      color: '#f0d79a',
                     }}
                   >
                     <GraduationCap size={22} strokeWidth={1.75} />
                   </span>
                   <div
                     style={{
-                      fontFamily: FONT_DISPLAY,
-                      fontSize: 20,
+                      fontFamily: FONT_SERIF,
+                      fontSize: 17,
                       fontWeight: 700,
-                      color: '#F1F5FA',
+                      letterSpacing: '0.05em',
+                      color: '#f0e6d2',
                     }}
                   >
                     No Scouted Prospects Available
                   </div>
-                  <p style={{ margin: 0, maxWidth: 440, fontSize: 13, color: '#97A9C2' }}>
+                  <p style={{ margin: 0, maxWidth: 440, fontSize: 13, color: '#9fb0c8' }}>
                     Run a regional scouting report to uncover 3 {room.settings.homeLeague} academy
                     prospects ready to sign to your roster.
                   </p>
@@ -1365,12 +1402,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                           justifyContent: 'space-between',
                           gap: 14,
                           padding: 16,
-                          background: '#182232',
+                          background: 'rgba(8, 15, 28, 0.85)',
                           border: isElite
-                            ? '1px solid rgba(200, 155, 60, 0.45)'
-                            : '1px solid #1E2A3B',
-                          borderRadius: 10,
-                          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+                            ? '1px solid rgba(200, 170, 110, 0.6)'
+                            : '1px solid rgba(200, 170, 110, 0.28)',
+                          borderRadius: 11,
                         }}
                       >
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1389,7 +1425,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                 style={{
                                   fontSize: 12.5,
                                   fontWeight: 600,
-                                  color: '#97A9C2',
+                                  color: '#9fb0c8',
                                 }}
                               >
                                 {ROLE_LABELS[prospect.role]}
@@ -1397,14 +1433,13 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                               {prospect.nationality && (
                                 <span
                                   style={{
-                                    fontFamily: FONT_MONO,
-                                    fontSize: 11,
-                                    fontWeight: 600,
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
                                     padding: '1px 6px',
                                     borderRadius: 4,
-                                    background: '#111824',
-                                    border: '1px solid #28374E',
-                                    color: '#97A9C2',
+                                    background: 'rgba(16, 27, 46, 0.9)',
+                                    border: '1px solid rgba(200, 170, 110, 0.28)',
+                                    color: '#c8aa6e',
                                   }}
                                 >
                                   {prospect.nationality}
@@ -1414,15 +1449,13 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                             <span
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontVariantNumeric: 'tabular-nums',
-                                fontSize: 11,
-                                fontWeight: 600,
+                                fontSize: 10.5,
+                                fontWeight: 700,
                                 padding: '2px 7px',
                                 borderRadius: 4,
-                                background: '#111824',
-                                border: '1px solid #28374E',
-                                color: '#97A9C2',
+                                background: 'rgba(16, 27, 46, 0.9)',
+                                border: '1px solid rgba(200, 170, 110, 0.28)',
+                                color: '#f0d79a',
                               }}
                             >
                               3Y Deal
@@ -1441,21 +1474,20 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             <div
                               style={{
                                 fontFamily: FONT_DISPLAY,
-                                fontSize: 24,
-                                fontWeight: 700,
-                                color: '#F1F5FA',
-                                lineHeight: 1.1,
+                                fontSize: 28,
+                                letterSpacing: '0.04em',
+                                color: '#f0e6d2',
+                                lineHeight: 1.05,
                               }}
                             >
                               {prospect.ign}
                             </div>
                             <span
                               style={{
-                                fontFamily: FONT_MONO,
-                                fontVariantNumeric: 'tabular-nums',
-                                fontSize: 13,
-                                fontWeight: 600,
-                                color: '#97A9C2',
+                                fontFamily: FONT_DISPLAY,
+                                fontSize: 17,
+                                letterSpacing: '0.04em',
+                                color: '#9fb0c8',
                               }}
                             >
                               {prospect.age ?? 18}y
@@ -1470,18 +1502,18 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                               justifyContent: 'space-between',
                               gap: 10,
                               paddingTop: 10,
-                              borderTop: '1px solid #1E2A3B',
+                              borderTop: '1px solid rgba(200, 170, 110, 0.2)',
                             }}
                           >
                             <div>
-                              <div style={{ fontSize: 11.5, color: '#7689A3' }}>Current OVR</div>
+                              <div style={{ fontSize: 11, color: '#9fb0c8' }}>Current OVR</div>
                               <div
                                 style={{
-                                  fontFamily: FONT_MONO,
-                                  fontVariantNumeric: 'tabular-nums',
-                                  fontSize: 22,
-                                  fontWeight: 700,
-                                  color: '#F1F5FA',
+                                  fontFamily: FONT_DISPLAY,
+                                  fontSize: 28,
+                                  letterSpacing: '0.04em',
+                                  lineHeight: 1.05,
+                                  color: '#f0e6d2',
                                   marginTop: 2,
                                 }}
                               >
@@ -1490,7 +1522,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             </div>
 
                             <div style={{ textAlign: 'right' }}>
-                              <div style={{ fontSize: 11.5, color: '#7689A3' }}>Potential</div>
+                              <div style={{ fontSize: 11, color: '#9fb0c8' }}>Potential</div>
                               <div
                                 style={{
                                   display: 'inline-flex',
@@ -1500,13 +1532,16 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                   padding: '3px 9px',
                                   borderRadius: 6,
                                   background: isElite
-                                    ? 'rgba(200, 155, 60, 0.14)'
-                                    : 'rgba(34, 197, 139, 0.14)',
-                                  color: isElite ? '#E5B95C' : '#22C58B',
-                                  fontFamily: FONT_MONO,
-                                  fontVariantNumeric: 'tabular-nums',
-                                  fontSize: 15,
-                                  fontWeight: 700,
+                                    ? 'rgba(200, 170, 110, 0.18)'
+                                    : 'rgba(10, 200, 185, 0.16)',
+                                  border: isElite
+                                    ? '1px solid rgba(200, 170, 110, 0.48)'
+                                    : '1px solid rgba(10, 200, 185, 0.45)',
+                                  color: isElite ? '#f0d79a' : '#5eead4',
+                                  fontFamily: FONT_DISPLAY,
+                                  fontSize: 18,
+                                  letterSpacing: '0.04em',
+                                  lineHeight: 1.1,
                                 }}
                               >
                                 {isElite && <Sparkles size={13} strokeWidth={1.75} />}
@@ -1521,8 +1556,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                               style={{
                                 height: 6,
                                 borderRadius: 999,
-                                background: '#0B1018',
-                                border: '1px solid #1E2A3B',
+                                background: 'rgba(5, 11, 20, 0.9)',
+                                border: '1px solid rgba(200, 170, 110, 0.24)',
                                 overflow: 'hidden',
                                 position: 'relative',
                               }}
@@ -1531,7 +1566,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                 style={{
                                   position: 'absolute',
                                   inset: 0,
-                                  background: 'rgba(34, 197, 139, 0.22)',
+                                  background: 'rgba(10, 200, 185, 0.22)',
                                 }}
                               />
                               <div
@@ -1539,7 +1574,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                   position: 'relative',
                                   height: '100%',
                                   width: `${fillPct}%`,
-                                  background: '#22C58B',
+                                  background: 'linear-gradient(90deg, #0ac8b9 0%, #5eead4 100%)',
                                   borderRadius: 999,
                                 }}
                               />
@@ -1549,16 +1584,16 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                 display: 'flex',
                                 justifyContent: 'space-between',
                                 fontSize: 11.5,
-                                color: '#7689A3',
+                                color: '#9fb0c8',
                               }}
                             >
                               <span>Development runway</span>
                               <span
                                 style={{
-                                  fontFamily: FONT_MONO,
-                                  fontVariantNumeric: 'tabular-nums',
-                                  color: '#22C58B',
-                                  fontWeight: 600,
+                                  fontFamily: FONT_DISPLAY,
+                                  fontSize: 15,
+                                  letterSpacing: '0.04em',
+                                  color: '#5eead4',
                                 }}
                               >
                                 +{Math.max(0, pot - ovr)} OVR
@@ -1569,19 +1604,23 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                         <button
                           type="button"
-                          className="thm-btn-primary"
+                          className="thm-btn-teal"
                           disabled={busy || !canAfford}
                           onClick={() => handleSignRegen(prospect.id)}
                           style={{
                             width: '100%',
                             padding: '10px 14px',
                             borderRadius: 8,
-                            border: 'none',
-                            background: canAfford ? '#1D7AFC' : '#1F2D42',
-                            color: canAfford ? '#F1F5FA' : '#7689A3',
+                            border: canAfford
+                              ? '1px solid rgba(10, 200, 185, 0.55)'
+                              : '1px solid rgba(200, 170, 110, 0.16)',
+                            background: canAfford
+                              ? 'rgba(10, 200, 185, 0.16)'
+                              : 'rgba(16, 27, 46, 0.65)',
+                            color: canAfford ? '#5eead4' : '#64748b',
                             fontFamily: FONT_BODY,
-                            fontSize: 13.5,
-                            fontWeight: 600,
+                            fontSize: 13,
+                            fontWeight: 700,
                             cursor: busy || !canAfford ? 'not-allowed' : 'pointer',
                             opacity: busy ? 0.6 : 1,
                           }}
@@ -1609,25 +1648,25 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   justifyContent: 'space-between',
                   gap: 12,
                   padding: '14px 18px',
-                  background: '#182232',
-                  border: '1px solid #1E2A3B',
-                  borderRadius: 10,
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+                  background: 'rgba(8, 15, 28, 0.85)',
+                  border: '1px solid rgba(200, 170, 110, 0.28)',
+                  borderRadius: 11,
                 }}
               >
                 <div>
                   <h3
                     style={{
                       margin: 0,
-                      fontFamily: FONT_DISPLAY,
-                      fontSize: 21,
+                      fontFamily: FONT_SERIF,
+                      fontSize: 18,
                       fontWeight: 700,
-                      color: '#F1F5FA',
+                      letterSpacing: '0.06em',
+                      color: '#f0e6d2',
                     }}
                   >
                     Organization Infrastructure
                   </h3>
-                  <p style={{ margin: '3px 0 0', fontSize: 13, color: '#97A9C2' }}>
+                  <p style={{ margin: '3px 0 0', fontSize: 13, color: '#9fb0c8' }}>
                     Permanent multi-season upgrades for player growth, academy scouting, and Bo5
                     preparation.
                   </p>
@@ -1635,11 +1674,10 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                 <div
                   style={{
-                    fontFamily: FONT_MONO,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontSize: 13.5,
-                    fontWeight: 700,
-                    color: '#22C58B',
+                    fontFamily: FONT_DISPLAY,
+                    fontSize: 20,
+                    letterSpacing: '0.04em',
+                    color: '#5eead4',
                   }}
                 >
                   Available: {formatMoney(myTeam.budget)}
@@ -1664,12 +1702,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                         justifyContent: 'space-between',
                         gap: 16,
                         padding: 18,
-                        background: '#182232',
+                        background: 'rgba(8, 15, 28, 0.85)',
                         border: isMax
-                          ? '1px solid rgba(200, 155, 60, 0.42)'
-                          : '1px solid #1E2A3B',
-                        borderRadius: 10,
-                        boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+                          ? '1px solid rgba(200, 170, 110, 0.58)'
+                          : '1px solid rgba(200, 170, 110, 0.28)',
+                        borderRadius: 11,
                       }}
                     >
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1692,9 +1729,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                 height: 36,
                                 borderRadius: 8,
                                 background: isMax
-                                  ? 'rgba(200, 155, 60, 0.14)'
-                                  : 'rgba(29, 122, 252, 0.14)',
-                                color: isMax ? '#E5B95C' : '#4595FF',
+                                  ? 'rgba(200, 170, 110, 0.18)'
+                                  : 'rgba(10, 200, 185, 0.16)',
+                                border: isMax
+                                  ? '1px solid rgba(200, 170, 110, 0.45)'
+                                  : '1px solid rgba(10, 200, 185, 0.45)',
+                                color: isMax ? '#f0d79a' : '#5eead4',
                               }}
                             >
                               <Icon size={18} strokeWidth={1.75} />
@@ -1702,10 +1742,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             <h4
                               style={{
                                 margin: 0,
-                                fontFamily: FONT_DISPLAY,
-                                fontSize: 20,
+                                fontFamily: FONT_SERIF,
+                                fontSize: 16,
                                 fontWeight: 700,
-                                color: '#F1F5FA',
+                                letterSpacing: '0.04em',
+                                color: '#f0e6d2',
                               }}
                             >
                               {fac.title}
@@ -1714,17 +1755,18 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
                           <span
                             style={{
-                              fontFamily: FONT_MONO,
-                              fontVariantNumeric: 'tabular-nums',
-                              fontSize: 12.5,
-                              fontWeight: 700,
-                              padding: '3px 8px',
+                              fontFamily: FONT_DISPLAY,
+                              fontSize: 16,
+                              letterSpacing: '0.05em',
+                              padding: '2px 9px',
                               borderRadius: 6,
                               background: isMax
-                                ? 'rgba(200, 155, 60, 0.14)'
-                                : '#111824',
-                              border: isMax ? 'none' : '1px solid #28374E',
-                              color: isMax ? '#E5B95C' : '#F1F5FA',
+                                ? 'rgba(200, 170, 110, 0.18)'
+                                : 'rgba(16, 27, 46, 0.9)',
+                              border: isMax
+                                ? '1px solid rgba(200, 170, 110, 0.5)'
+                                : '1px solid rgba(200, 170, 110, 0.28)',
+                              color: isMax ? '#f0d79a' : '#f0e6d2',
                             }}
                           >
                             Lv {level}
@@ -1743,10 +1785,10 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                   borderRadius: 999,
                                   background: filled
                                     ? isMax
-                                      ? '#C89B3C'
-                                      : '#1D7AFC'
-                                    : '#0B1018',
-                                  border: filled ? 'none' : '1px solid #1E2A3B',
+                                      ? 'linear-gradient(90deg, #c8aa6e 0%, #f0d79a 100%)'
+                                      : 'linear-gradient(90deg, #0ac8b9 0%, #5eead4 100%)'
+                                    : 'rgba(5, 11, 20, 0.9)',
+                                  border: filled ? 'none' : '1px solid rgba(200, 170, 110, 0.22)',
                                 }}
                               />
                             );
@@ -1758,7 +1800,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             margin: 0,
                             fontSize: 13,
                             lineHeight: 1.48,
-                            color: '#97A9C2',
+                            color: '#9fb0c8',
                           }}
                         >
                           {fac.perk}
@@ -1771,7 +1813,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             flexDirection: 'column',
                             gap: 6,
                             paddingTop: 10,
-                            borderTop: '1px solid #1E2A3B',
+                            borderTop: '1px solid rgba(200, 170, 110, 0.18)',
                           }}
                         >
                           {fac.tiers.map((tierText, tierIdx) => {
@@ -1784,14 +1826,14 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                                   alignItems: 'center',
                                   gap: 7,
                                   fontSize: 12,
-                                  color: unlocked ? '#F1F5FA' : '#7689A3',
+                                  color: unlocked ? '#f0e6d2' : '#7d8fa8',
                                 }}
                               >
                                 <Check
                                   size={13}
                                   strokeWidth={2}
                                   style={{
-                                    color: unlocked ? '#22C58B' : '#28374E',
+                                    color: unlocked ? '#0ac8b9' : 'rgba(200, 170, 110, 0.28)',
                                     flexShrink: 0,
                                   }}
                                 />
@@ -1812,8 +1854,9 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                             gap: 6,
                             padding: '10px 14px',
                             borderRadius: 8,
-                            background: 'rgba(200, 155, 60, 0.14)',
-                            color: '#E5B95C',
+                            background: 'rgba(200, 170, 110, 0.18)',
+                            border: '1px solid rgba(200, 170, 110, 0.45)',
+                            color: '#f0d79a',
                             fontSize: 13,
                             fontWeight: 700,
                           }}
@@ -1824,19 +1867,23 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                       ) : (
                         <button
                           type="button"
-                          className="thm-btn-primary"
+                          className="thm-btn-gold"
                           disabled={busy || !canAfford}
                           onClick={() => handleUpgradeFacility(fac.key, upgradeCost)}
                           style={{
                             width: '100%',
                             padding: '10px 14px',
                             borderRadius: 8,
-                            border: 'none',
-                            background: canAfford ? '#1D7AFC' : '#1F2D42',
-                            color: canAfford ? '#F1F5FA' : '#7689A3',
+                            border: canAfford
+                              ? '1px solid rgba(240, 215, 154, 0.65)'
+                              : '1px solid rgba(200, 170, 110, 0.16)',
+                            background: canAfford
+                              ? 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)'
+                              : 'rgba(16, 27, 46, 0.65)',
+                            color: canAfford ? '#09111f' : '#64748b',
                             fontFamily: FONT_BODY,
-                            fontSize: 13.5,
-                            fontWeight: 600,
+                            fontSize: 13,
+                            fontWeight: 800,
                             cursor: busy || !canAfford ? 'not-allowed' : 'pointer',
                             opacity: busy ? 0.6 : 1,
                           }}

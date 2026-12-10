@@ -1,12 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
   Crown,
+  Flame,
   Globe,
   Image as ImageIcon,
   Play,
+  Plus,
+  RefreshCw,
+  Save,
   Shield,
+  Sparkles,
+  Swords,
+  Trophy,
   Upload,
   Users,
 } from 'lucide-react';
@@ -23,64 +30,62 @@ interface LobbyViewProps {
   onAction: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
 }
 
-const FONT_DISPLAY = "var(--font-display, 'Barlow Condensed', system-ui, sans-serif)";
-const FONT_BODY = "var(--font-body, 'Plus Jakarta Sans', system-ui, sans-serif)";
-const FONT_MONO = "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)";
-
 const GAME_MODES: Array<{
   id: GameMode;
   title: string;
   desc: string;
   accent: string;
+  activeBg: string;
 }> = [
   {
     id: 'HALL_OF_FAME',
     title: 'Hall of Fame',
     desc: 'All-time 2013–2025 Worlds legends across all regions.',
-    accent: '#C89B3C',
+    accent: '#c8aa6e',
+    activeBg: 'rgba(200, 170, 110, 0.16)',
   },
   {
     id: 'FRANCHISE_MANAGER',
     title: 'Franchise Manager',
-    desc: 'Region-locked domestic talent + youth regens (max 2 imports). Train, bootcamp & upgrade facilities to rival LCK/LPL.',
-    accent: '#1D7AFC',
+    desc: 'Region-locked domestic talent + youth regens (max 2 imports). Train, bootcamp & upgrade facilities.',
+    accent: '#0ac8b9',
+    activeBg: 'rgba(10, 200, 185, 0.15)',
   },
 ];
 
 const REGION_META: Record<HomeLeague, { full: string; color: string; desc: string }> = {
-  LEC: { full: 'EMEA Championship', color: '#1D7AFC', desc: 'Europe & EMEA' },
-  LCK: { full: 'League Champions Korea', color: '#4595FF', desc: 'Korean circuit' },
-  LPL: { full: 'League Pro League', color: '#E5484D', desc: 'Chinese circuit' },
-  LCS: { full: 'League Championship Series', color: '#C89B3C', desc: 'North America' },
+  LEC: { full: 'EMEA Championship', color: '#0ac8b9', desc: 'Europe & EMEA — Default' },
+  LCK: { full: 'League Champions Korea', color: '#60a5fa', desc: 'Korean powerhouse circuit' },
+  LPL: { full: 'League Pro League', color: '#f87171', desc: 'Chinese aggressive meta' },
+  LCS: { full: 'League Championship Series', color: '#facc15', desc: 'North American stage' },
 };
 
-const panelStyle: React.CSSProperties = {
-  background: '#111824',
-  border: '1px solid #1E2A3B',
-  borderRadius: 10,
-  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+const cardStyle: React.CSSProperties = {
+  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
+  border: '1px solid rgba(200, 170, 110, 0.32)',
+  borderRadius: 12,
+  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.45)',
 };
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '10px 12px',
-  borderRadius: 7,
-  border: '1px solid #28374E',
-  background: '#0B1018',
-  color: '#F1F5FA',
-  fontFamily: FONT_BODY,
-  fontSize: 13.5,
+  padding: '11px 14px',
+  borderRadius: 8,
+  border: '1px solid rgba(200, 170, 110, 0.35)',
+  background: 'rgba(6, 12, 24, 0.88)',
+  color: '#f0e6d2',
+  fontSize: 14,
   outline: 'none',
   boxSizing: 'border-box',
-  transition: 'border-color 0.14s ease',
 };
 
 const labelStyle: React.CSSProperties = {
   display: 'block',
-  fontFamily: FONT_BODY,
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#97A9C2',
+  fontSize: 11,
+  fontWeight: 700,
+  letterSpacing: '0.1em',
+  textTransform: 'uppercase',
+  color: '#a09b8c',
   marginBottom: 6,
 };
 
@@ -104,156 +109,6 @@ function deriveTeamTag(name: string): string {
   return words[0].slice(0, 3).toUpperCase();
 }
 
-const SummonersRiftGraphic: React.FC = () => (
-  <div
-    style={{
-      position: 'relative',
-      width: '100%',
-      borderRadius: 10,
-      background: '#111824',
-      border: '1px solid #1E2A3B',
-      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
-      overflow: 'hidden',
-    }}
-  >
-    <svg
-      viewBox="0 0 600 206"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ display: 'block', width: '100%', height: 'auto' }}
-      aria-label="Summoner's Rift tactical broadcast diagram"
-    >
-      <defs>
-        <linearGradient id="wm-blue-grad" x1="0" y1="206" x2="290" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1D7AFC" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#1D7AFC" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="wm-red-grad" x1="600" y1="0" x2="310" y2="186" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#E5484D" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#E5484D" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="wm-gold-line" x1="120" y1="103" x2="480" y2="103" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#C89B3C" stopOpacity="0" />
-          <stop offset="50%" stopColor="#C89B3C" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#C89B3C" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-
-      {/* Subtle architectural coordinate grid */}
-      <g stroke="#1E2A3B" strokeWidth="1" opacity="0.55">
-        <line x1="0" y1="52" x2="600" y2="52" />
-        <line x1="0" y1="103" x2="600" y2="103" />
-        <line x1="0" y1="154" x2="600" y2="154" />
-        <line x1="150" y1="0" x2="150" y2="206" />
-        <line x1="300" y1="0" x2="300" y2="206" />
-        <line x1="450" y1="0" x2="450" y2="206" />
-      </g>
-
-      {/* Blue Side vs Red Side tactical territory washes */}
-      <polygon points="0,206 0,68 355,206" fill="url(#wm-blue-grad)" />
-      <polygon points="600,0 600,138 245,0" fill="url(#wm-red-grad)" />
-
-      {/* Summoner's Rift perimeter lanes */}
-      <path
-        d="M58 176 L58 34 L542 34"
-        stroke="#28374E"
-        strokeWidth="1.5"
-        strokeDasharray="4 4"
-      />
-      <path
-        d="M58 176 L542 176 L542 34"
-        stroke="#28374E"
-        strokeWidth="1.5"
-        strokeDasharray="4 4"
-      />
-
-      {/* Mid lane axis (Blue Nexus to Red Nexus) */}
-      <line x1="58" y1="176" x2="542" y2="34" stroke="#28374E" strokeWidth="1.25" />
-
-      {/* River diagonal */}
-      <line x1="210" y1="12" x2="390" y2="194" stroke="#1D7AFC" strokeOpacity="0.28" strokeWidth="1.5" />
-
-      {/* Baron & Dragon pit tactical rings */}
-      <circle cx="242" cy="58" r="13" stroke="#3B5070" strokeWidth="1" strokeDasharray="3 3" />
-      <circle cx="242" cy="58" r="3" fill="#97A9C2" opacity="0.7" />
-      <circle cx="358" cy="148" r="13" stroke="#3B5070" strokeWidth="1" strokeDasharray="3 3" />
-      <circle cx="358" cy="148" r="3" fill="#C89B3C" opacity="0.8" />
-
-      {/* Blue Side Nexus & outer turrets */}
-      <g>
-        <polygon points="58,162 72,176 58,190 44,176" fill="#0E1522" stroke="#1D7AFC" strokeWidth="1.8" />
-        <circle cx="58" cy="176" r="3.5" fill="#1D7AFC" />
-        <circle cx="58" cy="108" r="3" fill="#1D7AFC" opacity="0.75" />
-        <circle cx="155" cy="176" r="3" fill="#1D7AFC" opacity="0.75" />
-        <circle cx="180" cy="140" r="3" fill="#1D7AFC" opacity="0.85" />
-      </g>
-
-      {/* Red Side Nexus & outer turrets */}
-      <g>
-        <polygon points="542,20 556,34 542,48 528,34" fill="#0E1522" stroke="#E5484D" strokeWidth="1.8" />
-        <circle cx="542" cy="34" r="3.5" fill="#E5484D" />
-        <circle cx="542" cy="102" r="3" fill="#E5484D" opacity="0.75" />
-        <circle cx="445" cy="34" r="3" fill="#E5484D" opacity="0.75" />
-        <circle cx="420" cy="70" r="3" fill="#E5484D" opacity="0.85" />
-      </g>
-
-      {/* Center Championship Gold architectural horizon */}
-      <line x1="120" y1="103" x2="480" y2="103" stroke="url(#wm-gold-line)" strokeWidth="1" />
-
-      {/* Central Worlds Championship Geometric Crest */}
-      <g transform="translate(300, 103)">
-        <circle r="48" stroke="#1E2A3B" strokeWidth="1" fill="#0E1522" fillOpacity="0.86" />
-        <polygon
-          points="0,-38 33,-19 33,19 0,38 -33,19 -33,-19"
-          fill="#111824"
-          stroke="#C89B3C"
-          strokeWidth="1.5"
-        />
-        <polygon
-          points="0,-27 23,-13.5 23,13.5 0,27 -23,13.5 -23,-13.5"
-          fill="none"
-          stroke="#C89B3C"
-          strokeOpacity="0.38"
-          strokeWidth="1"
-        />
-        {/* Championship Cup / Chevron geometry */}
-        <path
-          d="M-13 11 L0 -15 L13 11"
-          stroke="#C89B3C"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M-19 16 L-5 2"
-          stroke="#1D7AFC"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M19 16 L5 2"
-          stroke="#E5484D"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-        <circle cx="0" cy="-15" r="2.2" fill="#E5B95C" />
-      </g>
-
-      {/* Crisp Broadcast Side Annotations */}
-      <g fontFamily="JetBrains Mono, ui-monospace, monospace" fontSize="10" fontWeight="600">
-        <text x="86" y="180" fill="#4595FF" letterSpacing="1.2">
-          BLUE SIDE
-        </text>
-        <text x="454" y="38" fill="#FF6B70" letterSpacing="1.2">
-          RED SIDE
-        </text>
-        <text x="300" y="191" fill="#7689A3" textAnchor="middle" letterSpacing="1.6" fontSize="9.5">
-          WORLDS CHAMPIONSHIP STAGE
-        </text>
-      </g>
-    </svg>
-  </div>
-);
-
 export const LobbyView: React.FC<LobbyViewProps> = ({
   room,
   playerId,
@@ -261,12 +116,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   busy,
   onAction,
 }) => {
-  // Landing screen state — INDEPENDENT Host and Join manager names
-  const [entryTab, setEntryTab] = useState<'host' | 'join'>(() =>
-    initialRoomCode ? 'join' : 'host'
-  );
-  const [hostName, setHostName] = useState<string>(() => getSavedPlayerName() || '');
-  const [joinName, setJoinName] = useState<string>(() => getSavedPlayerName() || '');
+  // Landing screen state
+  const [playerName, setPlayerName] = useState<string>(() => getSavedPlayerName() || '');
   const [initialTeamName, setInitialTeamName] = useState<string>('');
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
@@ -288,23 +139,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   });
   const [customUrl, setCustomUrl] = useState<string>('');
   const [copiedInvite, setCopiedInvite] = useState<boolean>(false);
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
-
-  const dirtyTextRef = useRef<boolean>(false);
-  const debounceTimerRef = useRef<number | null>(null);
+  const [savedIdentity, setSavedIdentity] = useState<boolean>(false);
 
   useEffect(() => {
-    if (initialRoomCode) {
-      setJoinCode((prev) => prev || initialRoomCode);
-      setEntryTab('join');
+    if (initialRoomCode && !joinCode) {
+      setJoinCode(initialRoomCode);
     }
-  }, [initialRoomCode]);
+  }, [initialRoomCode, joinCode]);
 
   // Sync local customization inputs when entering a room or when team changes
   useEffect(() => {
     setTagTouched(false);
-    dirtyTextRef.current = false;
-    setSyncStatus('idle');
     if (!myTeam) return;
     setTeamName(myTeam.name);
     setTeamTag(myTeam.tag);
@@ -313,18 +158,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     setCustomUrl(myTeam.logo.customUrl ?? '');
   }, [room?.code, myTeam?.id]);
 
-  // Clear pending debounce timer on unmount
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, []);
-
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanName = hostName.trim() || 'Summoner';
+    const cleanName = playerName.trim() || 'Summoner';
     savePlayerName(cleanName);
     await onAction('room:create', {
       playerId,
@@ -337,7 +173,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     e.preventDefault();
     const code = joinCode.trim().toUpperCase();
     if (!code) return;
-    const cleanName = joinName.trim() || 'Summoner';
+    const cleanName = playerName.trim() || 'Summoner';
     savePlayerName(cleanName);
     await onAction('room:join', {
       code,
@@ -358,11 +194,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         setSnapshotError('Invalid Dynasty snapshot file. Please select a Worlds Mayhem .json save.');
         return;
       }
-      const activeName = (entryTab === 'host' ? hostName : joinName).trim() || 'Summoner';
-      savePlayerName(activeName);
+      const cleanName = playerName.trim() || 'Summoner';
+      savePlayerName(cleanName);
       await onAction('dynasty:loadSnapshot', {
         playerId,
-        playerName: activeName,
+        playerName: cleanName,
         snapshot,
       });
     } catch {
@@ -378,91 +214,43 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       setCopiedInvite(true);
       setTimeout(() => setCopiedInvite(false), 2000);
     } catch {
+      // Fallback prompt if clipboard unavailable
       window.prompt('Copy invite link:', url);
     }
   };
 
-  const pushTeamIdentity = useCallback(
-    async (
-      overrides?: {
-        name?: string;
-        tag?: string;
-        ownerName?: string;
-        logo?: TeamLogo;
-        customUrl?: string;
-      }
-    ) => {
-      if (!room) return;
-      const rawName = overrides?.name ?? teamName;
-      const rawTag = overrides?.tag ?? teamTag;
-      const rawOwner = overrides?.ownerName ?? managerName;
-      const rawCustomUrl = overrides?.customUrl ?? customUrl;
-      const baseLogo = overrides?.logo ?? logo;
-
-      const cleanName = rawName.trim();
-      const cleanTag = rawTag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-      const resolvedTag = cleanTag.length >= 2 ? cleanTag : deriveTeamTag(cleanName);
-      const cleanOwner = rawOwner.trim();
-      const nextLogo: TeamLogo = {
-        ...baseLogo,
-        customUrl: rawCustomUrl.trim() || undefined,
-      };
-
-      if (cleanOwner) savePlayerName(cleanOwner);
-      if (!tagTouched && resolvedTag && resolvedTag !== rawTag) {
-        setTeamTag(resolvedTag);
-      }
-
-      setSyncStatus('saving');
-      dirtyTextRef.current = false;
-      const ok = await onAction('lobby:updateTeam', {
-        code: room.code,
-        playerId,
-        name: cleanName || undefined,
-        tag: resolvedTag.length >= 2 ? resolvedTag : undefined,
-        ownerName: cleanOwner || undefined,
-        logo: nextLogo,
-      });
-      setSyncStatus(ok ? 'saved' : 'idle');
-    },
-    [room, teamName, teamTag, managerName, customUrl, logo, tagTouched, onAction, playerId]
-  );
-
-  // Auto-save text changes after 500ms debounce
-  useEffect(() => {
-    if (!room || !myTeam || !dirtyTextRef.current) return;
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
+  const pushTeamIdentity = async (nextLogo: TeamLogo, flashSaved = false) => {
+    if (!room) return;
+    const cleanName = teamName.trim();
+    const cleanTag = teamTag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    const resolvedTag = cleanTag.length >= 2 ? cleanTag : deriveTeamTag(cleanName);
+    const cleanOwner = managerName.trim();
+    if (cleanOwner) savePlayerName(cleanOwner);
+    if (!tagTouched && resolvedTag && resolvedTag !== teamTag) {
+      setTeamTag(resolvedTag);
     }
-    debounceTimerRef.current = window.setTimeout(() => {
-      debounceTimerRef.current = null;
-      void pushTeamIdentity();
-    }, 500);
-    return () => {
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, [teamName, teamTag, managerName, customUrl, room, myTeam, pushTeamIdentity]);
-
-  const flushIdentityOnBlur = () => {
-    if (!room || !myTeam || !dirtyTextRef.current) return;
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
+    const ok = await onAction('lobby:updateTeam', {
+      code: room.code,
+      playerId,
+      name: cleanName || undefined,
+      tag: resolvedTag.length >= 2 ? resolvedTag : undefined,
+      ownerName: cleanOwner || undefined,
+      logo: nextLogo,
+    });
+    if (ok && flashSaved) {
+      setSavedIdentity(true);
+      setTimeout(() => setSavedIdentity(false), 1800);
     }
-    void pushTeamIdentity();
   };
 
   const handleSelectIcon = (icon: LogoIconId) => {
     const nextLogo: TeamLogo = {
       ...logo,
       icon,
-      customUrl: undefined,
+      customUrl: customUrl.trim() || undefined,
     };
-    setCustomUrl('');
     setLogo(nextLogo);
-    void pushTeamIdentity({ logo: nextLogo, customUrl: '' });
+    void pushTeamIdentity(nextLogo, false);
   };
 
   const handleSelectPalette = (primaryColor: string, accentColor: string) => {
@@ -473,7 +261,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       customUrl: customUrl.trim() || undefined,
     };
     setLogo(nextLogo);
-    void pushTeamIdentity({ logo: nextLogo });
+    void pushTeamIdentity(nextLogo, false);
+  };
+
+  const handleSaveIdentityForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextLogo: TeamLogo = {
+      ...logo,
+      customUrl: customUrl.trim() || undefined,
+    };
+    setLogo(nextLogo);
+    void pushTeamIdentity(nextLogo, true);
   };
 
   const handleUpdateSettings = (patch: {
@@ -498,402 +296,443 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   };
 
   // =========================================================================
-  // STATE 1: NO ROOM YET (BESPOKE BROADCAST ENTRY CONSOLE)
+  // STATE 1: NO ROOM YET (LANDING SCREEN)
   // =========================================================================
   if (!room) {
     return (
-      <div
-        style={{
-          maxWidth: 1180,
-          margin: '0 auto',
-          padding: '28px 24px 40px',
-          minHeight: 'calc(100vh - 54px)',
-          display: 'flex',
-          alignItems: 'center',
-        }}
-      >
-        <style>{`
-          .wm-landing-grid {
-            display: grid;
-            grid-template-columns: 1.25fr 1fr;
-            gap: 36px;
-            align-items: center;
-            width: 100%;
-          }
-          .wm-telemetry-strip {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-          }
-          .wm-input:focus {
-            border-color: #1D7AFC !important;
-            box-shadow: 0 0 0 2px rgba(29, 122, 252, 0.22);
-          }
-          .wm-primary-btn:hover:not(:disabled) {
-            background: #4595FF !important;
-          }
-          .wm-resume-link:hover {
-            color: #F1F5FA !important;
-          }
-          @media (max-width: 860px) {
-            .wm-landing-grid {
-              grid-template-columns: 1fr;
-              gap: 24px;
-            }
-          }
-          @media (max-width: 520px) {
-            .wm-telemetry-strip {
-              grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-          }
-        `}</style>
-
-        <div className="wm-landing-grid">
-          {/* Left Column: Worlds Championship Broadcast Masthead */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>
-            <div>
-              <h1
-                style={{
-                  margin: '0 0 12px',
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 'clamp(46px, 5.5vw, 68px)',
-                  fontWeight: 800,
-                  letterSpacing: '0.015em',
-                  color: '#F1F5FA',
-                  lineHeight: 0.94,
-                }}
-              >
-                WORLDS MAYHEM
-              </h1>
-              <p
-                style={{
-                  margin: 0,
-                  maxWidth: 540,
-                  fontFamily: FONT_BODY,
-                  fontSize: 15,
-                  lineHeight: 1.58,
-                  color: '#97A9C2',
-                }}
-              >
-                Play Hall of Fame with all-time 2013–2025 Worlds legends, or build a Franchise
-                Manager regional dynasty with youth regens, training camps, and facility upgrades
-                through Spring, MSI, Summer, and Worlds.
-              </p>
-            </div>
-
-            {/* Minimalist Summoner's Rift / Worlds Crest Architectural Graphic */}
-            <SummonersRiftGraphic />
-
-            {/* Clean 1px-bordered horizontal telemetry strip (NO boxes-inside-boxes) */}
-            <div
-              className="wm-telemetry-strip"
-              style={{
-                borderTop: '1px solid #1E2A3B',
-                borderBottom: '1px solid #1E2A3B',
-              }}
-            >
-              {[
-                { value: '2013–2025', label: 'Worlds Eras' },
-                { value: '122', label: 'Rosters' },
-                { value: '610', label: 'Pros' },
-                { value: '1–4', label: 'Managers' },
-              ].map((stat, idx) => (
-                <div
-                  key={stat.label}
-                  style={{
-                    padding: '13px 14px',
-                    borderLeft: idx > 0 ? '1px solid #1E2A3B' : 'none',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 17,
-                      fontWeight: 700,
-                      color: '#F1F5FA',
-                      fontVariantNumeric: 'tabular-nums',
-                      lineHeight: 1.2,
-                    }}
-                  >
-                    {stat.value}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: FONT_BODY,
-                      fontSize: 12,
-                      color: '#7689A3',
-                      marginTop: 2,
-                    }}
-                  >
-                    {stat.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right Column: Segmented Entry Console */}
+      <div style={{ maxWidth: 1120, margin: '0 auto', padding: '28px 20px 60px' }}>
+        {/* Epic Hextech Hero Banner */}
+        <div
+          className="hex-card"
+          style={{
+            ...cardStyle,
+            position: 'relative',
+            overflow: 'hidden',
+            padding: '40px 32px 36px',
+            marginBottom: 28,
+            textAlign: 'center',
+            background:
+              'radial-gradient(ellipse at top, rgba(10, 200, 185, 0.16) 0%, rgba(16, 27, 46, 0.96) 55%, rgba(6, 12, 24, 0.99) 100%)',
+            border: '1px solid rgba(200, 170, 110, 0.5)',
+          }}
+        >
           <div
             style={{
-              ...panelStyle,
-              padding: 24,
-              boxShadow:
-                'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 44px rgba(0, 0, 0, 0.4)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '5px 14px',
+              borderRadius: 999,
+              border: '1px solid rgba(10, 200, 185, 0.45)',
+              background: 'rgba(10, 200, 185, 0.12)',
+              color: '#5eead4',
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: '0.14em',
+              textTransform: 'uppercase',
+              marginBottom: 16,
             }}
           >
-            {/* 2-Tab Segmented Switch */}
-            <div
-              role="tablist"
-              aria-label="Season entry mode"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 4,
-                padding: 4,
-                borderRadius: 8,
-                background: '#0B1018',
-                border: '1px solid #1E2A3B',
-                marginBottom: 22,
-              }}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={entryTab === 'host'}
-                onClick={() => setEntryTab('host')}
+            <Sparkles size={13} />
+            2013–2025 All-Time Worlds Roster Pool · 1–4 Friends
+          </div>
+
+          <h1
+            style={{
+              margin: '0 0 12px',
+              fontFamily: "'Cinzel', serif",
+              fontSize: 'clamp(28px, 4.4vw, 48px)',
+              fontWeight: 800,
+              letterSpacing: '0.07em',
+              background: 'linear-gradient(180deg, #fff5dc 0%, #c8aa6e 65%, #9a783a 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              lineHeight: 1.12,
+            }}
+          >
+            WORLDS MAYHEM · MULTIPLAYER SEASON
+          </h1>
+
+          <p
+            style={{
+              margin: '0 auto 26px',
+              maxWidth: 740,
+              fontSize: 15,
+              lineHeight: 1.65,
+              color: '#cbd5e1',
+            }}
+          >
+            Draft all-time Worlds legends (2013–2025) with year-specific ratings → Make 5-option
+            transfers → Battle 1–4 friends across Spring, MSI, Summer &amp; Worlds!
+          </p>
+
+          {/* 4-Step Flow Strip */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: 12,
+              maxWidth: 920,
+              margin: '0 auto',
+            }}
+          >
+            {[
+              {
+                icon: <Flame size={16} color="#f59e0b" />,
+                title: '1. All-Time Draft',
+                text: 'Spin 3 historical Worlds teams per round & build synergy.',
+              },
+              {
+                icon: <RefreshCw size={16} color="#0ac8b9" />,
+                title: '2. 5-Option Transfers',
+                text: 'Scout 5 league players pre-Spring & spin 5 Worlds teams pre-Summer.',
+              },
+              {
+                icon: <Swords size={16} color="#60a5fa" />,
+                title: '3. Spring, MSI & Summer',
+                text: 'Climb your domestic league & watch live Bo5 series with friends.',
+              },
+              {
+                icon: <Trophy size={16} color="#facc15" />,
+                title: '4. Worlds & Golden Road',
+                text: '16-team Worlds Groups & Knockouts plus Friend H2H rivalries.',
+              },
+            ].map((step) => (
+              <div
+                key={step.title}
                 style={{
-                  padding: '9px 12px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: entryTab === 'host' ? '#1F2D42' : 'transparent',
-                  boxShadow:
-                    entryTab === 'host' ? 'inset 0 1px 0 rgba(255, 255, 255, 0.07)' : 'none',
-                  color: entryTab === 'host' ? '#F1F5FA' : '#97A9C2',
-                  fontFamily: FONT_BODY,
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'background 0.14s ease, color 0.14s ease',
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  background: 'rgba(6, 13, 24, 0.72)',
+                  border: '1px solid rgba(200, 170, 110, 0.2)',
+                  textAlign: 'left',
                 }}
               >
-                Host Season
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={entryTab === 'join'}
-                onClick={() => setEntryTab('join')}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: '#f0e6d2',
+                    marginBottom: 4,
+                  }}
+                >
+                  {step.icon}
+                  {step.title}
+                </div>
+                <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.45 }}>{step.text}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Create / Join Split Grid */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: 24,
+          }}
+        >
+          {/* Create Multiplayer Room Card */}
+          <form
+            onSubmit={handleCreateRoom}
+            className="hex-card"
+            style={{
+              ...cardStyle,
+              padding: 26,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              borderColor: 'rgba(200, 170, 110, 0.45)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div
                 style={{
-                  padding: '9px 12px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: entryTab === 'join' ? '#1F2D42' : 'transparent',
-                  boxShadow:
-                    entryTab === 'join' ? 'inset 0 1px 0 rgba(255, 255, 255, 0.07)' : 'none',
-                  color: entryTab === 'join' ? '#F1F5FA' : '#97A9C2',
-                  fontFamily: FONT_BODY,
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'background 0.14s ease, color 0.14s ease',
+                  width: 38,
+                  height: 38,
+                  borderRadius: 10,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'rgba(200, 170, 110, 0.14)',
+                  border: '1px solid rgba(200, 170, 110, 0.45)',
+                  color: '#c8aa6e',
                 }}
               >
-                Join Room
-              </button>
+                <Plus size={20} />
+              </div>
+              <div>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontFamily: "'Cinzel', serif",
+                    fontSize: 18,
+                    color: '#f0e6d2',
+                    letterSpacing: '0.05em',
+                  }}
+                >
+                  HOST A NEW SEASON
+                </h2>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                  Play solo or invite up to 3 friends with a room link
+                </div>
+              </div>
             </div>
 
-            {entryTab === 'host' ? (
-              <form
-                onSubmit={handleCreateRoom}
-                style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-              >
-                <div>
-                  <label htmlFor="wm-host-name" style={labelStyle}>
-                    Manager Name
-                  </label>
-                  <input
-                    id="wm-host-name"
-                    className="wm-input"
-                    style={inputStyle}
-                    value={hostName}
-                    onChange={(e) => setHostName(e.target.value)}
-                    placeholder="e.g. FakerFan99"
-                    maxLength={24}
-                    required
-                  />
-                </div>
+            <div>
+              <label style={labelStyle}>Your Manager Name</label>
+              <input
+                style={inputStyle}
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="e.g. FakerFan99"
+                maxLength={24}
+                required
+              />
+            </div>
 
-                <div>
-                  <label htmlFor="wm-initial-team" style={labelStyle}>
-                    Organization Name (Optional)
-                  </label>
-                  <input
-                    id="wm-initial-team"
-                    className="wm-input"
-                    style={inputStyle}
-                    value={initialTeamName}
-                    onChange={(e) => setInitialTeamName(e.target.value)}
-                    placeholder="e.g. Shadow Dragons"
-                    maxLength={28}
-                  />
-                </div>
+            <div>
+              <label style={labelStyle}>Team Name (Optional)</label>
+              <input
+                style={inputStyle}
+                value={initialTeamName}
+                onChange={(e) => setInitialTeamName(e.target.value)}
+                placeholder="e.g. Shadow Dragons (customize later in lobby)"
+                maxLength={28}
+              />
+            </div>
 
-                <p style={{ margin: 0, fontSize: 12.5, color: '#7689A3', lineHeight: 1.5 }}>
-                  Play solo against AI orgs or share your room link for up to 4 human managers.
-                </p>
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="wm-primary-btn"
-                  style={{
-                    marginTop: 4,
-                    padding: '12px 16px',
-                    borderRadius: 7,
-                    border: 'none',
-                    background: '#1D7AFC',
-                    color: '#FFFFFF',
-                    fontFamily: FONT_BODY,
-                    fontWeight: 600,
-                    fontSize: 14,
-                    cursor: busy ? 'not-allowed' : 'pointer',
-                    opacity: busy ? 0.65 : 1,
-                    transition: 'background 0.14s ease',
-                  }}
-                >
-                  {busy ? 'Creating Season...' : 'Create Season'}
-                </button>
-              </form>
-            ) : (
-              <form
-                onSubmit={handleJoinRoom}
-                style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-              >
-                <div>
-                  <label htmlFor="wm-join-name" style={labelStyle}>
-                    Manager Name
-                  </label>
-                  <input
-                    id="wm-join-name"
-                    className="wm-input"
-                    style={inputStyle}
-                    value={joinName}
-                    onChange={(e) => setJoinName(e.target.value)}
-                    placeholder="e.g. CapsEnjoyer"
-                    maxLength={24}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="wm-join-code" style={labelStyle}>
-                    Room Code
-                  </label>
-                  <input
-                    id="wm-join-code"
-                    className="wm-input"
-                    style={{
-                      ...inputStyle,
-                      fontFamily: FONT_MONO,
-                      fontSize: 19,
-                      fontWeight: 700,
-                      letterSpacing: '0.24em',
-                      textTransform: 'uppercase',
-                      textAlign: 'center',
-                    }}
-                    value={joinCode}
-                    onChange={(e) =>
-                      setJoinCode(
-                        e.target.value
-                          .toUpperCase()
-                          .replace(/[^A-Z0-9]/g, '')
-                          .slice(0, 6)
-                      )
-                    }
-                    placeholder="ABCDE"
-                    maxLength={6}
-                    required
-                  />
-                </div>
-
-                <p style={{ margin: 0, fontSize: 12.5, color: '#7689A3', lineHeight: 1.5 }}>
-                  Enter the 5-letter room code shared by your host or open an invite link directly.
-                </p>
-
-                <button
-                  type="submit"
-                  disabled={busy || joinCode.trim().length < 4}
-                  className="wm-primary-btn"
-                  style={{
-                    marginTop: 4,
-                    padding: '12px 16px',
-                    borderRadius: 7,
-                    border: 'none',
-                    background: '#1D7AFC',
-                    color: '#FFFFFF',
-                    fontFamily: FONT_BODY,
-                    fontWeight: 600,
-                    fontSize: 14,
-                    cursor: busy || joinCode.trim().length < 4 ? 'not-allowed' : 'pointer',
-                    opacity: busy || joinCode.trim().length < 4 ? 0.45 : 1,
-                    transition: 'background 0.14s ease',
-                  }}
-                >
-                  {busy ? 'Joining Room...' : 'Join Room'}
-                </button>
-              </form>
-            )}
-
-            {/* Subtle Console Footer: Resume Saved Dynasty */}
-            <div
+            <button
+              type="submit"
+              disabled={busy}
               style={{
-                marginTop: 20,
-                paddingTop: 16,
-                borderTop: '1px solid #1E2A3B',
+                marginTop: 'auto',
+                padding: '13px 18px',
+                borderRadius: 8,
+                border: '1px solid #e6cb8e',
+                background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                color: '#09111f',
+                fontWeight: 800,
+                fontSize: 14,
+                letterSpacing: '0.07em',
+                textTransform: 'uppercase',
+                cursor: busy ? 'not-allowed' : 'pointer',
+                opacity: busy ? 0.65 : 1,
                 display: 'flex',
-                flexDirection: 'column',
                 alignItems: 'center',
-                gap: 6,
+                justifyContent: 'center',
+                gap: 8,
               }}
             >
-              <label
-                className="wm-resume-link"
+              <Crown size={16} />
+              {busy ? 'Creating Room...' : 'Create Multiplayer Room'}
+            </button>
+          </form>
+
+          {/* Join Existing Room Card */}
+          <form
+            onSubmit={handleJoinRoom}
+            className="hex-card"
+            style={{
+              ...cardStyle,
+              padding: 26,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              borderColor: 'rgba(10, 200, 185, 0.42)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div
                 style={{
-                  display: 'inline-flex',
+                  width: 38,
+                  height: 38,
+                  borderRadius: 10,
+                  display: 'flex',
                   alignItems: 'center',
-                  gap: 7,
-                  color: '#97A9C2',
-                  fontSize: 12.5,
-                  fontWeight: 500,
-                  cursor: busy ? 'not-allowed' : 'pointer',
-                  opacity: busy ? 0.55 : 1,
-                  transition: 'color 0.14s ease',
+                  justifyContent: 'center',
+                  background: 'rgba(10, 200, 185, 0.14)',
+                  border: '1px solid rgba(10, 200, 185, 0.45)',
+                  color: '#0ac8b9',
                 }}
               >
-                <Upload size={13} strokeWidth={1.75} />
-                <span>{busy ? 'Restoring dynasty...' : 'Resume saved dynasty (.json)'}</span>
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  disabled={busy}
-                  onChange={handleLoadSnapshotFile}
-                  style={{ display: 'none' }}
-                />
-              </label>
+                <Users size={20} />
+              </div>
+              <div>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontFamily: "'Cinzel', serif",
+                    fontSize: 18,
+                    color: '#f0e6d2',
+                    letterSpacing: '0.05em',
+                  }}
+                >
+                  JOIN FRIEND&apos;S ROOM
+                </h2>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                  Enter a 5-letter room code or open an invite link
+                </div>
+              </div>
+            </div>
 
+            <div>
+              <label style={labelStyle}>Your Manager Name</label>
+              <input
+                style={inputStyle}
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="e.g. CapsEnjoyer"
+                maxLength={24}
+                required
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>5-Letter Room Code</label>
+              <input
+                style={{
+                  ...inputStyle,
+                  fontFamily: "'Bebas Neue', monospace",
+                  fontSize: 22,
+                  letterSpacing: '0.24em',
+                  textTransform: 'uppercase',
+                  textAlign: 'center',
+                }}
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                placeholder="ABCDE"
+                maxLength={6}
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy || joinCode.trim().length < 4}
+              style={{
+                marginTop: 'auto',
+                padding: '13px 18px',
+                borderRadius: 8,
+                border: '1px solid #38bdf8',
+                background: 'linear-gradient(135deg, #0ac8b9 0%, #0284c7 100%)',
+                color: '#04121e',
+                fontWeight: 800,
+                fontSize: 14,
+                letterSpacing: '0.07em',
+                textTransform: 'uppercase',
+                cursor: busy || joinCode.trim().length < 4 ? 'not-allowed' : 'pointer',
+                opacity: busy || joinCode.trim().length < 4 ? 0.55 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <Play size={16} />
+              {busy ? 'Joining Room...' : 'Join Room'}
+            </button>
+          </form>
+        </div>
+
+        {/* Resume Saved Dynasty Snapshot Card */}
+        <div
+          className="hex-card"
+          style={{
+            ...cardStyle,
+            marginTop: 22,
+            padding: '20px 26px',
+            borderColor: 'rgba(52, 211, 153, 0.42)',
+            background:
+              'linear-gradient(100deg, rgba(16, 27, 46, 0.95) 0%, rgba(16, 185, 129, 0.1) 55%, rgba(8, 15, 28, 0.98) 100%)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 240, flex: 1 }}>
+            <div
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 10,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1px solid rgba(52, 211, 153, 0.5)',
+                color: '#6ee7b7',
+                flexShrink: 0,
+              }}
+            >
+              <Upload size={20} />
+            </div>
+            <div>
+              <h2
+                style={{
+                  margin: 0,
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 17,
+                  color: '#f0e6d2',
+                  letterSpacing: '0.05em',
+                }}
+              >
+                RESUME SAVED DYNASTY
+              </h2>
+              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+                Import an exported <code style={{ color: '#6ee7b7' }}>.json</code> Dynasty snapshot
+                to restore your exact multi-year room, rosters, and history immediately.
+              </div>
               {snapshotError && (
-                <div style={{ fontSize: 12, color: '#E5484D', textAlign: 'center' }}>
+                <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 6, fontWeight: 600 }}>
                   {snapshotError}
                 </div>
               )}
             </div>
           </div>
+
+          <label
+            style={{
+              padding: '11px 20px',
+              borderRadius: 8,
+              border: '1px solid rgba(52, 211, 153, 0.7)',
+              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.24) 0%, rgba(10, 200, 185, 0.18) 100%)',
+              color: '#6ee7b7',
+              fontWeight: 800,
+              fontSize: 13,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              cursor: busy ? 'not-allowed' : 'pointer',
+              opacity: busy ? 0.6 : 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Upload size={15} />
+            {busy ? 'Restoring...' : 'Load Dynasty .JSON'}
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={busy}
+              onChange={handleLoadSnapshotFile}
+              style={{ display: 'none' }}
+            />
+          </label>
         </div>
       </div>
     );
   }
 
   // =========================================================================
-  // STATE 2: INSIDE ROOM LOBBY (WAR ROOM)
+  // STATE 2: INSIDE ROOM LOBBY (phase === 'LOBBY')
   // =========================================================================
   const humanTeams = room.humanTeamIds.map((id) => room.teams[id]).filter(Boolean);
   const emptySeatCount = Math.max(0, 4 - humanTeams.length);
@@ -903,89 +742,45 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   };
 
   return (
-    <div style={{ maxWidth: 1240, margin: '0 auto', padding: '20px 20px 56px' }}>
-      <style>{`
-        .wm-seats-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 10px;
-        }
-        .wm-lobby-main-grid {
-          display: grid;
-          grid-template-columns: 1.35fr 1fr;
-          gap: 20px;
-          align-items: start;
-        }
-        .wm-crest-grid {
-          display: grid;
-          grid-template-columns: repeat(8, minmax(0, 1fr));
-          gap: 6px;
-        }
-        .wm-palette-grid {
-          display: grid;
-          grid-template-columns: repeat(5, minmax(0, 1fr));
-          gap: 6px;
-        }
-        .wm-input:focus {
-          border-color: #1D7AFC !important;
-          box-shadow: 0 0 0 2px rgba(29, 122, 252, 0.22);
-        }
-        .wm-primary-btn:hover:not(:disabled) {
-          background: #4595FF !important;
-        }
-        .wm-tile-btn:hover:not(:disabled) {
-          background: #182232 !important;
-          border-color: #3B5070 !important;
-        }
-        @media (max-width: 960px) {
-          .wm-lobby-main-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-        @media (max-width: 860px) {
-          .wm-seats-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
-        @media (max-width: 720px) {
-          .wm-crest-grid {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-          }
-        }
-        @media (max-width: 600px) {
-          .wm-palette-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
-      `}</style>
-
-      {/* Top War Room Control Bar (ONE prominent Start Draft CTA for Host) */}
+    <div style={{ maxWidth: 1240, margin: '0 auto', padding: '20px 20px 60px' }}>
+      {/* Room Code Header Banner */}
       <div
+        className="hex-card"
         style={{
-          ...panelStyle,
-          padding: '16px 20px',
-          marginBottom: 20,
+          ...cardStyle,
+          padding: '18px 24px',
+          marginBottom: 22,
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 16,
+          borderColor: 'rgba(200, 170, 110, 0.5)',
+          background:
+            'linear-gradient(90deg, rgba(16, 27, 46, 0.98) 0%, rgba(11, 24, 42, 0.98) 65%, rgba(10, 200, 185, 0.12) 100%)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: 11.5, color: '#7689A3', fontWeight: 500, marginBottom: 2 }}>
-              Room Code
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+                color: '#a09b8c',
+              }}
+            >
+              MULTIPLAYER ROOM CODE
             </div>
             <div
               style={{
-                fontFamily: FONT_MONO,
-                fontSize: 26,
-                fontWeight: 700,
-                lineHeight: 1.05,
-                letterSpacing: '0.14em',
-                color: '#F1F5FA',
-                fontVariantNumeric: 'tabular-nums',
+                fontFamily: "'Bebas Neue', monospace",
+                fontSize: 38,
+                lineHeight: 1,
+                letterSpacing: '0.18em',
+                color: '#f0e6d2',
+                textShadow: '0 0 18px rgba(200, 170, 110, 0.35)',
               }}
             >
               {room.code}
@@ -995,127 +790,105 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           <button
             type="button"
             onClick={handleCopyInvite}
-            className="wm-tile-btn"
             style={{
-              padding: '9px 14px',
-              borderRadius: 7,
-              border: copiedInvite ? '1px solid #22C58B' : '1px solid #28374E',
-              background: copiedInvite ? 'rgba(34, 197, 139, 0.14)' : '#182232',
-              color: copiedInvite ? '#22C58B' : '#F1F5FA',
-              fontFamily: FONT_BODY,
-              fontWeight: 600,
+              padding: '10px 16px',
+              borderRadius: 8,
+              border: copiedInvite
+                ? '1px solid #34d399'
+                : '1px solid rgba(10, 200, 185, 0.6)',
+              background: copiedInvite
+                ? 'rgba(16, 185, 129, 0.18)'
+                : 'rgba(10, 200, 185, 0.14)',
+              color: copiedInvite ? '#6ee7b7' : '#5eead4',
+              fontWeight: 700,
               fontSize: 13,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 7,
-              transition: 'background 0.14s ease, border-color 0.14s ease',
+              gap: 8,
             }}
           >
-            {copiedInvite ? (
-              <Check size={14} strokeWidth={1.75} />
-            ) : (
-              <Copy size={14} strokeWidth={1.75} color="#97A9C2" />
-            )}
-            <span>{copiedInvite ? 'Invite Copied' : 'Copy Invite Link'}</span>
+            {copiedInvite ? <Check size={15} /> : <Copy size={15} />}
+            {copiedInvite ? 'Copied!' : 'Copy Invite Link'}
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 12,
-              fontSize: 12.5,
-              color: '#97A9C2',
+              padding: '8px 14px',
+              borderRadius: 8,
+              background: 'rgba(6, 13, 24, 0.78)',
+              border: '1px solid rgba(200, 170, 110, 0.28)',
+              fontSize: 12,
+              color: '#cbd5e1',
             }}
           >
-            <span>
-              <strong
-                style={{
-                  fontFamily: FONT_MONO,
-                  color: '#F1F5FA',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {humanTeams.length}/4
-              </strong>{' '}
-              Managers
-            </span>
-            <span style={{ width: 1, height: 14, background: '#1E2A3B' }} aria-hidden="true" />
-            <span>
-              <strong style={{ fontFamily: FONT_MONO, color: '#F1F5FA' }}>
-                {room.settings.homeLeague}
-              </strong>{' '}
-              League
-            </span>
+            <strong style={{ color: '#c8aa6e' }}>{humanTeams.length} / 4</strong> Managers Joined ·{' '}
+            <strong style={{ color: '#0ac8b9' }}>{room.settings.homeLeague}</strong> Home League
           </div>
-
-          {isHost ? (
+          {isHost && (
             <button
               type="button"
               disabled={busy}
               onClick={handleStartDraft}
-              className="wm-primary-btn"
               style={{
-                padding: '10px 20px',
-                borderRadius: 7,
-                border: 'none',
-                background: '#1D7AFC',
-                color: '#FFFFFF',
-                fontFamily: FONT_BODY,
-                fontWeight: 600,
+                padding: '11px 22px',
+                borderRadius: 8,
+                border: '1px solid #f5dfa4',
+                background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                color: '#09111f',
+                fontWeight: 800,
                 fontSize: 14,
+                letterSpacing: '0.07em',
+                textTransform: 'uppercase',
                 cursor: busy ? 'not-allowed' : 'pointer',
-                opacity: busy ? 0.65 : 1,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                transition: 'background 0.14s ease',
+                boxShadow: '0 0 22px rgba(200, 170, 110, 0.3)',
               }}
             >
-              <Play size={14} strokeWidth={1.75} />
-              <span>{busy ? 'Starting Draft...' : 'Start Draft'}</span>
+              <Play size={16} />
+              Start All-Time Draft
             </button>
-          ) : (
-            <span style={{ fontSize: 12.5, color: '#97A9C2', fontWeight: 500 }}>
-              Waiting for host to start draft
-            </span>
           )}
         </div>
       </div>
 
-      {/* Compact 4-Seat Horizontal Strip */}
-      <div style={{ marginBottom: 20 }}>
+      {/* 4-Seat Roster Grid */}
+      <div style={{ marginBottom: 24 }}>
         <div
           style={{
             display: 'flex',
-            alignItems: 'baseline',
+            alignItems: 'center',
             justifyContent: 'space-between',
             marginBottom: 10,
-            flexWrap: 'wrap',
-            gap: 8,
           }}
         >
-          <h2
+          <span
             style={{
-              margin: 0,
-              fontFamily: FONT_DISPLAY,
-              fontSize: 18,
+              fontFamily: "'Cinzel', serif",
+              fontSize: 14,
               fontWeight: 700,
-              letterSpacing: '0.03em',
-              color: '#F1F5FA',
+              letterSpacing: '0.1em',
+              color: '#c8aa6e',
             }}
           >
-            Competitor Seats ({humanTeams.length}/4)
-          </h2>
-          <span style={{ fontSize: 12, color: '#7689A3' }}>
-            Open seats auto-fill with {room.settings.homeLeague} AI rivals
+            COMPETITOR SEATS ({humanTeams.length}/4)
+          </span>
+          <span style={{ fontSize: 12, color: '#94a3b8' }}>
+            Remaining league slots auto-fill with RNG-drafted {room.settings.homeLeague} rivals
           </span>
         </div>
 
-        <div className="wm-seats-grid">
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gap: 14,
+          }}
+        >
           {humanTeams.map((team) => {
             const isTeamHost = team.ownerPlayerId === room.hostPlayerId;
             const isMe = team.ownerPlayerId === playerId;
@@ -1123,42 +896,44 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             return (
               <div
                 key={team.id}
+                className="hex-card"
                 style={{
-                  padding: '11px 13px',
-                  borderRadius: 8,
-                  background: isMe ? '#182232' : '#111824',
-                  border: isMe ? '1px solid #1D7AFC' : '1px solid #1E2A3B',
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+                  ...cardStyle,
+                  padding: 16,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 11,
-                  minWidth: 0,
+                  gap: 14,
+                  borderColor: isMe
+                    ? 'rgba(10, 200, 185, 0.65)'
+                    : 'rgba(200, 170, 110, 0.35)',
+                  background: isMe
+                    ? 'linear-gradient(145deg, rgba(10, 200, 185, 0.12) 0%, rgba(11, 20, 36, 0.96) 100%)'
+                    : cardStyle.background,
                 }}
               >
-                <TeamBadge logo={team.logo} tag={team.tag} size={40} />
+                <TeamBadge logo={team.logo} tag={team.tag} size={50} />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span
                       style={{
-                        fontFamily: FONT_DISPLAY,
-                        fontWeight: 700,
-                        fontSize: 16,
-                        color: '#F1F5FA',
+                        fontWeight: 800,
+                        fontSize: 15,
+                        color: '#f0e6d2',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
-                        lineHeight: 1.15,
                       }}
                     >
                       {team.name}
                     </span>
                     <span
                       style={{
-                        fontFamily: FONT_MONO,
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        color: '#97A9C2',
-                        flexShrink: 0,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: '#c8aa6e',
+                        background: 'rgba(200, 170, 110, 0.14)',
+                        padding: '1px 6px',
+                        borderRadius: 4,
                       }}
                     >
                       [{team.tag}]
@@ -1168,53 +943,48 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 6,
-                      marginTop: 3,
+                      gap: 7,
+                      marginTop: 5,
                       fontSize: 12,
-                      color: '#97A9C2',
-                      minWidth: 0,
+                      color: '#94a3b8',
                     }}
                   >
                     <span
                       title={isOnline ? 'Online' : 'Offline'}
                       style={{
-                        width: 6,
-                        height: 6,
+                        width: 8,
+                        height: 8,
                         borderRadius: '50%',
-                        background: isOnline ? '#22C58B' : '#E5484D',
+                        background: isOnline ? '#22c55e' : '#ef4444',
+                        boxShadow: isOnline ? '0 0 8px #22c55e' : 'none',
                         display: 'inline-block',
-                        flexShrink: 0,
                       }}
                     />
-                    <span
-                      style={{
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {team.ownerName || 'Manager'}
-                    </span>
+                    <span>{team.ownerName || 'Manager'}</span>
                     {isTeamHost && (
-                      <Crown
-                        size={11}
-                        strokeWidth={1.75}
-                        color="#C89B3C"
-                        aria-label="Host"
-                        style={{ flexShrink: 0 }}
-                      />
+                      <span
+                        title="Room Host"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          color: '#facc15',
+                          fontWeight: 700,
+                          fontSize: 11,
+                        }}
+                      >
+                        <Crown size={12} /> Host
+                      </span>
                     )}
                     {isMe && (
                       <span
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 9.5,
-                          fontWeight: 700,
-                          color: '#4595FF',
-                          background: 'rgba(29, 122, 252, 0.14)',
-                          padding: '1px 5px',
+                          fontSize: 10,
+                          fontWeight: 800,
+                          color: '#04121e',
+                          background: '#0ac8b9',
+                          padding: '1px 6px',
                           borderRadius: 4,
-                          flexShrink: 0,
                         }}
                       >
                         YOU
@@ -1230,174 +1000,126 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <div
               key={`empty-${idx}`}
               style={{
-                padding: '11px 13px',
-                borderRadius: 8,
-                background: '#0E1522',
-                border: '1px solid #1E2A3B',
+                padding: 16,
+                borderRadius: 12,
+                border: '1px dashed rgba(148, 163, 184, 0.25)',
+                background: 'rgba(8, 15, 28, 0.45)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                color: '#7689A3',
-                minHeight: 62,
+                gap: 14,
+                color: '#64748b',
               }}
             >
               <div
                 style={{
-                  width: 36,
-                  height: 36,
+                  width: 50,
+                  height: 50,
                   borderRadius: '50%',
-                  background: '#111824',
+                  border: '1px dashed rgba(148, 163, 184, 0.3)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  flexShrink: 0,
                 }}
               >
-                <Users size={15} strokeWidth={1.75} color="#7689A3" />
+                <Users size={20} />
               </div>
-              <span style={{ fontSize: 12.5, fontWeight: 500, color: '#7689A3' }}>Open Seat</span>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8' }}>
+                  Waiting for friend...
+                </div>
+                <div style={{ fontSize: 11, color: '#64748b' }}>
+                  Share invite link or start solo anytime
+                </div>
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Main Lower Grid: Team Identity Customizer + Season Settings */}
-      <div className="wm-lobby-main-grid">
-        {/* Team Identity Customizer (Auto-saved on blur + 500ms debounce) */}
+      {/* Main Lower Grid: Customize Team + Season Settings */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+          gap: 22,
+          alignItems: 'start',
+        }}
+      >
+        {/* Customize Your Team Panel */}
         {myTeam && (
-          <div style={{ ...panelStyle, padding: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                paddingBottom: 12,
-                borderBottom: '1px solid #1E2A3B',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                <Shield size={16} strokeWidth={1.75} color="#97A9C2" />
+          <form
+            onSubmit={handleSaveIdentityForm}
+            className="hex-card"
+            style={{ ...cardStyle, padding: 22, display: 'flex', flexDirection: 'column', gap: 18 }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Shield size={18} color="#c8aa6e" />
                 <h3
                   style={{
                     margin: 0,
-                    fontFamily: FONT_DISPLAY,
-                    fontSize: 19,
-                    fontWeight: 700,
-                    letterSpacing: '0.03em',
-                    color: '#F1F5FA',
+                    fontFamily: "'Cinzel', serif",
+                    fontSize: 16,
+                    color: '#f0e6d2',
+                    letterSpacing: '0.06em',
                   }}
                 >
-                  Team Identity
+                  CUSTOMIZE YOUR TEAM
                 </h3>
               </div>
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: syncStatus === 'saved' ? '#22C58B' : '#7689A3',
-                }}
-              >
-                {syncStatus === 'saving'
-                  ? 'Saving...'
-                  : syncStatus === 'saved'
-                    ? 'Saved'
-                    : 'Auto-saves live'}
-              </span>
+              <span style={{ fontSize: 11, color: '#94a3b8' }}>Live synced to lobby</span>
             </div>
 
-            {/* Live Badge Preview + Name/Tag/Manager Inputs (tonal surface, no nested card border) */}
+            {/* Live Badge Preview + Name/Tag Inputs */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 16,
+                gap: 18,
                 padding: 14,
-                borderRadius: 8,
-                background: '#182232',
+                borderRadius: 10,
+                background: 'rgba(6, 12, 24, 0.78)',
+                border: '1px solid rgba(200, 170, 110, 0.22)',
                 flexWrap: 'wrap',
               }}
             >
-              <TeamBadge
-                logo={previewLogo}
-                tag={teamTag || deriveTeamTag(teamName) || myTeam.tag}
-                size={68}
-              />
-              <div
-                style={{
-                  flex: 1,
-                  minWidth: 200,
-                  display: 'grid',
-                  gridTemplateColumns: '2fr 1fr',
-                  gap: 10,
-                }}
-              >
+              <TeamBadge logo={previewLogo} tag={teamTag || deriveTeamTag(teamName) || myTeam.tag} size={74} />
+              <div style={{ flex: 1, minWidth: 200, display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
                 <div>
-                  <label htmlFor="wm-team-name" style={labelStyle}>
-                    Team Name
-                  </label>
+                  <label style={labelStyle}>Team Name</label>
                   <input
-                    id="wm-team-name"
-                    className="wm-input"
                     style={inputStyle}
                     value={teamName}
                     onChange={(e) => {
                       const nextName = e.target.value;
-                      dirtyTextRef.current = true;
                       setTeamName(nextName);
                       if (!tagTouched) {
                         setTeamTag(deriveTeamTag(nextName));
                       }
                     }}
-                    onBlur={flushIdentityOnBlur}
                     maxLength={28}
                     placeholder="Team Name"
                   />
                 </div>
                 <div>
-                  <label htmlFor="wm-team-tag" style={labelStyle}>
-                    Tag (2–4)
-                  </label>
+                  <label style={labelStyle}>Tag (2–4)</label>
                   <input
-                    id="wm-team-tag"
-                    className="wm-input"
-                    style={{
-                      ...inputStyle,
-                      fontFamily: FONT_MONO,
-                      textTransform: 'uppercase',
-                      fontWeight: 700,
-                      textAlign: 'center',
-                    }}
+                    style={{ ...inputStyle, textTransform: 'uppercase', fontWeight: 800, textAlign: 'center' }}
                     value={teamTag}
                     onChange={(e) => {
-                      dirtyTextRef.current = true;
                       setTagTouched(true);
-                      setTeamTag(
-                        e.target.value
-                          .toUpperCase()
-                          .replace(/[^A-Z0-9]/g, '')
-                          .slice(0, 4)
-                      );
+                      setTeamTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4));
                     }}
-                    onBlur={flushIdentityOnBlur}
                     maxLength={4}
                     placeholder="TAG"
                   />
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
-                  <label htmlFor="wm-manager-name" style={labelStyle}>
-                    Manager Name
-                  </label>
+                  <label style={labelStyle}>Manager Name</label>
                   <input
-                    id="wm-manager-name"
-                    className="wm-input"
                     style={inputStyle}
                     value={managerName}
-                    onChange={(e) => {
-                      dirtyTextRef.current = true;
-                      setManagerName(e.target.value);
-                    }}
-                    onBlur={flushIdentityOnBlur}
+                    onChange={(e) => setManagerName(e.target.value)}
                     maxLength={24}
                     placeholder="Your Name"
                   />
@@ -1405,31 +1127,42 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </div>
             </div>
 
-            {/* 16 Team Emblems — Exact 8x2 Grid (4x4 on mobile), ZERO Orphans */}
+            {/* Visual 16-Icon Logo Grid */}
             <div>
-              <label style={labelStyle}>Team Emblem (16 Crests)</label>
-              <div className="wm-crest-grid">
+              <label style={labelStyle}>Team Crest Icon (16 Emblems)</label>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(74px, 1fr))',
+                  gap: 8,
+                }}
+              >
                 {LOGO_ICONS.map((item) => {
                   const active = logo.icon === item.id && !customUrl.trim();
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      className="wm-tile-btn"
-                      onClick={() => handleSelectIcon(item.id)}
+                      onClick={() => {
+                        setCustomUrl('');
+                        handleSelectIcon(item.id);
+                      }}
                       title={item.label}
                       style={{
                         padding: '8px 4px',
-                        borderRadius: 7,
-                        border: active ? '1px solid #1D7AFC' : '1px solid #1E2A3B',
-                        background: active ? '#1F2D42' : '#0E1522',
+                        borderRadius: 8,
+                        border: active
+                          ? '1.5px solid #0ac8b9'
+                          : '1px solid rgba(200, 170, 110, 0.2)',
+                        background: active
+                          ? 'rgba(10, 200, 185, 0.16)'
+                          : 'rgba(6, 12, 24, 0.65)',
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: 4,
-                        color: active ? '#F1F5FA' : '#97A9C2',
-                        transition: 'background 0.14s ease, border-color 0.14s ease',
+                        gap: 5,
+                        color: active ? '#f0e6d2' : '#94a3b8',
                       }}
                     >
                       <TeamBadge
@@ -1439,12 +1172,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           accentColor: logo.accentColor,
                         }}
                         tag={teamTag || deriveTeamTag(teamName) || myTeam.tag}
-                        size={28}
+                        size={32}
                       />
                       <span
                         style={{
-                          fontSize: 9.5,
-                          fontWeight: active ? 600 : 500,
+                          fontSize: 10,
+                          fontWeight: active ? 700 : 500,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -1459,10 +1192,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </div>
             </div>
 
-            {/* 10 Color Palettes — Exact 5x2 Grid (2x5 on mobile), ZERO Orphans */}
+            {/* Visual 10-Palette Color Grid */}
             <div>
-              <label style={labelStyle}>Color Palette</label>
-              <div className="wm-palette-grid">
+              <label style={labelStyle}>Team Color Palette</label>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))',
+                  gap: 8,
+                }}
+              >
                 {LOGO_PALETTES.map((pal) => {
                   const active =
                     logo.primaryColor.toLowerCase() === pal.primaryColor.toLowerCase() &&
@@ -1471,32 +1210,32 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     <button
                       key={pal.id}
                       type="button"
-                      className="wm-tile-btn"
                       onClick={() => handleSelectPalette(pal.primaryColor, pal.accentColor)}
-                      title={pal.name}
                       style={{
-                        padding: '7px 8px',
-                        borderRadius: 7,
-                        border: active ? `1px solid ${pal.accentColor}` : '1px solid #1E2A3B',
-                        background: active ? '#1F2D42' : '#0E1522',
+                        padding: '7px 9px',
+                        borderRadius: 8,
+                        border: active
+                          ? `1.5px solid ${pal.accentColor}`
+                          : '1px solid rgba(200, 170, 110, 0.2)',
+                        background: active
+                          ? 'rgba(200, 170, 110, 0.14)'
+                          : 'rgba(6, 12, 24, 0.65)',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 7,
-                        color: active ? '#F1F5FA' : '#97A9C2',
+                        gap: 8,
+                        color: active ? '#f0e6d2' : '#cbd5e1',
                         fontSize: 11,
-                        fontWeight: active ? 600 : 500,
-                        minWidth: 0,
-                        transition: 'background 0.14s ease, border-color 0.14s ease',
+                        fontWeight: active ? 700 : 500,
                       }}
                     >
                       <span
                         style={{
-                          width: 15,
-                          height: 15,
+                          width: 20,
+                          height: 20,
                           borderRadius: '50%',
                           background: `linear-gradient(135deg, ${pal.primaryColor} 50%, ${pal.accentColor} 50%)`,
-                          border: '1px solid rgba(255, 255, 255, 0.2)',
+                          border: '1px solid rgba(255,255,255,0.28)',
                           flexShrink: 0,
                         }}
                       />
@@ -1515,25 +1254,19 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </div>
             </div>
 
-            {/* Optional Custom Logo Image URL */}
+            {/* Custom Logo Image URL */}
             <div>
-              <label htmlFor="wm-custom-logo" style={labelStyle}>
+              <label style={labelStyle}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <ImageIcon size={12} strokeWidth={1.75} /> Custom Logo URL (Optional)
+                  <ImageIcon size={12} /> Custom Logo Image URL (Optional)
                 </span>
               </label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
-                  id="wm-custom-logo"
-                  className="wm-input"
                   style={inputStyle}
                   value={customUrl}
-                  onChange={(e) => {
-                    dirtyTextRef.current = true;
-                    setCustomUrl(e.target.value);
-                  }}
-                  onBlur={flushIdentityOnBlur}
-                  placeholder="https://example.com/team-logo.png"
+                  onChange={(e) => setCustomUrl(e.target.value)}
+                  placeholder="https://example.com/my-team-logo.png"
                 />
                 {customUrl && (
                   <button
@@ -1542,18 +1275,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       setCustomUrl('');
                       const cleared: TeamLogo = { ...logo, customUrl: undefined };
                       setLogo(cleared);
-                      void pushTeamIdentity({ logo: cleared, customUrl: '' });
+                      void pushTeamIdentity(cleared, false);
                     }}
                     style={{
                       padding: '0 12px',
-                      borderRadius: 7,
-                      border: '1px solid rgba(229, 72, 77, 0.4)',
-                      background: 'rgba(229, 72, 77, 0.14)',
-                      color: '#FF6B70',
+                      borderRadius: 8,
+                      border: '1px solid rgba(248, 113, 113, 0.4)',
+                      background: 'rgba(239, 68, 68, 0.12)',
+                      color: '#fca5a5',
                       fontSize: 12,
-                      fontWeight: 600,
+                      fontWeight: 700,
                       cursor: 'pointer',
-                      flexShrink: 0,
                     }}
                   >
                     Clear
@@ -1561,62 +1293,166 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 )}
               </div>
             </div>
-          </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              style={{
+                padding: '11px 16px',
+                borderRadius: 8,
+                border: savedIdentity
+                  ? '1px solid #34d399'
+                  : '1px solid rgba(200, 170, 110, 0.6)',
+                background: savedIdentity
+                  ? 'rgba(16, 185, 129, 0.18)'
+                  : 'rgba(200, 170, 110, 0.16)',
+                color: savedIdentity ? '#6ee7b7' : '#f0e6d2',
+                fontWeight: 700,
+                fontSize: 13,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                cursor: busy ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              {savedIdentity ? <Check size={15} /> : <Save size={15} />}
+              {savedIdentity ? 'Team Identity Saved!' : 'Save Team Identity'}
+            </button>
+          </form>
         )}
 
-        {/* Season Settings Panel (Crisp: Home League 2x2 + Draft Rerolls 3x1) */}
-        <div style={{ ...panelStyle, padding: 20, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingBottom: 12,
-              borderBottom: '1px solid #1E2A3B',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <Globe size={16} strokeWidth={1.75} color="#97A9C2" />
+        {/* Season Settings Panel */}
+        <div
+          className="hex-card"
+          style={{ ...cardStyle, padding: 22, display: 'flex', flexDirection: 'column', gap: 20 }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Globe size={18} color="#0ac8b9" />
               <h3
                 style={{
                   margin: 0,
-                  fontFamily: FONT_DISPLAY,
-                  fontSize: 19,
-                  fontWeight: 700,
-                  letterSpacing: '0.03em',
-                  color: '#F1F5FA',
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 16,
+                  color: '#f0e6d2',
+                  letterSpacing: '0.06em',
                 }}
               >
-                Season Settings
+                SEASON SETTINGS
               </h3>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 500, color: isHost ? '#97A9C2' : '#7689A3' }}>
-              {isHost ? 'Host controls' : 'Host managed'}
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: '3px 9px',
+                borderRadius: 999,
+                background: isHost ? 'rgba(250, 204, 21, 0.14)' : 'rgba(148, 163, 184, 0.14)',
+                color: isHost ? '#facc15' : '#94a3b8',
+              }}
+            >
+              {isHost ? 'Host Controls' : 'Host Managed'}
             </span>
           </div>
 
-          {/* Game Mode Selector (2-Option) */}
+          {/* Game Mode Selector */}
           <div>
             <label style={labelStyle}>Game Mode</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
               {GAME_MODES.map((mode) => {
-                const active = (room.settings.gameMode ?? 'HALL_OF_FAME') === mode.id;
+                const active = room.settings.gameMode === mode.id;
                 return (
                   <button
                     key={mode.id}
                     type="button"
                     disabled={!isHost || busy}
-                    className={isHost ? 'wm-tile-btn' : undefined}
                     onClick={() => handleUpdateSettings({ gameMode: mode.id })}
                     style={{
-                      padding: '12px 13px',
-                      borderRadius: 8,
-                      border: active ? `1px solid ${mode.accent}` : '1px solid #1E2A3B',
-                      background: active ? '#1F2D42' : '#0E1522',
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      border: active
+                        ? `1.5px solid ${mode.accent}`
+                        : '1px solid rgba(200, 170, 110, 0.2)',
+                      background: active ? mode.activeBg : 'rgba(6, 12, 24, 0.65)',
                       textAlign: 'left',
                       cursor: isHost ? 'pointer' : 'default',
-                      opacity: !isHost && !active ? 0.55 : 1,
-                      transition: 'background 0.14s ease, border-color 0.14s ease',
+                      opacity: !isHost && !active ? 0.65 : 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: "'Cinzel', serif",
+                          fontSize: 14,
+                          fontWeight: 800,
+                          color: active ? mode.accent : '#f0e6d2',
+                        }}
+                      >
+                        {mode.title}
+                      </span>
+                      {active && (
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 800,
+                            color: '#04121e',
+                            background: mode.accent,
+                            padding: '1px 6px',
+                            borderRadius: 4,
+                            flexShrink: 0,
+                          }}
+                        >
+                          ACTIVE
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
+                      {mode.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Home League Selector */}
+          <div>
+            <label style={labelStyle}>Home Domestic League</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+              {HOME_LEAGUES.map((league) => {
+                const active = room.settings.homeLeague === league;
+                const meta = REGION_META[league];
+                return (
+                  <button
+                    key={league}
+                    type="button"
+                    disabled={!isHost || busy}
+                    onClick={() => handleUpdateSettings({ homeLeague: league })}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      border: active
+                        ? `1.5px solid ${meta.color}`
+                        : '1px solid rgba(200, 170, 110, 0.2)',
+                      background: active
+                        ? 'rgba(10, 200, 185, 0.14)'
+                        : 'rgba(6, 12, 24, 0.65)',
+                      textAlign: 'left',
+                      cursor: isHost ? 'pointer' : 'default',
+                      opacity: !isHost && !active ? 0.65 : 1,
                     }}
                   >
                     <div
@@ -1629,78 +1465,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     >
                       <span
                         style={{
-                          fontFamily: FONT_DISPLAY,
-                          fontSize: 18,
-                          fontWeight: 700,
-                          letterSpacing: '0.03em',
-                          color: active ? '#F1F5FA' : '#97A9C2',
-                          lineHeight: 1.1,
-                        }}
-                      >
-                        {mode.title}
-                      </span>
-                      {active && (
-                        <span
-                          style={{
-                            width: 7,
-                            height: 7,
-                            borderRadius: '50%',
-                            background: mode.accent,
-                            flexShrink: 0,
-                          }}
-                        />
-                      )}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: '#7689A3', lineHeight: 1.45 }}>
-                      {mode.desc}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Home Domestic League (2x2 Grid) */}
-          <div>
-            <label style={labelStyle}>Home Domestic League</label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              {HOME_LEAGUES.map((league) => {
-                const active = room.settings.homeLeague === league;
-                const meta = REGION_META[league];
-                return (
-                  <button
-                    key={league}
-                    type="button"
-                    disabled={!isHost || busy}
-                    className={isHost ? 'wm-tile-btn' : undefined}
-                    onClick={() => handleUpdateSettings({ homeLeague: league })}
-                    style={{
-                      padding: '12px 13px',
-                      borderRadius: 8,
-                      border: active ? `1px solid ${meta.color}` : '1px solid #1E2A3B',
-                      background: active ? '#1F2D42' : '#0E1522',
-                      textAlign: 'left',
-                      cursor: isHost ? 'pointer' : 'default',
-                      opacity: !isHost && !active ? 0.55 : 1,
-                      transition: 'background 0.14s ease, border-color 0.14s ease',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: 2,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: FONT_DISPLAY,
-                          fontSize: 18,
-                          fontWeight: 700,
-                          letterSpacing: '0.03em',
-                          color: active ? '#F1F5FA' : '#97A9C2',
-                          lineHeight: 1.1,
+                          fontFamily: "'Cinzel', serif",
+                          fontSize: 16,
+                          fontWeight: 800,
+                          color: active ? meta.color : '#f0e6d2',
                         }}
                       >
                         {league}
@@ -1708,25 +1476,29 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       {active && (
                         <span
                           style={{
-                            width: 7,
-                            height: 7,
-                            borderRadius: '50%',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            color: '#04121e',
                             background: meta.color,
+                            padding: '1px 6px',
+                            borderRadius: 4,
                           }}
-                        />
+                        >
+                          ACTIVE
+                        </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#7689A3' }}>{meta.desc}</div>
+                    <div style={{ fontSize: 11, color: '#94a3b8' }}>{meta.desc}</div>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Draft Rerolls Per Player (3x1 Grid) */}
+          {/* Draft Rerolls Selector */}
           <div>
             <label style={labelStyle}>Draft Rerolls Per Player</label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
               {[2, 3, 4].map((count) => {
                 const active = room.settings.rerollsPerPlayer === count;
                 return (
@@ -1734,38 +1506,101 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     key={count}
                     type="button"
                     disabled={!isHost || busy}
-                    className={isHost ? 'wm-tile-btn' : undefined}
                     onClick={() => handleUpdateSettings({ rerollsPerPlayer: count })}
                     style={{
                       padding: '12px 10px',
-                      borderRadius: 8,
-                      border: active ? '1px solid #1D7AFC' : '1px solid #1E2A3B',
-                      background: active ? '#1F2D42' : '#0E1522',
-                      color: active ? '#F1F5FA' : '#97A9C2',
-                      textAlign: 'center',
+                      borderRadius: 10,
+                      border: active
+                        ? '1.5px solid #c8aa6e'
+                        : '1px solid rgba(200, 170, 110, 0.2)',
+                      background: active
+                        ? 'rgba(200, 170, 110, 0.18)'
+                        : 'rgba(6, 12, 24, 0.65)',
+                      color: active ? '#f0e6d2' : '#94a3b8',
+                      fontWeight: 800,
+                      fontSize: 15,
                       cursor: isHost ? 'pointer' : 'default',
-                      opacity: !isHost && !active ? 0.55 : 1,
-                      transition: 'background 0.14s ease, border-color 0.14s ease',
+                      opacity: !isHost && !active ? 0.65 : 1,
                     }}
                   >
-                    <div
-                      style={{
-                        fontFamily: FONT_MONO,
-                        fontWeight: 700,
-                        fontSize: 15,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {count}
-                    </div>
-                    <div style={{ fontSize: 11, color: '#7689A3', marginTop: 2 }}>
-                      {count === 3 ? 'Default' : 'Rerolls'}
-                    </div>
+                    {count} Rerolls
+                    {count === 3 && (
+                      <div style={{ fontSize: 10, fontWeight: 600, color: '#c8aa6e', marginTop: 2 }}>
+                        Recommended
+                      </div>
+                    )}
                   </button>
                 );
               })}
             </div>
           </div>
+
+          {/* Season Format Summary */}
+          <div
+            style={{
+              padding: 14,
+              borderRadius: 10,
+              background: 'rgba(6, 12, 24, 0.72)',
+              border: '1px solid rgba(200, 170, 110, 0.2)',
+              fontSize: 12,
+              color: '#cbd5e1',
+              lineHeight: 1.6,
+            }}
+          >
+            <div style={{ fontWeight: 700, color: '#c8aa6e', marginBottom: 6 }}>
+              FULL SEASON STRUCTURE
+            </div>
+            <div>• 5-Round Simultaneous All-Time Worlds Draft (2013–2025)</div>
+            <div>• Pre-Spring Transfer Window (5-player league poach)</div>
+            <div>• 8-Team {room.settings.homeLeague} Spring Split + Top 4 Bo5 Playoffs</div>
+            <div>• 8-Team Mid-Season Invitational (Top 2 from each major region)</div>
+            <div>• Pre-Summer Transfer Window (Spin 5 Worlds Teams or 5 League Players)</div>
+            <div>• {room.settings.homeLeague} Summer Split + 16-Team World Championship</div>
+          </div>
+
+          {/* Start Draft Button / Waiting Notice */}
+          {isHost ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleStartDraft}
+              style={{
+                padding: '15px 20px',
+                borderRadius: 10,
+                border: '1px solid #f5dfa4',
+                background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                color: '#09111f',
+                fontWeight: 900,
+                fontSize: 15,
+                letterSpacing: '0.09em',
+                textTransform: 'uppercase',
+                cursor: busy ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+                boxShadow: '0 0 28px rgba(200, 170, 110, 0.35)',
+              }}
+            >
+              <Play size={18} />
+              {busy ? 'Starting Draft...' : `Start All-Time Draft (${humanTeams.length} Player${humanTeams.length > 1 ? 's' : ''})`}
+            </button>
+          ) : (
+            <div
+              style={{
+                padding: '14px 16px',
+                borderRadius: 10,
+                border: '1px solid rgba(10, 200, 185, 0.3)',
+                background: 'rgba(10, 200, 185, 0.08)',
+                color: '#99f6e4',
+                fontSize: 13,
+                fontWeight: 600,
+                textAlign: 'center',
+              }}
+            >
+              Waiting for the room host to start the All-Time Draft...
+            </div>
+          )}
         </div>
       </div>
     </div>

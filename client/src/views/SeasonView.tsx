@@ -148,7 +148,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 : 'QUARTERFINALS';
         return {
           title: `MSI 2026 · ${subStage}`,
-          subtitle: '8-Team International Bo5 Bracket · Top 2 from LEC, LCK, LPL & LCS',
+          subtitle: `8-Team International Bo5 Bracket · Top 2 from ${room.settings.homeLeague} vs 6 Global Contenders`,
           canAdvance: Boolean(finalsDone),
           advanceLabel: 'Proceed to Pre-Summer Transfer',
           simRoundLabel: 'Sim Round',

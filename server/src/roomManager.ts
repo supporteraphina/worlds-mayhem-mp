@@ -1994,7 +1994,26 @@ export class RoomManager {
       }
     }
 
-    // Prefer champion team players if tied or close (Finals MVP bonus already boosts them)
+    // Worlds Finals MVP always comes from the World Champion's Grand Finals MVP
+    if (worlds.finals?.status === 'COMPLETED' && worlds.finals.mvpPlayer) {
+      const fMvp = worlds.finals.mvpPlayer;
+      const champTeam = room.teams[fMvp.teamId];
+      const champPlayer = champTeam
+        ? Object.values(champTeam.roster).find((p) => p && p.id === fMvp.id)
+        : undefined;
+      if (champTeam && champPlayer) {
+        const key = `${champTeam.id}::${champPlayer.id}`;
+        const pts = scoreByKey.get(key)?.points ?? 4;
+        return {
+          player: champPlayer,
+          teamId: champTeam.id,
+          teamName: champTeam.name,
+          points: pts,
+        };
+      }
+    }
+
+    // Fallback: prefer champion team players if tied or close
     let bestEntry:
       | { player: ProPlayer; teamId: string; teamName: string; points: number }
       | undefined;

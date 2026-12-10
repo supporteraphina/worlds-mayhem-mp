@@ -249,7 +249,12 @@ io.on('connection', (socket) => {
   socket.on(
     'draft:pickPlayer',
     (
-      payload: { code: string; playerId: string; role: Role },
+      payload: {
+        code: string;
+        playerId: string;
+        role: Role;
+        contractYears?: 1 | 2 | 3;
+      },
       ack?: AckFn
     ) => {
       handleAction(
@@ -260,7 +265,8 @@ io.on('connection', (socket) => {
           roomManager.pickDraftPlayer(
             payload.code,
             payload.playerId,
-            payload.role
+            payload.role,
+            payload.contractYears
           ),
         ack
       );
@@ -561,6 +567,40 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'bench:scout',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.scoutBenchPlayers(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'bench:sign',
+    (
+      payload: { code: string; playerId: string; chosenPlayerId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.signBenchPlayer(
+            payload.code,
+            payload.playerId,
+            payload.chosenPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
     'dilemma:resolve',
     (
       payload: { code: string; playerId: string; choice: 'A' | 'B' },
@@ -702,7 +742,15 @@ io.on('connection', (socket) => {
 
   socket.on(
     'offseason:pickPlayer',
-    (payload: { code: string; playerId: string; role: Role }, ack?: AckFn) => {
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        role: Role;
+        contractYears?: 1 | 2 | 3;
+      },
+      ack?: AckFn
+    ) => {
       handleAction(
         socket,
         payload?.code,
@@ -711,7 +759,8 @@ io.on('connection', (socket) => {
           roomManager.offseasonPickPlayer(
             payload.code,
             payload.playerId,
-            payload.role
+            payload.role,
+            payload.contractYears
           ),
         ack
       );

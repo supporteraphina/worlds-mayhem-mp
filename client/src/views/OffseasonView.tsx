@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  Coins,
   Crown,
   Dices,
   RefreshCw,
@@ -13,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { CompetitorTeam, ProPlayer, ROLE_LABELS, ROLES, RoomState } from '@shared/types';
+import { getContractCost, getPlayerAnnualSalary } from '@shared/rating';
 import { getPlayerPhotoUrl } from '@shared/mediaMap';
 import { HistoricalTeamCrest, RoleIcon, TeamBadge } from '../components/TeamBadge';
 import { PlayerCard, getTierInfo } from '../components/PlayerCard';
@@ -191,12 +193,16 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
     });
   };
 
-  const handlePickPlayer = async (role: (typeof ROLES)[number]) => {
+  const handlePickPlayer = async (
+    role: (typeof ROLES)[number],
+    contractYears: 1 | 2 | 3
+  ) => {
     setBrowseAllTeams(false);
     await onAction('offseason:pickPlayer', {
       code: room.code,
       playerId,
       role,
+      contractYears,
     });
   };
 
@@ -355,9 +361,42 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                 ? `Fill your ${openRoles.length} remaining starting role${openRoles.length === 1 ? '' : 's'} from historical Worlds squads.`
                 : `Your Year ${room.seasonYear} championship roster is locked and ready!`}
           </div>
+          {offseason.status === 'REDRAFT' && (
+            <div style={{ fontSize: 11, color: '#c8aa6e', marginTop: 3, fontWeight: 600 }}>
+              1Y = 1x (expires after Year 1) · 2Y = 1.5x · 3Y = 2x (locked 3 yrs)
+            </div>
+          )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+              padding: '7px 13px',
+              borderRadius: 8,
+              background: 'rgba(6, 13, 24, 0.85)',
+              border: '1px solid rgba(52, 211, 153, 0.45)',
+              fontSize: 12,
+              color: '#cbd5e1',
+            }}
+          >
+            <Coins size={14} color="#facc15" />
+            Budget:{' '}
+            <strong
+              style={{
+                color: '#6ee7b7',
+                fontFamily: "'Bebas Neue', sans-serif",
+                fontSize: 17,
+                letterSpacing: '0.05em',
+                lineHeight: 1,
+              }}
+            >
+              ${myTeam.budget.toFixed(1)}M
+            </strong>
+          </div>
+
           {offseason.status === 'REDRAFT' && (
             <div
               style={{
@@ -991,23 +1030,36 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                                     </div>
                                   </div>
                                 </div>
-                                <span
-                                  title={`${tier.label} Tier`}
-                                  style={{
-                                    fontFamily: "'Bebas Neue', sans-serif",
-                                    fontSize: 13,
-                                    letterSpacing: '0.06em',
-                                    lineHeight: 1,
-                                    padding: '4px 7px',
-                                    borderRadius: 5,
-                                    color: tier.color,
-                                    background: tier.bg,
-                                    border: `1px solid ${tier.border}`,
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  {tier.shortLabel}
-                                </span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                                  <span
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                      color: '#94a3b8',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                    title="Base 1-Year Annual Salary"
+                                  >
+                                    ${getPlayerAnnualSalary(p.rating).toFixed(1)}M
+                                  </span>
+                                  <span
+                                    title={`${tier.label} Tier`}
+                                    style={{
+                                      fontFamily: "'Bebas Neue', sans-serif",
+                                      fontSize: 13,
+                                      letterSpacing: '0.06em',
+                                      lineHeight: 1,
+                                      padding: '4px 7px',
+                                      borderRadius: 5,
+                                      color: tier.color,
+                                      background: tier.bg,
+                                      border: `1px solid ${tier.border}`,
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    {tier.shortLabel}
+                                  </span>
+                                </div>
                               </div>
                             );
                           })}
@@ -1137,30 +1189,117 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                 </div>
 
                 <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
-                  Click an open starter role below to draft into your Year {room.seasonYear} lineup:
+                  Choose a contract length to draft into your Year {room.seasonYear} lineup (Budget:{' '}
+                  <strong style={{ color: '#6ee7b7' }}>${myTeam.budget.toFixed(1)}M</strong>):
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {openRoles.map((role) => {
-                    const player = selectedHistoricalTeam.players[role];
-                    const isDuplicate = draftedIgns.has(player.ign.toLowerCase());
-                    return (
-                      <PlayerCard
-                        key={role}
-                        player={player}
-                        hideRating
-                        disabled={busy || isDuplicate}
-                        subtitle={
-                          isDuplicate
-                            ? 'Already on your roster — duplicate disabled'
-                            : `${selectedHistoricalTeam.teamName} '${String(selectedHistoricalTeam.year).slice(-2)} · Click to Draft`
-                        }
-                        onClick={
-                          busy || isDuplicate ? undefined : () => void handlePickPlayer(role)
-                        }
-                      />
-                    );
-                  })}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {(() => {
+                    const remainingOpenAfter = openRoles.length - 1;
+                    const minReserve = remainingOpenAfter * 0.8;
+                    const contractOptions: Array<1 | 2 | 3> = [1, 2, 3];
+
+                    return openRoles.map((role) => {
+                      const player = selectedHistoricalTeam.players[role];
+                      const isDuplicate = draftedIgns.has(player.ign.toLowerCase());
+                      return (
+                        <div
+                          key={role}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                            padding: 10,
+                            borderRadius: 10,
+                            background: 'rgba(6, 13, 24, 0.65)',
+                            border: '1px solid rgba(200, 170, 110, 0.22)',
+                          }}
+                        >
+                          <PlayerCard
+                            player={player}
+                            hideRating
+                            disabled={busy || isDuplicate}
+                            subtitle={
+                              isDuplicate
+                                ? 'Already on your roster — duplicate disabled'
+                                : `${selectedHistoricalTeam.teamName} '${String(selectedHistoricalTeam.year).slice(-2)} · ${ROLE_LABELS[role]}`
+                            }
+                          />
+
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                              gap: 8,
+                            }}
+                          >
+                            {contractOptions.map((years) => {
+                              const cost = getContractCost(player.rating, years);
+                              const isEmergencyFallback = years === 1 && player.rating < 80;
+                              const unaffordable =
+                                !isEmergencyFallback && cost > myTeam.budget - minReserve + 0.001;
+                              const btnDisabled = busy || isDuplicate || unaffordable;
+                              const isLongest = years === 3;
+                              const isMid = years === 2;
+
+                              return (
+                                <button
+                                  key={years}
+                                  type="button"
+                                  disabled={btnDisabled}
+                                  onClick={() => void handlePickPlayer(role, years)}
+                                  title={
+                                    isDuplicate
+                                      ? `${player.ign} is already on your roster`
+                                      : unaffordable
+                                        ? `Costs $${cost.toFixed(1)}M (must keep $${minReserve.toFixed(1)}M reserve for remaining ${remainingOpenAfter} slot${remainingOpenAfter === 1 ? '' : 's'})`
+                                        : years === 1
+                                          ? `Sign for 1 year ($${cost.toFixed(1)}M) — expires after Year 1`
+                                          : years === 2
+                                            ? `Sign for 2 years ($${cost.toFixed(1)}M) — locked for 2 seasons`
+                                            : `Sign for 3 years ($${cost.toFixed(1)}M) — locked for 3 seasons`
+                                  }
+                                  style={{
+                                    padding: '8px 10px',
+                                    borderRadius: 7,
+                                    border: btnDisabled
+                                      ? '1px solid rgba(148, 163, 184, 0.2)'
+                                      : isLongest
+                                        ? '1px solid rgba(10, 200, 185, 0.65)'
+                                        : isMid
+                                          ? '1px solid rgba(200, 170, 110, 0.6)'
+                                          : '1px solid rgba(148, 163, 184, 0.45)',
+                                    background: btnDisabled
+                                      ? 'rgba(15, 23, 42, 0.5)'
+                                      : isLongest
+                                        ? 'rgba(10, 200, 185, 0.16)'
+                                        : isMid
+                                          ? 'rgba(200, 170, 110, 0.16)'
+                                          : 'rgba(30, 41, 59, 0.72)',
+                                    color: btnDisabled
+                                      ? '#64748b'
+                                      : isLongest
+                                        ? '#5eead4'
+                                        : isMid
+                                          ? '#f5dfa4'
+                                          : '#e2e8f0',
+                                    fontWeight: 800,
+                                    fontSize: 12,
+                                    letterSpacing: '0.03em',
+                                    cursor: btnDisabled ? 'not-allowed' : 'pointer',
+                                    opacity: btnDisabled ? 0.55 : 1,
+                                    textAlign: 'center',
+                                  }}
+                                >
+                                  {years} Yr · ${cost.toFixed(1)}M
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               </div>
             )}

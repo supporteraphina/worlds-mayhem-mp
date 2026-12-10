@@ -97,6 +97,7 @@ const PHASE_LABELS: Record<GamePhase, string> = {
   WORLDS_GROUPS: 'Worlds Groups',
   WORLDS_KNOCKOUT: 'Worlds Knockouts',
   SEASON_SUMMARY: 'Season Hall of Fame',
+  OFFSEASON_AUCTION: 'Offseason Steal Auction',
   OFFSEASON: 'Dynasty Offseason',
 };
 
@@ -719,7 +720,7 @@ export const App: React.FC = () => {
             busy={busy}
             onAction={handleAction}
           />
-        ) : room.phase === 'PRE_SUMMER_AUCTION' ? (
+        ) : room.phase === 'PRE_SUMMER_AUCTION' || room.phase === 'OFFSEASON_AUCTION' ? (
           <AuctionView
             room={room}
             playerId={playerId}

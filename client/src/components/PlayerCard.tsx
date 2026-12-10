@@ -232,6 +232,53 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
             </span>
           </span>
 
+          {typeof player.contractYearsLeft === 'number' && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                whiteSpace: 'nowrap',
+                color:
+                  player.contractYearsLeft >= 2
+                    ? '#5eead4'
+                    : player.contractYearsLeft === 1
+                      ? '#f5dfa4'
+                      : '#fca5a5',
+                background:
+                  player.contractYearsLeft >= 2
+                    ? 'rgba(10, 200, 185, 0.16)'
+                    : player.contractYearsLeft === 1
+                      ? 'rgba(200, 170, 110, 0.16)'
+                      : 'rgba(239, 68, 68, 0.2)',
+                border:
+                  player.contractYearsLeft >= 2
+                    ? '1px solid rgba(10, 200, 185, 0.5)'
+                    : player.contractYearsLeft === 1
+                      ? '1px solid rgba(200, 170, 110, 0.45)'
+                      : '1px solid rgba(248, 113, 113, 0.6)',
+              }}
+              title={
+                player.contractYearsLeft >= 2
+                  ? `Locked for ${player.contractYearsLeft} seasons`
+                  : player.contractYearsLeft === 1
+                    ? 'Expires after this season — can be stolen in Offseason Free Agency'
+                    : 'Expiring free agent'
+              }
+            >
+              {player.contractYearsLeft >= 2
+                ? `📄 ${player.contractYearsLeft}Y`
+                : player.contractYearsLeft === 1
+                  ? '📄 1Y'
+                  : '⏰ EXPIRING'}
+            </span>
+          )}
+
           {player.isProspect && (
             <span
               style={{

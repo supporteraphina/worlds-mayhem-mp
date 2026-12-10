@@ -3,11 +3,13 @@ import {
   ArrowLeftRight,
   Coins,
   PlusCircle,
+  Search,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { CompetitorTeam, ROLE_LABELS, ROLES, RoomState } from '@shared/types';
+import { getPlayerAnnualSalary } from '@shared/rating';
 import { PlayerCard } from './PlayerCard';
 import { TeamBadge } from './TeamBadge';
 
@@ -37,6 +39,7 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
 }) => {
   const bench = myTeam.bench ?? [];
   const emptySlotsCount = Math.max(0, 2 - bench.length);
+  const scoutOffer = myTeam.benchScoutOffer ?? [];
 
   const handleSwapStarter = async (benchPlayerId: string) => {
     if (busy) return;
@@ -53,6 +56,23 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
       code: room.code,
       playerId,
       benchPlayerId,
+    });
+  };
+
+  const handleScoutBench = async () => {
+    if (busy) return;
+    await onAction('bench:scout', {
+      code: room.code,
+      playerId,
+    });
+  };
+
+  const handleSignBench = async (chosenPlayerId: string) => {
+    if (busy) return;
+    await onAction('bench:sign', {
+      code: room.code,
+      playerId,
+      chosenPlayerId,
     });
   };
 
@@ -386,39 +406,162 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                 );
               })}
 
-              {Array.from({ length: emptySlotsCount }).map((_, idx) => (
+              {bench.length < 2 && (
                 <div
-                  key={`empty-bench-${idx}`}
                   style={{
-                    padding: '22px 16px',
+                    padding: 14,
                     borderRadius: 11,
-                    border: '1.5px dashed rgba(200, 170, 110, 0.28)',
-                    background: 'rgba(5, 11, 20, 0.55)',
-                    textAlign: 'center',
+                    border: '1px solid rgba(10, 200, 185, 0.38)',
+                    background:
+                      'linear-gradient(160deg, rgba(10, 200, 185, 0.08) 0%, rgba(6, 13, 24, 0.86) 100%)',
                     display: 'flex',
                     flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 6,
+                    gap: 10,
                   }}
                 >
-                  <PlusCircle size={20} color="rgba(200, 170, 110, 0.5)" />
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: '#cbd5e1',
-                      letterSpacing: '0.05em',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    Open Bench Slot
-                  </div>
-                  <div style={{ fontSize: 11, color: '#64748b', maxWidth: 280, lineHeight: 1.5 }}>
-                    Acquire depth stars and academy wonderkids via the Pre-Summer Auction, Transfer
-                    Windows, or GM Dilemmas.
-                  </div>
+                  {scoutOffer.length === 0 ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        gap: 8,
+                        padding: '8px 4px',
+                      }}
+                    >
+                      <PlusCircle size={20} color="#0ac8b9" />
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: '#f0e6d2',
+                          letterSpacing: '0.05em',
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {emptySlotsCount} Open Bench Slot{emptySlotsCount === 1 ? '' : 's'}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#94a3b8', maxWidth: 320, lineHeight: 1.5 }}>
+                        Scout 3 free-agent specialists mid-season to sign directly onto your bench.
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleScoutBench()}
+                        style={{
+                          marginTop: 2,
+                          padding: '10px 18px',
+                          borderRadius: 8,
+                          border: '1.5px solid rgba(10, 200, 185, 0.8)',
+                          background:
+                            'linear-gradient(135deg, rgba(10, 200, 185, 0.28) 0%, rgba(6, 148, 162, 0.22) 100%)',
+                          color: '#5eead4',
+                          fontWeight: 800,
+                          fontSize: 12,
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          cursor: busy ? 'not-allowed' : 'pointer',
+                          boxShadow: '0 0 18px rgba(10, 200, 185, 0.2)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 7,
+                        }}
+                      >
+                        <Search size={14} />
+                        {busy ? 'Scouting...' : 'Scout Bench Free Agents (3 Options)'}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 800,
+                            letterSpacing: '0.08em',
+                            textTransform: 'uppercase',
+                            color: '#5eead4',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <Search size={13} />
+                          Scouted Free Agents (Pick 1 to Sign)
+                        </span>
+                        <span style={{ fontSize: 10, color: '#94a3b8' }}>
+                          Cap: $3.0M max
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                        {scoutOffer.map((p) => {
+                          const signCost = Math.min(3.0, getPlayerAnnualSalary(p.rating));
+                          const canAfford = myTeam.budget + 0.001 >= signCost;
+                          return (
+                            <div
+                              key={p.id}
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 6,
+                                padding: 8,
+                                borderRadius: 9,
+                                background: 'rgba(5, 11, 20, 0.78)',
+                                border: '1px solid rgba(148, 163, 184, 0.2)',
+                              }}
+                            >
+                              <PlayerCard player={p} hideRating compact />
+                              <button
+                                type="button"
+                                disabled={busy || !canAfford}
+                                onClick={() => void handleSignBench(p.id)}
+                                title={
+                                  canAfford
+                                    ? `Sign ${p.ign} to your bench for $${signCost.toFixed(1)}M`
+                                    : `Need $${signCost.toFixed(1)}M (you have $${myTeam.budget.toFixed(1)}M)`
+                                }
+                                style={{
+                                  width: '100%',
+                                  padding: '8px 12px',
+                                  borderRadius: 7,
+                                  border: canAfford
+                                    ? '1px solid rgba(10, 200, 185, 0.65)'
+                                    : '1px solid rgba(148, 163, 184, 0.25)',
+                                  background: canAfford
+                                    ? 'rgba(10, 200, 185, 0.16)'
+                                    : 'rgba(15, 23, 42, 0.55)',
+                                  color: canAfford ? '#5eead4' : '#64748b',
+                                  fontWeight: 800,
+                                  fontSize: 12,
+                                  letterSpacing: '0.05em',
+                                  textTransform: 'uppercase',
+                                  cursor: busy || !canAfford ? 'not-allowed' : 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 6,
+                                }}
+                              >
+                                <Coins size={13} />
+                                Sign (${signCost.toFixed(1)}M)
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
                 </div>
-              ))}
+              )}
             </div>
           </div>
         </div>

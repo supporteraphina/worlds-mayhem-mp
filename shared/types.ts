@@ -30,6 +30,7 @@ export type GamePhase =
   | 'WORLDS_GROUPS'
   | 'WORLDS_KNOCKOUT'
   | 'SEASON_SUMMARY'
+  | 'OFFSEASON_AUCTION'
   | 'OFFSEASON';
 
 export type LogoIconId =
@@ -74,6 +75,9 @@ export interface ProPlayer {
   wantsTrade?: boolean; // player is unhappy and wants out
   careerTitles?: number;
   careerMvps?: number;
+  contractYearsLeft?: number; // 1..3 when locked; 0 = expiring free agent
+  annualSalary?: number; // tier-based salary in $M
+  seasonGrowthApplied?: number; // caps dynamic change to +/-1 per season
   primaryColor: string;
   accentColor: string;
   accolade?: string; // e.g. "Worlds Champion", "Worlds MVP", "Finalist"
@@ -175,7 +179,9 @@ export interface AuctionResultItem {
 }
 
 export interface PreSummerAuctionState {
-  candidates: ProPlayer[]; // 4 shared free-agent stars
+  isOffseason?: boolean;
+  candidates: ProPlayer[]; // shared free agents (includes expiring human stars in offseason!)
+  candidateOrigins?: Record<string, string>; // playerId -> e.g. "Expiring from Hrvatske Macole" or "Free Agent"
   bidsByTeam: Record<string, Record<string, number>>; // teamId -> { [playerId]: bidAmountM }
   lockedTeamIds: string[];
   resolved: boolean;
@@ -236,7 +242,8 @@ export interface CompetitorTeam {
   connected?: boolean;
   roster: Partial<Record<Role, ProPlayer>>;
   bench: ProPlayer[]; // up to 2 bench players
-  budget: number; // in $M (e.g. 10.0 = $10.0M), everyone starts equal at 10.0
+  benchScoutOffer?: ProPlayer[] | null; // 3 free agents scouted for bench signing
+  budget: number; // in $M (starts equal at $25.0M)
   rating: TeamRatingBreakdown;
   // Draft state (for human teams)
   draftRound: number; // 1..5, 6 when done

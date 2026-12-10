@@ -81,11 +81,14 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
           ...cardStyle,
         }}
       >
-        Preparing Pre-Summer Free Agency Auction...
+        {room.phase === 'OFFSEASON_AUCTION'
+          ? 'Preparing Offseason Free Agency Steal Auction...'
+          : 'Preparing Pre-Summer Free Agency Auction...'}
       </div>
     );
   }
 
+  const isOffseason = Boolean(auction.isOffseason || room.phase === 'OFFSEASON_AUCTION');
   const isLocked = Boolean(myTeam && auction.lockedTeamIds.includes(myTeam.id));
   const myBudget = myTeam ? roundTenth(myTeam.budget) : 0;
   const activeBids = isLocked && myTeam && auction.bidsByTeam[myTeam.id]
@@ -271,12 +274,18 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 color: '#f0e6d2',
               }}
             >
-              YEAR {room.seasonYear} · PRE-SUMMER FREE AGENCY BIDDING WAR
+              {isOffseason
+                ? `YEAR ${room.seasonYear} OFFSEASON · FREE AGENCY STEAL AUCTION`
+                : `YEAR ${room.seasonYear} · PRE-SUMMER FREE AGENCY BIDDING WAR`}
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
               {auction.resolved
-                ? 'All secret bids revealed! Winners claim their free agent stars for the Summer push.'
-                : 'Blind auction on 4 shared stars. OVR numbers stay hidden until bids lock — outsmart your rivals!'}
+                ? isOffseason
+                  ? 'All secret bids revealed! Winners claim their offseason free agency targets before Redraft.'
+                  : 'All secret bids revealed! Winners claim their free agent stars for the Summer push.'
+                : isOffseason
+                  ? "Expiring stars from rival human rosters & top free agents! Bid secretly to steal your friends' expiring players or re-sign your own."
+                  : 'Blind auction on 4 shared stars. OVR numbers stay hidden until bids lock — outsmart your rivals!'}
             </div>
           </div>
         </div>
@@ -374,6 +383,8 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
               const maxForThisPlayer = roundHalf(currentBid + remainingBudget);
               const currentStarter = myTeam?.roster[player.role] ?? null;
               const isBidding = currentBid > 0;
+              const origin = auction.candidateOrigins?.[player.id];
+              const isRivalExpiring = Boolean(origin && origin.startsWith('Expiring from'));
 
               return (
                 <div
@@ -387,12 +398,39 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                     gap: 12,
                     borderColor: isBidding
                       ? 'rgba(10, 200, 185, 0.6)'
-                      : 'rgba(200, 170, 110, 0.34)',
+                      : isRivalExpiring
+                        ? 'rgba(248, 113, 113, 0.55)'
+                        : 'rgba(200, 170, 110, 0.34)',
                     boxShadow: isBidding
                       ? '0 0 24px rgba(10, 200, 185, 0.16), 0 10px 28px rgba(0, 0, 0, 0.45)'
                       : cardStyle.boxShadow,
                   }}
                 >
+                  {isOffseason && origin && (
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        alignSelf: 'flex-start',
+                        gap: 6,
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: '0.05em',
+                        color: isRivalExpiring ? '#fca5a5' : '#99f6e4',
+                        background: isRivalExpiring
+                          ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.24) 0%, rgba(245, 158, 11, 0.2) 100%)'
+                          : 'rgba(10, 200, 185, 0.14)',
+                        border: isRivalExpiring
+                          ? '1px solid rgba(248, 113, 113, 0.65)'
+                          : '1px solid rgba(10, 200, 185, 0.4)',
+                      }}
+                    >
+                      {isRivalExpiring ? `🔥 ${origin}` : origin}
+                    </div>
+                  )}
+
                   <PlayerCard player={player} hideRating />
 
                   {/* Roster comparison context */}
@@ -820,6 +858,34 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                   </div>
 
                   {/* Revealed Player Card with full OVR */}
+                  {isOffseason && auction.candidateOrigins?.[item.player.id] && (() => {
+                    const origin = auction.candidateOrigins[item.player.id];
+                    const isRivalExpiring = origin.startsWith('Expiring from');
+                    return (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          alignSelf: 'flex-start',
+                          gap: 6,
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          letterSpacing: '0.05em',
+                          color: isRivalExpiring ? '#fca5a5' : '#99f6e4',
+                          background: isRivalExpiring
+                            ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.24) 0%, rgba(245, 158, 11, 0.2) 100%)'
+                            : 'rgba(10, 200, 185, 0.14)',
+                          border: isRivalExpiring
+                            ? '1px solid rgba(248, 113, 113, 0.65)'
+                            : '1px solid rgba(10, 200, 185, 0.4)',
+                        }}
+                      >
+                        {isRivalExpiring ? `🔥 ${origin}` : origin}
+                      </div>
+                    );
+                  })()}
                   <PlayerCard player={item.player} />
 
                   {/* All Friends' Secret Bids Breakdown */}
@@ -891,8 +957,12 @@ export const AuctionView: React.FC<AuctionViewProps> = ({
                 gap: 10,
               }}
             >
-              {busy ? 'Advancing...' : 'Continue to Pre-Summer Transfer Window'}
-              <ArrowRight size={18} />
+              {busy
+                ? 'Advancing...'
+                : isOffseason
+                  ? 'Proceed to Offseason Redraft →'
+                  : 'Continue to Pre-Summer Transfer Window'}
+              {!isOffseason && <ArrowRight size={18} />}
             </button>
           </div>
         </>

@@ -1,5 +1,22 @@
 import { ProPlayer, Role, TeamRatingBreakdown } from './types.js';
 
+export const STARTING_BUDGET_M = 25.0;
+
+export function getPlayerAnnualSalary(rating: number): number {
+  if (rating >= 95) return 6.0; // Challenger
+  if (rating >= 90) return 4.5; // Grandmaster
+  if (rating >= 85) return 3.0; // Master
+  if (rating >= 80) return 2.0; // Diamond
+  if (rating >= 75) return 1.2; // Emerald
+  return 0.8; // Silver
+}
+
+export function getContractCost(rating: number, years: 1 | 2 | 3): number {
+  const annual = getPlayerAnnualSalary(rating);
+  const mult = years === 3 ? 2.0 : years === 2 ? 1.5 : 1.0;
+  return Math.round(annual * mult * 10) / 10;
+}
+
 export interface TeamRatingExtras {
   formBonus?: number;
   formNotes?: string[];
@@ -11,10 +28,10 @@ export function calculateTeamRating(
   roster: Partial<Record<Role, ProPlayer>>,
   extras?: TeamRatingExtras
 ): TeamRatingBreakdown {
-  const formBonus = Math.min(1.0, Math.max(0, Math.round((extras?.formBonus ?? 0) * 10) / 10));
-  const formNotes = formBonus > 0 ? extras?.formNotes ?? ['🔥 In Form (+1.0)'] : [];
+  const formBonus = Math.min(0.6, Math.max(0, Math.round((extras?.formBonus ?? 0) * 10) / 10));
+  const formNotes = formBonus > 0 ? extras?.formNotes ?? ['🔥 In Form (+0.6)'] : [];
   const cohesionBonus = Math.min(
-    2.0,
+    1.0,
     Math.max(0, Math.round((extras?.cohesionBonus ?? 0) * 10) / 10)
   );
   const cohesionNotes = cohesionBonus > 0 ? extras?.cohesionNotes ?? [] : [];
@@ -65,7 +82,7 @@ export function calculateTeamRating(
 
   for (const group of byTeamId.values()) {
     if (group.length >= 2) {
-      const bonus = group.length === 2 ? 0.8 : 1.4;
+      const bonus = group.length === 2 ? 0.5 : 0.9;
       rawSynergy += bonus;
       const sample = group[0];
       const label = group.length === 2 ? 'Duo' : 'Core';
@@ -87,13 +104,13 @@ export function calculateTeamRating(
     if (group.length >= 2) {
       const uniqueYears = new Set(group.map((p) => p.year));
       if (uniqueYears.size >= 2) {
-        rawSynergy += 0.4;
-        synergyNotes.push(`${group.length}x ${teamShort} Legacy (+0.4)`);
+        rawSynergy += 0.3;
+        synergyNotes.push(`${group.length}x ${teamShort} Legacy (+0.3)`);
       }
     }
   }
 
-  // 3. Same region synergy (3+ = +0.3, all 5 = +0.6)
+  // 3. Same region synergy (3+ = +0.2, all 5 = +0.4)
   const byRegion = new Map<string, number>();
   for (const p of players) {
     byRegion.set(p.region, (byRegion.get(p.region) ?? 0) + 1);
@@ -101,15 +118,15 @@ export function calculateTeamRating(
 
   for (const [region, count] of byRegion.entries()) {
     if (count >= 5) {
-      rawSynergy += 0.6;
-      synergyNotes.push(`5x ${region} Full Roster (+0.6)`);
+      rawSynergy += 0.4;
+      synergyNotes.push(`5x ${region} Full Roster (+0.4)`);
     } else if (count >= 3) {
-      rawSynergy += 0.3;
-      synergyNotes.push(`${count}x ${region} Synergy (+0.3)`);
+      rawSynergy += 0.2;
+      synergyNotes.push(`${count}x ${region} Synergy (+0.2)`);
     }
   }
 
-  const synergyBonus = Math.min(2.0, Math.round(rawSynergy * 10) / 10);
+  const synergyBonus = Math.min(1.2, Math.round(rawSynergy * 10) / 10);
   const totalOvr = Math.min(
     99.0,
     Math.round((baseAvg + synergyBonus + formBonus + cohesionBonus) * 10) / 10

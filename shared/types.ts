@@ -16,6 +16,22 @@ export type HomeLeague = 'LEC' | 'LCK' | 'LPL' | 'LCS';
 
 export const HOME_LEAGUES: HomeLeague[] = ['LEC', 'LCK', 'LPL', 'LCS'];
 
+export type GameMode = 'HALL_OF_FAME' | 'FRANCHISE_MANAGER';
+
+export type TrainingProgramId =
+  | 'MECHANICS_GRIND'
+  | 'MACRO_LAB'
+  | 'KOREA_BOOTCAMP'
+  | 'RECOVERY';
+
+export type PlayerTrainingFocus = 'MECHANICS' | 'MACRO' | 'TEAMFIGHT' | 'MENTAL';
+
+export interface FacilityLevels {
+  training: 1 | 2 | 3; // Accelerates player OVR growth toward potential
+  academy: 1 | 2 | 3; // Produces higher-potential regional regens (up to 97 POT)
+  analytics: 1 | 2 | 3; // Cuts fatigue & adds Bo5 preparation edge
+}
+
 export type GamePhase =
   | 'LOBBY'
   | 'DRAFT'
@@ -81,6 +97,11 @@ export interface ProPlayer {
   benchTrait?: 'CLUTCH_SUB' | 'META_SPECIALIST' | 'PRODIGY' | 'FRESH_SUB';
   fatigued?: boolean; // -2 OVR temporary until rested on bench
   freshSubBoost?: boolean; // +2 OVR temporary when subbed in off bench
+  isRegen?: boolean; // procedurally generated regional player
+  age?: number; // 17..28
+  potential?: number; // ceiling OVR (up to 98) in Franchise Manager
+  nationality?: string; // e.g. 'DE', 'HR', 'KR', 'CN'
+  trainingFocus?: PlayerTrainingFocus;
   primaryColor: string;
   accentColor: string;
   accolade?: string; // e.g. "Worlds Champion", "Worlds MVP", "Finalist"
@@ -347,6 +368,11 @@ export interface CompetitorTeam {
   roster: Partial<Record<Role, ProPlayer>>;
   bench: ProPlayer[]; // up to 2 bench players
   benchScoutOffer?: ProPlayer[] | null; // 3 high-upside bench specialists/prodigies
+  academyScoutOffer?: ProPlayer[] | null; // 3 regional youth regens (Franchise Manager)
+  facilities?: FacilityLevels; // Training, Academy, Analytics (Lv 1-3)
+  trainingProgram?: TrainingProgramId | null;
+  trainingUsedThisStage?: boolean;
+  trainingLog?: string[];
   activeShopOffer?: AiShopOffer | null; // instant AI buyout & swap offers for a shopped player
   coach: HeadCoach | null;
   sponsor: SponsorContract | null;
@@ -509,6 +535,7 @@ export interface H2HRecord {
 }
 
 export interface RoomSettings {
+  gameMode: GameMode;
   homeLeague: HomeLeague;
   rerollsPerPlayer: number;
   leagueSize: 8;

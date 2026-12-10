@@ -10,7 +10,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { HOME_LEAGUES, HomeLeague, LogoIconId, RoomState, TeamLogo } from '@shared/types';
+import { GameMode, HOME_LEAGUES, HomeLeague, LogoIconId, RoomState, TeamLogo } from '@shared/types';
 import { LOGO_ICONS, LOGO_PALETTES } from '@shared/logos';
 import { getSavedPlayerName, savePlayerName } from '../socket';
 import { TeamBadge } from '../components/TeamBadge';
@@ -26,6 +26,26 @@ interface LobbyViewProps {
 const FONT_DISPLAY = "var(--font-display, 'Barlow Condensed', system-ui, sans-serif)";
 const FONT_BODY = "var(--font-body, 'Plus Jakarta Sans', system-ui, sans-serif)";
 const FONT_MONO = "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)";
+
+const GAME_MODES: Array<{
+  id: GameMode;
+  title: string;
+  desc: string;
+  accent: string;
+}> = [
+  {
+    id: 'HALL_OF_FAME',
+    title: 'Hall of Fame',
+    desc: 'All-time 2013–2025 Worlds legends across all regions.',
+    accent: '#C89B3C',
+  },
+  {
+    id: 'FRANCHISE_MANAGER',
+    title: 'Franchise Manager',
+    desc: 'Region-locked domestic talent + youth regens (max 2 imports). Train, bootcamp & upgrade facilities to rival LCK/LPL.',
+    accent: '#1D7AFC',
+  },
+];
 
 const REGION_META: Record<HomeLeague, { full: string; color: string; desc: string }> = {
   LEC: { full: 'EMEA Championship', color: '#1D7AFC', desc: 'Europe & EMEA' },
@@ -456,7 +476,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     void pushTeamIdentity({ logo: nextLogo });
   };
 
-  const handleUpdateSettings = (patch: { homeLeague?: HomeLeague; rerollsPerPlayer?: number }) => {
+  const handleUpdateSettings = (patch: {
+    gameMode?: GameMode;
+    homeLeague?: HomeLeague;
+    rerollsPerPlayer?: number;
+  }) => {
     if (!room || !isHost) return;
     void onAction('lobby:updateSettings', {
       code: room.code,
@@ -550,9 +574,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   color: '#97A9C2',
                 }}
               >
-                Draft all-time Worlds legends with year-accurate ratings, manage transfers and
-                coaching staff, and lead your org through Spring, MSI, Summer, and the World
-                Championship.
+                Play Hall of Fame with all-time 2013–2025 Worlds legends, or build a Franchise
+                Manager regional dynasty with youth regens, training camps, and facility upgrades
+                through Spring, MSI, Summer, and Worlds.
               </p>
             </div>
 
@@ -1569,6 +1593,71 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <span style={{ fontSize: 12, fontWeight: 500, color: isHost ? '#97A9C2' : '#7689A3' }}>
               {isHost ? 'Host controls' : 'Host managed'}
             </span>
+          </div>
+
+          {/* Game Mode Selector (2-Option) */}
+          <div>
+            <label style={labelStyle}>Game Mode</label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+              {GAME_MODES.map((mode) => {
+                const active = (room.settings.gameMode ?? 'HALL_OF_FAME') === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    disabled={!isHost || busy}
+                    className={isHost ? 'wm-tile-btn' : undefined}
+                    onClick={() => handleUpdateSettings({ gameMode: mode.id })}
+                    style={{
+                      padding: '12px 13px',
+                      borderRadius: 8,
+                      border: active ? `1px solid ${mode.accent}` : '1px solid #1E2A3B',
+                      background: active ? '#1F2D42' : '#0E1522',
+                      textAlign: 'left',
+                      cursor: isHost ? 'pointer' : 'default',
+                      opacity: !isHost && !active ? 0.55 : 1,
+                      transition: 'background 0.14s ease, border-color 0.14s ease',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 3,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: FONT_DISPLAY,
+                          fontSize: 18,
+                          fontWeight: 700,
+                          letterSpacing: '0.03em',
+                          color: active ? '#F1F5FA' : '#97A9C2',
+                          lineHeight: 1.1,
+                        }}
+                      >
+                        {mode.title}
+                      </span>
+                      {active && (
+                        <span
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: '50%',
+                            background: mode.accent,
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: '#7689A3', lineHeight: 1.45 }}>
+                      {mode.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Home Domestic League (2x2 Grid) */}

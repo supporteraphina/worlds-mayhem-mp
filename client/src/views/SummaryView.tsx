@@ -69,6 +69,11 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
   const seasonMvp = awards?.seasonMvp ?? null;
   const worldsMvp = room.worlds?.worldsMvp ?? null;
 
+  const handleStartOffseason = () => {
+    if (!isHost) return;
+    void onAction('dynasty:startOffseason', { code: room.code, playerId });
+  };
+
   const handleNewSeason = () => {
     if (!isHost) return;
     void onAction('season:new', { code: room.code, playerId });
@@ -96,7 +101,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
           }}
         >
           <Trophy size={13} />
-          END OF SEASON HALL OF FAME
+          YEAR {room.seasonYear} · DYNASTY ARCHIVE
         </div>
         <h1
           style={{
@@ -110,7 +115,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
             WebkitTextFillColor: 'transparent',
           }}
         >
-          SEASON RECAP &amp; CHAMPIONS
+          YEAR {room.seasonYear} HALL OF FAME &amp; RECAP
         </h1>
       </div>
 
@@ -605,6 +610,56 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                   </div>
                 </div>
 
+                {/* Dynasty Career Stats & Budget */}
+                {(() => {
+                  const dt = team.dynastyTitles;
+                  const careerTotal = dt.spring + dt.msi + dt.summer + dt.worlds;
+                  return (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 6,
+                        marginBottom: 10,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          background: 'rgba(16, 185, 129, 0.15)',
+                          border: '1px solid rgba(52, 211, 153, 0.45)',
+                          color: '#6ee7b7',
+                        }}
+                      >
+                        Budget: ${team.budget.toFixed(1)}M
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          background: 'rgba(200, 170, 110, 0.14)',
+                          border: '1px solid rgba(200, 170, 110, 0.45)',
+                          color: '#f5dfa4',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                        title={`Worlds: ${dt.worlds} · MSI: ${dt.msi} · Summer: ${dt.summer} · Spring: ${dt.spring} · Golden Roads: ${dt.goldenRoads}`}
+                      >
+                        <Crown size={11} />
+                        Dynasty Career Titles: {careerTotal}
+                        {dt.worlds > 0 ? ` (${dt.worlds}W)` : ''}
+                        {dt.goldenRoads > 0 ? ` · ${dt.goldenRoads}★ GR` : ''}
+                      </span>
+                    </div>
+                  );
+                })()}
+
                 {/* Titles Won */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                   {team.titles.length > 0 ? (
@@ -645,34 +700,69 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
         </div>
       </div>
 
-      {/* Play Another Season Action */}
+      {/* Continue Dynasty or Full Reset Actions */}
       <div style={{ textAlign: 'center' }}>
         {isHost ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleNewSeason}
+          <div
             style={{
-              padding: '15px 34px',
-              borderRadius: 10,
-              border: '1.5px solid #f5dfa4',
-              background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
-              color: '#09111f',
-              fontFamily: "'Cinzel', serif",
-              fontWeight: 900,
-              fontSize: 16,
-              letterSpacing: '0.09em',
-              textTransform: 'uppercase',
-              cursor: busy ? 'not-allowed' : 'pointer',
               display: 'inline-flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
-              gap: 10,
-              boxShadow: '0 0 28px rgba(200, 170, 110, 0.35)',
+              justifyContent: 'center',
+              gap: 14,
             }}
           >
-            <RotateCcw size={18} />
-            {busy ? 'Resetting Lobby...' : 'Play Another Season (Keep Lobby)'}
-          </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleStartOffseason}
+              style={{
+                padding: '15px 32px',
+                borderRadius: 10,
+                border: '1.5px solid #fef08a',
+                background: 'linear-gradient(135deg, #facc15 0%, #c8aa6e 58%, #9b7939 100%)',
+                color: '#09111f',
+                fontFamily: "'Cinzel', serif",
+                fontWeight: 900,
+                fontSize: 15,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                cursor: busy ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 10,
+                boxShadow: '0 0 34px rgba(250, 204, 21, 0.42)',
+              }}
+            >
+              <Sparkles size={18} />
+              {busy
+                ? 'Launching Offseason...'
+                : `Continue to Year ${room.seasonYear + 1} Offseason (Dynasty)`}
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleNewSeason}
+              style={{
+                padding: '13px 22px',
+                borderRadius: 10,
+                border: '1px solid rgba(148, 163, 184, 0.4)',
+                background: 'rgba(15, 23, 42, 0.55)',
+                color: '#cbd5e1',
+                fontWeight: 700,
+                fontSize: 13,
+                letterSpacing: '0.05em',
+                cursor: busy ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <RotateCcw size={15} />
+              Full Reset to Lobby
+            </button>
+          </div>
         ) : (
           <div
             style={{
@@ -686,7 +776,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
               fontWeight: 600,
             }}
           >
-            Waiting for the host to start another season...
+            Waiting for the host to launch Year {room.seasonYear + 1} Offseason or reset the lobby...
           </div>
         )}
       </div>

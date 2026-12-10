@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Calendar,
   Check,
+  Coins,
   Copy,
   Globe,
   MessageSquare,
   Send,
   Trophy,
+  Users,
   Wifi,
   WifiOff,
   X,
@@ -14,11 +17,16 @@ import {
 import { GamePhase, MatchSeries, RoomState } from '@shared/types';
 import { emitAction, getOrCreatePlayerId, getSavedPlayerName, socket } from './socket';
 import { LiveMatchModal } from './components/LiveMatchModal';
+import { BenchDrawer } from './components/BenchDrawer';
+import { DilemmaModal } from './components/DilemmaModal';
+import { DynastyModal } from './components/DynastyModal';
 import { LobbyView } from './views/LobbyView';
 import { DraftView } from './views/DraftView';
 import { TransferView } from './views/TransferView';
+import { AuctionView } from './views/AuctionView';
 import { SeasonView } from './views/SeasonView';
 import { SummaryView } from './views/SummaryView';
+import { OffseasonView } from './views/OffseasonView';
 
 function extractRoomCodeFromUrl(): string {
   const params = new URLSearchParams(window.location.search);
@@ -82,12 +90,14 @@ const PHASE_LABELS: Record<GamePhase, string> = {
   SPRING_REGULAR: 'Spring Split',
   SPRING_PLAYOFFS: 'Spring Playoffs',
   MSI: 'MSI',
+  PRE_SUMMER_AUCTION: 'Free Agency Auction',
   PRE_SUMMER_TRANSFER: 'Pre-Summer Transfer',
   SUMMER_REGULAR: 'Summer Split',
   SUMMER_PLAYOFFS: 'Summer Playoffs',
   WORLDS_GROUPS: 'Worlds Groups',
   WORLDS_KNOCKOUT: 'Worlds Knockouts',
   SEASON_SUMMARY: 'Season Hall of Fame',
+  OFFSEASON: 'Dynasty Offseason',
 };
 
 export const App: React.FC = () => {
@@ -101,6 +111,10 @@ export const App: React.FC = () => {
 
   // Local completed-match replay modal
   const [localReplayMatchId, setLocalReplayMatchId] = useState<string | null>(null);
+
+  // Bench Drawer & Dynasty Hall of Fame Modal
+  const [benchOpen, setBenchOpen] = useState<boolean>(false);
+  const [dynastyOpen, setDynastyOpen] = useState<boolean>(false);
 
   // Room Chat drawer state
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -129,6 +143,8 @@ export const App: React.FC = () => {
       setInitialRoomCode('');
       setLocalReplayMatchId(null);
       setChatOpen(false);
+      setBenchOpen(false);
+      setDynastyOpen(false);
       if (window.location.search || window.location.pathname !== '/') {
         window.history.replaceState(null, '', '/');
       }
@@ -398,26 +414,146 @@ export const App: React.FC = () => {
         </div>
 
         {/* Right Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {/* Active Home League Pill */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {/* Active Home League + Year Pills */}
           {room && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '5px 11px',
+                  borderRadius: 999,
+                  background: 'rgba(10, 200, 185, 0.12)',
+                  border: '1px solid rgba(10, 200, 185, 0.42)',
+                  color: '#5eead4',
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                <Globe size={13} />
+                {room.settings.homeLeague}
+              </div>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '5px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(200, 170, 110, 0.14)',
+                  border: '1px solid rgba(200, 170, 110, 0.45)',
+                  color: '#f5dfa4',
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                <Calendar size={12} />
+                Year {room.seasonYear}
+              </div>
+            </div>
+          )}
+
+          {/* Budget Pill */}
+          {room && myTeam && (
             <div
+              title="Organization Budget for Auctions & GM Decisions"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 5,
                 padding: '5px 11px',
                 borderRadius: 999,
-                background: 'rgba(10, 200, 185, 0.12)',
-                border: '1px solid rgba(10, 200, 185, 0.42)',
-                color: '#5eead4',
+                background:
+                  'linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(250, 204, 21, 0.14) 100%)',
+                border: '1px solid rgba(52, 211, 153, 0.5)',
+                color: '#6ee7b7',
                 fontSize: 12,
                 fontWeight: 800,
               }}
             >
-              <Globe size={13} />
-              {room.settings.homeLeague}
+              <Coins size={13} color="#facc15" />
+              <span>${myTeam.budget.toFixed(1)}M</span>
             </div>
+          )}
+
+          {/* Fallback GM Dilemma Alert Pill (while live match is covering the modal) */}
+          {room && myTeam?.activeDilemma && room.activeMatchId && (
+            <div
+              title="You have an active GM Dilemma waiting after this live match"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '5px 10px',
+                borderRadius: 999,
+                background: 'rgba(245, 158, 11, 0.2)',
+                border: '1px solid rgba(251, 191, 36, 0.65)',
+                color: '#fde047',
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              <AlertCircle size={13} />
+              <span>GM Dilemma</span>
+            </div>
+          )}
+
+          {/* Bench Drawer Button */}
+          {room && myTeam && room.phase !== 'LOBBY' && room.phase !== 'DRAFT' && (
+            <button
+              type="button"
+              onClick={() => setBenchOpen((prev) => !prev)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 11px',
+                borderRadius: 8,
+                border: benchOpen
+                  ? '1px solid #0ac8b9'
+                  : '1px solid rgba(56, 189, 248, 0.4)',
+                background: benchOpen
+                  ? 'rgba(10, 200, 185, 0.18)'
+                  : 'rgba(15, 27, 48, 0.85)',
+                color: benchOpen ? '#5eead4' : '#bae6fd',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Users size={14} />
+              Bench ({myTeam.bench.length}/2)
+            </button>
+          )}
+
+          {/* Dynasty Hall of Fame Button */}
+          {room && (
+            <button
+              type="button"
+              onClick={() => setDynastyOpen(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 11px',
+                borderRadius: 8,
+                border: dynastyOpen
+                  ? '1px solid #facc15'
+                  : '1px solid rgba(250, 204, 21, 0.42)',
+                background: dynastyOpen
+                  ? 'rgba(250, 204, 21, 0.2)'
+                  : 'rgba(200, 170, 110, 0.12)',
+                color: '#fef08a',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Trophy size={14} />
+              Dynasty
+            </button>
           )}
 
           {/* Room Code Pill + Copy Invite */}
@@ -583,6 +719,14 @@ export const App: React.FC = () => {
             busy={busy}
             onAction={handleAction}
           />
+        ) : room.phase === 'PRE_SUMMER_AUCTION' ? (
+          <AuctionView
+            room={room}
+            playerId={playerId}
+            myTeam={myTeam}
+            busy={busy}
+            onAction={handleAction}
+          />
         ) : room.phase === 'PRE_SPRING_TRANSFER' || room.phase === 'PRE_SUMMER_TRANSFER' ? (
           <TransferView
             room={room}
@@ -597,6 +741,14 @@ export const App: React.FC = () => {
             playerId={playerId}
             myTeam={myTeam}
             isHost={isHost}
+            busy={busy}
+            onAction={handleAction}
+          />
+        ) : room.phase === 'OFFSEASON' ? (
+          <OffseasonView
+            room={room}
+            playerId={playerId}
+            myTeam={myTeam}
             busy={busy}
             onAction={handleAction}
           />
@@ -787,6 +939,35 @@ export const App: React.FC = () => {
           teamB={modalTeamB}
           viewerTeamId={myTeam?.id}
           onClose={handleCloseMatchModal}
+        />
+      )}
+
+      {/* BENCH MANAGEMENT DRAWER */}
+      {room && myTeam && benchOpen && (
+        <BenchDrawer
+          room={room}
+          myTeam={myTeam}
+          playerId={playerId}
+          busy={busy}
+          onAction={handleAction}
+          onClose={() => setBenchOpen(false)}
+        />
+      )}
+
+      {/* DYNASTY HISTORY & HALL OF FAME MODAL */}
+      {room && dynastyOpen && (
+        <DynastyModal room={room} onClose={() => setDynastyOpen(false)} />
+      )}
+
+      {/* INTERACTIVE GM DILEMMA MODAL */}
+      {room && myTeam?.activeDilemma && !room.activeMatchId && (
+        <DilemmaModal
+          room={room}
+          myTeam={myTeam}
+          dilemma={myTeam.activeDilemma}
+          playerId={playerId}
+          busy={busy}
+          onAction={handleAction}
         />
       )}
     </div>

@@ -46,9 +46,14 @@ const CALENDAR_STAGES: Array<{ id: string; label: string; phases: GamePhase[] }>
   { id: 't1', label: 'Transfer', phases: ['PRE_SPRING_TRANSFER'] },
   { id: 'spring', label: 'Spring', phases: ['SPRING_REGULAR', 'SPRING_PLAYOFFS'] },
   { id: 'msi', label: 'MSI', phases: ['MSI'] },
+  { id: 'auction', label: 'Auction', phases: ['PRE_SUMMER_AUCTION'] },
   { id: 't2', label: 'Transfer', phases: ['PRE_SUMMER_TRANSFER'] },
   { id: 'summer', label: 'Summer', phases: ['SUMMER_REGULAR', 'SUMMER_PLAYOFFS'] },
-  { id: 'worlds', label: 'Worlds', phases: ['WORLDS_GROUPS', 'WORLDS_KNOCKOUT', 'SEASON_SUMMARY'] },
+  {
+    id: 'worlds',
+    label: 'Worlds',
+    phases: ['WORLDS_GROUPS', 'WORLDS_KNOCKOUT', 'SEASON_SUMMARY', 'OFFSEASON'],
+  },
 ];
 
 const REGION_BADGE_COLORS: Record<string, string> = {
@@ -163,10 +168,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 ? 'CHAMPION CROWNED'
                 : 'QUARTERFINALS';
         return {
-          title: `MSI 2026 · ${subStage}`,
+          title: `MSI · YEAR ${room.seasonYear} · ${subStage}`,
           subtitle: `8-Team International Bo5 Bracket · Top 2 from ${room.settings.homeLeague} vs 6 Global Contenders`,
           canAdvance: Boolean(finalsDone),
-          advanceLabel: 'Proceed to Pre-Summer Transfer',
+          advanceLabel: 'Proceed to Pre-Summer Bidding War',
           simRoundLabel: 'Sim Round',
           simEndLabel: 'Sim Rest of MSI',
           isGoldTheme: false,
@@ -1171,6 +1176,26 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           border: '1px solid rgba(200, 170, 110, 0.28)',
         }}
       >
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '5px 11px',
+            borderRadius: 999,
+            whiteSpace: 'nowrap',
+            fontSize: 11,
+            fontWeight: 900,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            background: 'rgba(200, 170, 110, 0.18)',
+            border: '1px solid rgba(200, 170, 110, 0.55)',
+            color: '#f5dfa4',
+            flexShrink: 0,
+            marginRight: 4,
+          }}
+        >
+          Year {room.seasonYear}
+        </div>
         {CALENDAR_STAGES.map((stage, idx) => {
           const isCompleted = idx < currentCalIdx;
           const isCurrent = idx === currentCalIdx;
@@ -1872,8 +1897,40 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                       {inspectTeam.region}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                    {inspectTeam.isHuman ? `Manager: ${inspectTeam.ownerName || 'Human'}` : 'AI Roster'}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                    <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                      {inspectTeam.isHuman ? `Manager: ${inspectTeam.ownerName || 'Human'}` : 'AI Roster'}
+                    </span>
+                    {inspectTeam.isHuman && (
+                      <>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 800,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: 'rgba(16, 185, 129, 0.15)',
+                            border: '1px solid rgba(52, 211, 153, 0.45)',
+                            color: '#6ee7b7',
+                          }}
+                        >
+                          Org Budget: ${inspectTeam.budget.toFixed(1)}M
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 800,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.42)',
+                            color: '#bae6fd',
+                          }}
+                        >
+                          Bench: {inspectTeam.bench.length} / 2
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2130,6 +2187,55 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   if (!p) return null;
                   return <PlayerCard key={p.id} player={p} compact />;
                 })}
+
+                {inspectTeam.isHuman && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      paddingTop: 10,
+                      borderTop: '1px solid rgba(200, 170, 110, 0.22)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 8,
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: '0.1em',
+                        color: '#bae6fd',
+                      }}
+                    >
+                      <span>BENCH ({inspectTeam.bench.length} / 2)</span>
+                      <span style={{ color: '#6ee7b7' }}>
+                        Budget: ${inspectTeam.budget.toFixed(1)}M
+                      </span>
+                    </div>
+                    {inspectTeam.bench.length > 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {inspectTeam.bench.map((bp) => (
+                          <PlayerCard key={bp.id} player={bp} compact subtitle="Bench Reserve" />
+                        ))}
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          background: 'rgba(6, 13, 24, 0.65)',
+                          border: '1px dashed rgba(148, 163, 184, 0.25)',
+                          fontSize: 12,
+                          color: '#64748b',
+                          textAlign: 'center',
+                        }}
+                      >
+                        No players currently on bench
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <RiftMinimap allyTeam={inspectTeam} />

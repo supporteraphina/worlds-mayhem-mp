@@ -1,0 +1,543 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import cors from 'cors';
+import { Server, Socket } from 'socket.io';
+import { HomeLeague, Role, RoomState, TeamLogo } from '../../shared/types.js';
+import { RoomManager } from './roomManager.js';
+
+type AckFn = (res: { ok: boolean; room?: RoomState; error?: string }) => void;
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const httpServer = http.createServer(app);
+const io = new Server(httpServer, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST'],
+  },
+});
+
+const roomManager = new RoomManager();
+const socketToMember = new Map<string, { code: string; playerId: string }>();
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, rooms: roomManager.getRoomCount() });
+});
+
+const clientDistPath = path.resolve(process.cwd(), 'dist/client');
+app.use(express.static(clientDistPath));
+
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+    return next();
+  }
+  const indexHtml = path.join(clientDistPath, 'index.html');
+  if (fs.existsSync(indexHtml)) {
+    return res.sendFile(indexHtml);
+  }
+  return res.status(404).json({ ok: false, error: 'Client build not found' });
+});
+
+function broadcastRoom(room: RoomState): void {
+  io.to(room.code).emit('room:state', room);
+}
+
+function attachSocketToRoom(socket: Socket, code: string, playerId: string): void {
+  const normalized = code.trim().toUpperCase();
+  const prev = socketToMember.get(socket.id);
+  if (prev && prev.code !== normalized) {
+    socket.leave(prev.code);
+  }
+  socket.join(normalized);
+  socketToMember.set(socket.id, { code: normalized, playerId });
+}
+
+function handleAction(
+  socket: Socket,
+  code: string | undefined,
+  playerId: string | undefined,
+  fn: () => RoomState,
+  ack?: AckFn
+): void {
+  try {
+    const room = fn();
+    if (playerId) {
+      attachSocketToRoom(socket, code ?? room.code, playerId);
+    }
+    broadcastRoom(room);
+    ack?.({ ok: true, room });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected server error';
+    ack?.({ ok: false, error: message });
+  }
+}
+
+io.on('connection', (socket) => {
+  socket.on(
+    'room:create',
+    (
+      payload: { playerId: string; playerName: string; teamName?: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        undefined,
+        payload?.playerId,
+        () =>
+          roomManager.createRoom(
+            payload.playerId,
+            payload.playerName,
+            payload.teamName
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'room:join',
+    (
+      payload: { code: string; playerId: string; playerName: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.joinRoom(
+            payload.code,
+            payload.playerId,
+            payload.playerName
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'lobby:updateTeam',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        name?: string;
+        tag?: string;
+        logo?: TeamLogo;
+        ownerName?: string;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.updateTeamProfile(payload.code, payload.playerId, {
+            name: payload.name,
+            tag: payload.tag,
+            logo: payload.logo,
+            ownerName: payload.ownerName,
+          }),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'lobby:updateSettings',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        homeLeague?: HomeLeague;
+        rerollsPerPlayer?: number;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.updateRoomSettings(payload.code, payload.playerId, {
+            homeLeague: payload.homeLeague,
+            rerollsPerPlayer: payload.rerollsPerPlayer,
+          }),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'lobby:startDraft',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.startDraft(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'draft:spin',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.spinDraft(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'draft:reroll',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.rerollDraft(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'draft:selectTeam',
+    (
+      payload: { code: string; playerId: string; historicalTeamId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.selectDraftTeam(
+            payload.code,
+            payload.playerId,
+            payload.historicalTeamId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'draft:pickPlayer',
+    (
+      payload: { code: string; playerId: string; role: Role },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.pickDraftPlayer(
+            payload.code,
+            payload.playerId,
+            payload.role
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'transfer:preSpringSelectRole',
+    (
+      payload: { code: string; playerId: string; role: Role },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.preSpringSelectRole(
+            payload.code,
+            payload.playerId,
+            payload.role
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'transfer:preSpringConfirm',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        chosenPlayerId: string | null;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.preSpringConfirmSwap(
+            payload.code,
+            payload.playerId,
+            payload.chosenPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'transfer:preSummerMode',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        mode: 'WORLDS_SPIN' | 'LEAGUE_POACH' | 'SKIP';
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.preSummerChooseMode(
+            payload.code,
+            payload.playerId,
+            payload.mode
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'transfer:preSummerSelectTeam',
+    (
+      payload: { code: string; playerId: string; historicalTeamId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.preSummerSelectTeam(
+            payload.code,
+            payload.playerId,
+            payload.historicalTeamId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'transfer:preSummerPickTeamPlayer',
+    (
+      payload: { code: string; playerId: string; role: Role },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.preSummerPickTeamPlayer(
+            payload.code,
+            payload.playerId,
+            payload.role
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'transfer:preSummerSelectLeagueRole',
+    (
+      payload: { code: string; playerId: string; role: Role },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.preSummerSelectLeagueRole(
+            payload.code,
+            payload.playerId,
+            payload.role
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'transfer:preSummerConfirmLeague',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        chosenPlayerId: string | null;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.preSummerConfirmLeagueSwap(
+            payload.code,
+            payload.playerId,
+            payload.chosenPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'match:play',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        matchId: string;
+        watchLive: boolean;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.playMatch(
+            payload.code,
+            payload.playerId,
+            payload.matchId,
+            Boolean(payload.watchLive)
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'match:simRound',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.simCurrentRound(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'match:simToEnd',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.simPhaseToEnd(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'match:closeLive',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.closeLiveMatch(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'phase:advance',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.advancePhase(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'season:new',
+    (payload: { code: string; playerId: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () => roomManager.startNewSeason(payload.code, payload.playerId),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'chat:send',
+    (payload: { code: string; playerId: string; text: string }, ack?: AckFn) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.sendChat(payload.code, payload.playerId, payload.text),
+        ack
+      );
+    }
+  );
+
+  socket.on('disconnect', () => {
+    const member = socketToMember.get(socket.id);
+    socketToMember.delete(socket.id);
+    if (!member) return;
+
+    // Only mark disconnected if no other active socket belongs to the same player in this room
+    const stillConnectedElsewhere = Array.from(socketToMember.values()).some(
+      (m) => m.code === member.code && m.playerId === member.playerId
+    );
+    if (stillConnectedElsewhere) return;
+
+    const updated = roomManager.setDisconnected(member.code, member.playerId);
+    if (updated) {
+      broadcastRoom(updated);
+    }
+  });
+});
+
+const PORT = Number(process.env.PORT) || 3000;
+httpServer.listen(PORT, '0.0.0.0', () => {
+  console.log(`[worlds-mayhem-mp] server listening on http://0.0.0.0:${PORT}`);
+});

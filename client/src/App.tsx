@@ -1,0 +1,734 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  Globe,
+  MessageSquare,
+  Send,
+  Trophy,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { GamePhase, MatchSeries, RoomState } from '@shared/types';
+import { emitAction, getOrCreatePlayerId, getSavedPlayerName, socket } from './socket';
+import { LiveMatchModal } from './components/LiveMatchModal';
+import { LobbyView } from './views/LobbyView';
+import { DraftView } from './views/DraftView';
+import { TransferView } from './views/TransferView';
+import { SeasonView } from './views/SeasonView';
+import { SummaryView } from './views/SummaryView';
+
+function extractRoomCodeFromUrl(): string {
+  const params = new URLSearchParams(window.location.search);
+  const queryCode = params.get('room');
+  if (queryCode) return queryCode.trim().toUpperCase();
+
+  const pathMatch = window.location.pathname.match(/\/room\/([A-Za-z0-9]+)/i);
+  if (pathMatch?.[1]) return pathMatch[1].trim().toUpperCase();
+
+  return '';
+}
+
+function findMatchById(room: RoomState | null, matchId: string | null): MatchSeries | null {
+  if (!room || !matchId) return null;
+
+  const pools: Array<MatchSeries | null | undefined> = [];
+
+  if (room.spring) {
+    for (const round of room.spring.schedule) {
+      pools.push(...round);
+    }
+    pools.push(
+      room.spring.playoffs.semifinal1,
+      room.spring.playoffs.semifinal2,
+      room.spring.playoffs.finals
+    );
+  }
+
+  if (room.msi) {
+    pools.push(...room.msi.quarterfinals, ...room.msi.semifinals, room.msi.finals);
+  }
+
+  if (room.summer) {
+    for (const round of room.summer.schedule) {
+      pools.push(...round);
+    }
+    pools.push(
+      room.summer.playoffs.semifinal1,
+      room.summer.playoffs.semifinal2,
+      room.summer.playoffs.finals
+    );
+  }
+
+  if (room.worlds) {
+    for (const group of room.worlds.groups) {
+      pools.push(...group.matches);
+    }
+    pools.push(...room.worlds.quarterfinals, ...room.worlds.semifinals, room.worlds.finals);
+  }
+
+  for (const m of pools) {
+    if (m && m.id === matchId) return m;
+  }
+  return null;
+}
+
+const PHASE_LABELS: Record<GamePhase, string> = {
+  LOBBY: 'Lobby',
+  DRAFT: 'All-Time Draft',
+  PRE_SPRING_TRANSFER: 'Pre-Spring Transfer',
+  SPRING_REGULAR: 'Spring Split',
+  SPRING_PLAYOFFS: 'Spring Playoffs',
+  MSI: 'MSI',
+  PRE_SUMMER_TRANSFER: 'Pre-Summer Transfer',
+  SUMMER_REGULAR: 'Summer Split',
+  SUMMER_PLAYOFFS: 'Summer Playoffs',
+  WORLDS_GROUPS: 'Worlds Groups',
+  WORLDS_KNOCKOUT: 'Worlds Knockouts',
+  SEASON_SUMMARY: 'Season Hall of Fame',
+};
+
+export const App: React.FC = () => {
+  const [playerId] = useState<string>(() => getOrCreatePlayerId());
+  const [initialRoomCode] = useState<string>(() => extractRoomCodeFromUrl());
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [connected, setConnected] = useState<boolean>(() => socket.connected);
+  const [busy, setBusy] = useState<boolean>(false);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<boolean>(false);
+
+  // Local completed-match replay modal
+  const [localReplayMatchId, setLocalReplayMatchId] = useState<string | null>(null);
+
+  // Room Chat drawer state
+  const [chatOpen, setChatOpen] = useState<boolean>(false);
+  const [chatInput, setChatInput] = useState<string>('');
+  const [seenChatCount, setSeenChatCount] = useState<number>(0);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const roomCodeRef = useRef<string | null>(null);
+  const errorTimerRef = useRef<number | null>(null);
+
+  const showError = useCallback((msg: string) => {
+    setErrorToast(msg);
+    if (errorTimerRef.current !== null) {
+      window.clearTimeout(errorTimerRef.current);
+    }
+    errorTimerRef.current = window.setTimeout(() => {
+      setErrorToast(null);
+      errorTimerRef.current = null;
+    }, 5000);
+  }, []);
+
+  useEffect(() => {
+    roomCodeRef.current = room?.code ?? null;
+  }, [room?.code]);
+
+  // Keep URL query param synced with joined room code
+  useEffect(() => {
+    if (!room?.code) return;
+    const desired = `/?room=${room.code}`;
+    if (`${window.location.pathname}${window.location.search}` !== desired) {
+      window.history.replaceState(null, '', desired);
+    }
+  }, [room?.code]);
+
+  // Socket.IO subscriptions
+  useEffect(() => {
+    const handleRoomState = (nextRoom: RoomState) => {
+      setRoom(nextRoom);
+    };
+
+    const handleConnect = () => {
+      setConnected(true);
+      // Re-attach cleanly if we were already in a room before disconnect
+      if (roomCodeRef.current) {
+        void emitAction('room:join', {
+          code: roomCodeRef.current,
+          playerId,
+          playerName: getSavedPlayerName() || 'Manager',
+        });
+      }
+    };
+
+    const handleDisconnect = () => {
+      setConnected(false);
+    };
+
+    socket.on('room:state', handleRoomState);
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    setConnected(socket.connected);
+
+    return () => {
+      socket.off('room:state', handleRoomState);
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+    };
+  }, [playerId]);
+
+  // Track read messages when chat drawer is open
+  const totalChatCount = room?.chatLog.length ?? 0;
+  useEffect(() => {
+    if (chatOpen) {
+      setSeenChatCount(totalChatCount);
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatOpen, totalChatCount]);
+
+  const unreadChatCount = chatOpen ? 0 : Math.max(0, totalChatCount - seenChatCount);
+
+  const handleAction = useCallback(
+    async (event: string, payload: Record<string, unknown>): Promise<boolean> => {
+      setBusy(true);
+      try {
+        const res = await emitAction(event, payload);
+        if (res.room) {
+          setRoom(res.room);
+        }
+        if (!res.ok) {
+          showError(res.error || 'Action failed. Please try again.');
+          return false;
+        }
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Network error';
+        showError(msg);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [showError]
+  );
+
+  const myTeam = useMemo(() => {
+    if (!room) return null;
+    return (
+      room.humanTeamIds
+        .map((id) => room.teams[id])
+        .find((t) => t?.ownerPlayerId === playerId) ?? null
+    );
+  }, [room, playerId]);
+
+  const isHost = Boolean(room && room.hostPlayerId === playerId);
+
+  const handleCopyInvite = async () => {
+    if (!room) return;
+    const url = `${window.location.origin}/?room=${room.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      window.prompt('Copy room invite link:', url);
+    }
+  };
+
+  const handleSendChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!room) return;
+    const text = chatInput.trim();
+    if (!text) return;
+    setChatInput('');
+    await handleAction('chat:send', { code: room.code, playerId, text });
+  };
+
+  // Resolve active synced live match OR local replay match
+  const isSyncedLiveModal = Boolean(room?.activeMatchId);
+  const modalMatchId = room?.activeMatchId ?? localReplayMatchId;
+  const modalMatch = useMemo(
+    () => findMatchById(room, modalMatchId),
+    [room, modalMatchId]
+  );
+  const modalTeamA = modalMatch && room ? room.teams[modalMatch.teamAId] ?? null : null;
+  const modalTeamB = modalMatch && room ? room.teams[modalMatch.teamBId] ?? null : null;
+
+  const handleCloseMatchModal = () => {
+    if (isSyncedLiveModal && room) {
+      void handleAction('match:closeLive', { code: room.code, playerId });
+    } else {
+      setLocalReplayMatchId(null);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        background:
+          'radial-gradient(circle at 20% 0%, rgba(10, 200, 185, 0.08) 0%, transparent 40%), radial-gradient(circle at 80% 0%, rgba(200, 170, 110, 0.08) 0%, transparent 45%), #050b14',
+        color: '#f0e6d2',
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+      }}
+    >
+      {/* HEXTECH TOP NAVBAR */}
+      <header
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 60,
+          height: 60,
+          padding: '0 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          background: 'rgba(6, 12, 24, 0.92)',
+          backdropFilter: 'blur(10px)',
+          borderBottom: '1px solid rgba(200, 170, 110, 0.35)',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.45)',
+        }}
+      >
+        {/* Left Brand */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+          <div
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 8,
+              background: 'linear-gradient(135deg, rgba(200, 170, 110, 0.25), rgba(10, 200, 185, 0.2))',
+              border: '1px solid #c8aa6e',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#f5dfa4',
+              flexShrink: 0,
+            }}
+          >
+            <Trophy size={18} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{
+                  fontFamily: "'Cinzel', serif",
+                  fontWeight: 800,
+                  fontSize: 16,
+                  letterSpacing: '0.09em',
+                  color: '#f0e6d2',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                WORLDS MAYHEM
+              </span>
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  letterSpacing: '0.12em',
+                  color: '#04121e',
+                  background: '#0ac8b9',
+                  padding: '2px 6px',
+                  borderRadius: 4,
+                }}
+              >
+                MP
+              </span>
+            </div>
+            {room && (
+              <div style={{ fontSize: 10, color: '#a09b8c', letterSpacing: '0.08em' }}>
+                {PHASE_LABELS[room.phase].toUpperCase()}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {/* Active Home League Pill */}
+          {room && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '5px 11px',
+                borderRadius: 999,
+                background: 'rgba(10, 200, 185, 0.12)',
+                border: '1px solid rgba(10, 200, 185, 0.42)',
+                color: '#5eead4',
+                fontSize: 12,
+                fontWeight: 800,
+              }}
+            >
+              <Globe size={13} />
+              {room.settings.homeLeague}
+            </div>
+          )}
+
+          {/* Room Code Pill + Copy Invite */}
+          {room && (
+            <button
+              type="button"
+              onClick={handleCopyInvite}
+              title="Click to copy multiplayer invite link"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                padding: '5px 12px',
+                borderRadius: 999,
+                background: copiedCode
+                  ? 'rgba(16, 185, 129, 0.2)'
+                  : 'rgba(200, 170, 110, 0.14)',
+                border: copiedCode
+                  ? '1px solid #34d399'
+                  : '1px solid rgba(200, 170, 110, 0.48)',
+                color: copiedCode ? '#6ee7b7' : '#f5dfa4',
+                fontSize: 12,
+                fontWeight: 800,
+                letterSpacing: '0.09em',
+                cursor: 'pointer',
+              }}
+            >
+              <span>{room.code}</span>
+              {copiedCode ? <Check size={13} /> : <Copy size={13} />}
+            </button>
+          )}
+
+          {/* Toggleable Room Chat Button */}
+          {room && (
+            <button
+              type="button"
+              onClick={() => setChatOpen((prev) => !prev)}
+              style={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: chatOpen
+                  ? '1px solid #0ac8b9'
+                  : '1px solid rgba(200, 170, 110, 0.35)',
+                background: chatOpen
+                  ? 'rgba(10, 200, 185, 0.18)'
+                  : 'rgba(15, 27, 48, 0.85)',
+                color: chatOpen ? '#5eead4' : '#f0e6d2',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <MessageSquare size={14} />
+              Chat
+              {unreadChatCount > 0 && (
+                <span
+                  style={{
+                    minWidth: 18,
+                    height: 18,
+                    padding: '0 5px',
+                    borderRadius: 999,
+                    background: '#ef4444',
+                    color: '#fff',
+                    fontSize: 10,
+                    fontWeight: 900,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* Socket Connection Status */}
+          <div
+            title={connected ? 'Connected to multiplayer server' : 'Reconnecting...'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 9px',
+              borderRadius: 999,
+              background: connected
+                ? 'rgba(34, 197, 94, 0.12)'
+                : 'rgba(245, 158, 11, 0.15)',
+              border: connected
+                ? '1px solid rgba(34, 197, 94, 0.35)'
+                : '1px solid rgba(245, 158, 11, 0.45)',
+              color: connected ? '#4ade80' : '#fbbf24',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
+            <span>{connected ? 'Live' : 'Offline'}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* ERROR TOAST BANNER */}
+      {errorToast && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: 72,
+            right: 20,
+            zIndex: 120,
+            maxWidth: 420,
+            padding: '12px 16px',
+            borderRadius: 10,
+            background: 'rgba(69, 10, 10, 0.96)',
+            border: '1px solid rgba(248, 113, 113, 0.7)',
+            boxShadow: '0 10px 30px rgba(0, 0, 0, 0.55)',
+            color: '#fecaca',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          <AlertCircle size={18} color="#f87171" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>{errorToast}</span>
+          <button
+            type="button"
+            onClick={() => setErrorToast(null)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#fca5a5',
+              cursor: 'pointer',
+              padding: 2,
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* ACTIVE GAME PHASE VIEW */}
+      <main>
+        {!room || room.phase === 'LOBBY' ? (
+          <LobbyView
+            room={room}
+            playerId={playerId}
+            initialRoomCode={initialRoomCode}
+            busy={busy}
+            onAction={handleAction}
+          />
+        ) : room.phase === 'DRAFT' ? (
+          <DraftView
+            room={room}
+            playerId={playerId}
+            myTeam={myTeam}
+            busy={busy}
+            onAction={handleAction}
+          />
+        ) : room.phase === 'PRE_SPRING_TRANSFER' || room.phase === 'PRE_SUMMER_TRANSFER' ? (
+          <TransferView
+            room={room}
+            playerId={playerId}
+            myTeam={myTeam}
+            busy={busy}
+            onAction={handleAction}
+          />
+        ) : room.phase === 'SEASON_SUMMARY' ? (
+          <SummaryView
+            room={room}
+            playerId={playerId}
+            myTeam={myTeam}
+            isHost={isHost}
+            busy={busy}
+            onAction={handleAction}
+          />
+        ) : (
+          <SeasonView
+            room={room}
+            playerId={playerId}
+            myTeam={myTeam}
+            busy={busy}
+            onAction={handleAction}
+            onReplayMatch={(matchId) => setLocalReplayMatchId(matchId)}
+          />
+        )}
+      </main>
+
+      {/* ROOM CHAT DRAWER */}
+      {room && chatOpen && (
+        <aside
+          style={{
+            position: 'fixed',
+            top: 60,
+            right: 0,
+            bottom: 0,
+            width: 'min(360px, 100vw)',
+            zIndex: 80,
+            background: 'rgba(7, 14, 27, 0.97)',
+            backdropFilter: 'blur(12px)',
+            borderLeft: '1px solid rgba(200, 170, 110, 0.42)',
+            boxShadow: '-12px 0 32px rgba(0, 0, 0, 0.55)',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <div
+            style={{
+              padding: '14px 16px',
+              borderBottom: '1px solid rgba(200, 170, 110, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <MessageSquare size={16} color="#0ac8b9" />
+              <span
+                style={{
+                  fontFamily: "'Cinzel', serif",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  letterSpacing: '0.07em',
+                  color: '#f0e6d2',
+                }}
+              >
+                ROOM CHAT · {room.code}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setChatOpen(false)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#94a3b8',
+                cursor: 'pointer',
+                padding: 4,
+              }}
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: 14,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            {room.chatLog.length === 0 ? (
+              <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', marginTop: 24 }}>
+                No messages yet. Say hi or trash-talk your friends!
+              </div>
+            ) : (
+              room.chatLog.map((msg) => (
+                <div
+                  key={msg.id}
+                  style={{
+                    padding: msg.isSystem ? '6px 10px' : '9px 11px',
+                    borderRadius: 8,
+                    background: msg.isSystem
+                      ? 'rgba(200, 170, 110, 0.09)'
+                      : 'rgba(15, 27, 48, 0.85)',
+                    border: msg.isSystem
+                      ? '1px solid rgba(200, 170, 110, 0.22)'
+                      : '1px solid rgba(148, 163, 184, 0.16)',
+                  }}
+                >
+                  {msg.isSystem ? (
+                    <div style={{ fontSize: 11, color: '#e6cb8e', fontStyle: 'italic' }}>
+                      ✦ {msg.text}
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: 3,
+                        }}
+                      >
+                        <span style={{ fontSize: 11, fontWeight: 800, color: '#5eead4' }}>
+                          {msg.sender}
+                        </span>
+                        <span style={{ fontSize: 10, color: '#64748b' }}>
+                          {new Date(msg.timestamp).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 13, color: '#f0e6d2', wordBreak: 'break-word' }}>
+                        {msg.text}
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))
+            )}
+            <div ref={chatEndRef} />
+          </div>
+
+          <form
+            onSubmit={handleSendChat}
+            style={{
+              padding: 12,
+              borderTop: '1px solid rgba(200, 170, 110, 0.25)',
+              display: 'flex',
+              gap: 8,
+            }}
+          >
+            <input
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="Message room..."
+              maxLength={240}
+              style={{
+                flex: 1,
+                padding: '9px 12px',
+                borderRadius: 8,
+                border: '1px solid rgba(200, 170, 110, 0.35)',
+                background: 'rgba(6, 12, 24, 0.9)',
+                color: '#f0e6d2',
+                fontSize: 13,
+                outline: 'none',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={!chatInput.trim()}
+              style={{
+                padding: '0 13px',
+                borderRadius: 8,
+                border: '1px solid #0ac8b9',
+                background: 'rgba(10, 200, 185, 0.2)',
+                color: '#5eead4',
+                cursor: chatInput.trim() ? 'pointer' : 'not-allowed',
+                opacity: chatInput.trim() ? 1 : 0.5,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Send size={15} />
+            </button>
+          </form>
+        </aside>
+      )}
+
+      {/* LIVE MATCH / REPLAY MODAL */}
+      {modalMatch && modalTeamA && modalTeamB && (
+        <LiveMatchModal
+          match={modalMatch}
+          teamA={modalTeamA}
+          teamB={modalTeamB}
+          viewerTeamId={myTeam?.id}
+          onClose={handleCloseMatchModal}
+        />
+      )}
+    </div>
+  );
+};
+
+export default App;

@@ -1,0 +1,217 @@
+import React from 'react';
+import { Award } from 'lucide-react';
+import type { ProPlayer } from '@shared/types';
+import { RoleIcon } from './TeamBadge';
+
+export interface TierInfo {
+  label: string;
+  color: string;
+  bg: string;
+  border: string;
+}
+
+export function getTierInfo(rating: number): TierInfo {
+  if (rating >= 95) {
+    return {
+      label: 'Challenger',
+      color: '#f5d07a',
+      bg: 'rgba(200, 170, 110, 0.18)',
+      border: 'rgba(245, 208, 122, 0.65)',
+    };
+  }
+  if (rating >= 90) {
+    return {
+      label: 'Grandmaster',
+      color: '#f87171',
+      bg: 'rgba(239, 68, 68, 0.16)',
+      border: 'rgba(248, 113, 113, 0.6)',
+    };
+  }
+  if (rating >= 85) {
+    return {
+      label: 'Master',
+      color: '#c084fc',
+      bg: 'rgba(168, 85, 247, 0.16)',
+      border: 'rgba(192, 132, 252, 0.55)',
+    };
+  }
+  if (rating >= 80) {
+    return {
+      label: 'Diamond',
+      color: '#38bdf8',
+      bg: 'rgba(56, 189, 248, 0.16)',
+      border: 'rgba(56, 189, 248, 0.55)',
+    };
+  }
+  if (rating >= 75) {
+    return {
+      label: 'Emerald',
+      color: '#34d399',
+      bg: 'rgba(16, 185, 129, 0.15)',
+      border: 'rgba(52, 211, 153, 0.5)',
+    };
+  }
+  return {
+    label: 'Silver',
+    color: '#94a3b8',
+    bg: 'rgba(148, 163, 184, 0.14)',
+    border: 'rgba(148, 163, 184, 0.45)',
+  };
+}
+
+function getInitials(ign: string): string {
+  const cleaned = ign.replace(/[^A-Za-z0-9 ]/g, '').trim();
+  if (!cleaned) return 'PRO';
+  const parts = cleaned.split(/\s+/);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  // Check camelCase capitals like "TheShy", "JackeyLove", "CoreJJ"
+  const caps = cleaned.match(/[A-Z]/g);
+  if (caps && caps.length >= 2) {
+    return (caps[0] + caps[1]).toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+export interface PlayerCardProps {
+  player: ProPlayer;
+  compact?: boolean;
+  selected?: boolean;
+  disabled?: boolean;
+  delta?: number;
+  subtitle?: string;
+  onClick?: () => void;
+}
+
+export const PlayerCard: React.FC<PlayerCardProps> = ({
+  player,
+  compact = false,
+  selected = false,
+  disabled = false,
+  delta,
+  subtitle,
+  onClick,
+}) => {
+  const tier = getTierInfo(player.rating);
+  const initials = getInitials(player.ign);
+  const interactive = Boolean(onClick) && !disabled;
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!interactive) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick?.();
+    }
+  };
+
+  return (
+    <div
+      className={[
+        'wm-player-card',
+        compact ? 'wm-player-card--compact' : '',
+        selected ? 'wm-player-card--selected' : '',
+        disabled ? 'wm-player-card--disabled' : '',
+        interactive ? 'wm-player-card--interactive' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={{
+        borderColor: selected ? '#38bdf8' : tier.border,
+        boxShadow: selected
+          ? '0 0 0 1px rgba(56, 189, 248, 0.55), 0 0 22px rgba(56, 189, 248, 0.25)'
+          : undefined,
+      }}
+      onClick={interactive ? onClick : undefined}
+      onKeyDown={handleKeyDown}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-disabled={disabled || undefined}
+      aria-pressed={interactive ? selected : undefined}
+    >
+      {/* Left accent stripe in historical team color */}
+      <span
+        className="wm-player-card__stripe"
+        style={{
+          background: `linear-gradient(180deg, ${player.accentColor}, ${player.primaryColor})`,
+        }}
+      />
+
+      {/* Avatar crest */}
+      <div
+        className="wm-player-card__avatar"
+        style={{
+          borderColor: tier.color,
+          background: `radial-gradient(circle at 30% 25%, ${player.primaryColor}, #070e1d 82%)`,
+          boxShadow: `0 0 14px ${tier.bg}`,
+        }}
+      >
+        <span className="wm-player-card__initials">{initials}</span>
+        <span
+          className="wm-player-card__role-pip"
+          title={player.role}
+        >
+          <RoleIcon role={player.role} size={compact ? 11 : 12} />
+        </span>
+      </div>
+
+      {/* Main identity */}
+      <div className="wm-player-card__info">
+        <div className="wm-player-card__top-row">
+          <span className="wm-player-card__ign">{player.ign}</span>
+          <span className="wm-player-card__role-tag">
+            <RoleIcon role={player.role} size={12} />
+            {player.role}
+          </span>
+        </div>
+
+        <div className="wm-player-card__meta">
+          <span className="wm-player-card__history-pill">
+            <span
+              className="wm-player-card__team-dot"
+              style={{ backgroundColor: player.accentColor }}
+            />
+            <span>
+              {player.year} · {player.teamShort}
+            </span>
+          </span>
+
+          {!compact && player.accolade && (
+            <span className="wm-player-card__accolade" title={player.accolade}>
+              <Award size={11} />
+              <span>{player.accolade}</span>
+            </span>
+          )}
+        </div>
+
+        {subtitle && <div className="wm-player-card__subtitle">{subtitle}</div>}
+      </div>
+
+      {/* Right OVR + Delta column */}
+      <div className="wm-player-card__right">
+        <div
+          className="wm-player-card__ovr"
+          style={{
+            color: tier.color,
+            background: tier.bg,
+            borderColor: tier.border,
+          }}
+          title={`${tier.label} (${player.rating} OVR)`}
+        >
+          <span className="wm-player-card__ovr-val">{player.rating}</span>
+          {!compact && <span className="wm-player-card__ovr-label">OVR</span>}
+        </div>
+
+        {typeof delta === 'number' && delta !== 0 && (
+          <span
+            className={`wm-player-card__delta ${
+              delta > 0 ? 'wm-player-card__delta--pos' : 'wm-player-card__delta--neg'
+            }`}
+          >
+            {delta > 0 ? `+${delta}` : delta} OVR
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};

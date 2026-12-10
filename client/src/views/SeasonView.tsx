@@ -1,0 +1,1752 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ChevronRight,
+  FastForward,
+  Flame,
+  Globe,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Swords,
+  Trophy,
+  Tv,
+  X,
+} from 'lucide-react';
+import {
+  CompetitorTeam,
+  GamePhase,
+  LeagueStandingRow,
+  MatchSeries,
+  ROLES,
+  RoomState,
+  SplitState,
+} from '@shared/types';
+import { TeamBadge } from '../components/TeamBadge';
+import { PlayerCard } from '../components/PlayerCard';
+import { RiftMinimap } from '../components/RiftMinimap';
+
+interface SeasonViewProps {
+  room: RoomState;
+  playerId: string;
+  myTeam: CompetitorTeam | null;
+  busy: boolean;
+  onAction: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
+  onReplayMatch: (matchId: string) => void;
+}
+
+const cardStyle: React.CSSProperties = {
+  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
+  border: '1px solid rgba(200, 170, 110, 0.34)',
+  borderRadius: 12,
+  boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+};
+
+const CALENDAR_STAGES: Array<{ id: string; label: string; phases: GamePhase[] }> = [
+  { id: 'draft', label: 'Draft', phases: ['DRAFT'] },
+  { id: 't1', label: 'Transfer', phases: ['PRE_SPRING_TRANSFER'] },
+  { id: 'spring', label: 'Spring', phases: ['SPRING_REGULAR', 'SPRING_PLAYOFFS'] },
+  { id: 'msi', label: 'MSI', phases: ['MSI'] },
+  { id: 't2', label: 'Transfer', phases: ['PRE_SUMMER_TRANSFER'] },
+  { id: 'summer', label: 'Summer', phases: ['SUMMER_REGULAR', 'SUMMER_PLAYOFFS'] },
+  { id: 'worlds', label: 'Worlds', phases: ['WORLDS_GROUPS', 'WORLDS_KNOCKOUT', 'SEASON_SUMMARY'] },
+];
+
+const REGION_BADGE_COLORS: Record<string, string> = {
+  LEC: '#0ac8b9',
+  LCK: '#60a5fa',
+  LPL: '#f87171',
+  LCS: '#facc15',
+  PCS: '#c084fc',
+  VCS: '#fb923c',
+  WILDCARD: '#94a3b8',
+};
+
+function getCalendarIndex(phase: GamePhase): number {
+  const idx = CALENDAR_STAGES.findIndex((s) => s.phases.includes(phase));
+  return idx === -1 ? 0 : idx;
+}
+
+function formatStreak(streak: number): { text: string; color: string } {
+  if (streak > 0) return { text: `W${streak}`, color: '#4ade80' };
+  if (streak < 0) return { text: `L${Math.abs(streak)}`, color: '#f87171' };
+  return { text: '—', color: '#64748b' };
+}
+
+export const SeasonView: React.FC<SeasonViewProps> = ({
+  room,
+  playerId,
+  myTeam,
+  busy,
+  onAction,
+  onReplayMatch,
+}) => {
+  const [inspectTeamId, setInspectTeamId] = useState<string | null>(null);
+  const [selectedRoundIdx, setSelectedRoundIdx] = useState<number>(0);
+
+  const activeSplit: SplitState | null =
+    room.phase === 'SPRING_REGULAR' || room.phase === 'SPRING_PLAYOFFS'
+      ? room.spring
+      : room.phase === 'SUMMER_REGULAR' || room.phase === 'SUMMER_PLAYOFFS'
+        ? room.summer
+        : null;
+
+  // Auto-follow current round when split advances
+  useEffect(() => {
+    if (activeSplit && (room.phase === 'SPRING_REGULAR' || room.phase === 'SUMMER_REGULAR')) {
+      const clamped = Math.max(
+        0,
+        Math.min(activeSplit.currentRound - 1, Math.max(0, activeSplit.schedule.length - 1))
+      );
+      setSelectedRoundIdx(clamped);
+    }
+  }, [activeSplit?.currentRound, room.phase]);
+
+  const inspectTeam = inspectTeamId ? room.teams[inspectTeamId] ?? null : null;
+  const league = room.settings.homeLeague;
+  const currentCalIdx = getCalendarIndex(room.phase);
+
+  // Determine stage completion & toolbar metadata
+  const stageMeta = (() => {
+    switch (room.phase) {
+      case 'SPRING_REGULAR': {
+        const split = room.spring;
+        const allDone = Boolean(
+          split && split.schedule.flat().every((m) => m.status === 'COMPLETED')
+        );
+        const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
+        return {
+          title: `${league} SPRING SPLIT · ROUND ${curRound} / ${split?.totalRounds ?? 7}`,
+          subtitle: 'Single Round Robin (Bo1) · Top 4 teams qualify for Spring Playoffs',
+          canAdvance: allDone,
+          advanceLabel: 'Advance to Spring Playoffs',
+          simRoundLabel: `Sim Round ${curRound}`,
+          simEndLabel: 'Sim to Playoffs',
+          isGoldTheme: false,
+        };
+      }
+      case 'SPRING_PLAYOFFS': {
+        const finalsDone = room.spring?.playoffs.finals?.status === 'COMPLETED';
+        return {
+          title: `${league} SPRING PLAYOFFS · TOP 4 Bo5`,
+          subtitle: 'Top 2 teams qualify for the Mid-Season Invitational (MSI)!',
+          canAdvance: Boolean(finalsDone),
+          advanceLabel: 'Proceed to MSI',
+          simRoundLabel: 'Sim Round',
+          simEndLabel: 'Sim to Finals End',
+          isGoldTheme: false,
+        };
+      }
+      case 'MSI': {
+        const finalsDone = room.msi?.finals?.status === 'COMPLETED';
+        const subStage =
+          room.msi?.finals && room.msi.finals.status !== 'COMPLETED'
+            ? 'GRAND FINALS'
+            : room.msi && room.msi.semifinals.some((m) => m.status !== 'COMPLETED')
+              ? 'SEMIFINALS'
+              : finalsDone
+                ? 'CHAMPION CROWNED'
+                : 'QUARTERFINALS';
+        return {
+          title: `MSI 2026 · ${subStage}`,
+          subtitle: '8-Team International Bo5 Bracket · Top 2 from LEC, LCK, LPL & LCS',
+          canAdvance: Boolean(finalsDone),
+          advanceLabel: 'Proceed to Pre-Summer Transfer',
+          simRoundLabel: 'Sim Round',
+          simEndLabel: 'Sim Rest of MSI',
+          isGoldTheme: false,
+        };
+      }
+      case 'SUMMER_REGULAR': {
+        const split = room.summer;
+        const allDone = Boolean(
+          split && split.schedule.flat().every((m) => m.status === 'COMPLETED')
+        );
+        const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
+        return {
+          title: `${league} SUMMER SPLIT · ROUND ${curRound} / ${split?.totalRounds ?? 7}`,
+          subtitle: 'Single Round Robin (Bo1) · Top 4 qualify for Summer Playoffs & Worlds!',
+          canAdvance: allDone,
+          advanceLabel: 'Advance to Summer Playoffs',
+          simRoundLabel: `Sim Round ${curRound}`,
+          simEndLabel: 'Sim to Playoffs',
+          isGoldTheme: false,
+        };
+      }
+      case 'SUMMER_PLAYOFFS': {
+        const finalsDone = room.summer?.playoffs.finals?.status === 'COMPLETED';
+        return {
+          title: `${league} SUMMER PLAYOFFS · TOP 4 Bo5`,
+          subtitle: 'Crown the Summer Champion & finalize seeding for the World Championship!',
+          canAdvance: Boolean(finalsDone),
+          advanceLabel: 'Proceed to Worlds Groups',
+          simRoundLabel: 'Sim Round',
+          simEndLabel: 'Sim to Finals End',
+          isGoldTheme: false,
+        };
+      }
+      case 'WORLDS_GROUPS': {
+        const w = room.worlds;
+        const allDone = Boolean(
+          w && w.groups.every((g) => g.matches.every((m) => m.status === 'COMPLETED'))
+        );
+        const curRound = w ? Math.min(w.currentGroupRound, 3) : 1;
+        return {
+          title: `WORLD CHAMPIONSHIP · GROUP STAGE (ROUND ${curRound} / 3)`,
+          subtitle: '16 International Teams across Groups A–D · Top 2 per group advance to Knockouts',
+          canAdvance: allDone,
+          advanceLabel: 'Advance to Worlds Knockouts',
+          simRoundLabel: `Sim Group Round ${curRound}`,
+          simEndLabel: 'Sim to Knockouts',
+          isGoldTheme: true,
+        };
+      }
+      case 'WORLDS_KNOCKOUT': {
+        const w = room.worlds;
+        const finalsDone = w?.finals?.status === 'COMPLETED';
+        const subStage = finalsDone
+          ? 'WORLD CHAMPION CROWNED'
+          : w?.finals
+            ? 'GRAND FINALS'
+            : w && w.semifinals.length > 0 && w.semifinals.some((m) => m.status !== 'COMPLETED')
+              ? 'SEMIFINALS'
+              : 'QUARTERFINALS';
+        return {
+          title: `WORLD CHAMPIONSHIP · ${subStage}`,
+          subtitle: '8-Team Bo5 Single-Elimination Bracket for the Summoner’s Cup',
+          canAdvance: Boolean(finalsDone),
+          advanceLabel: 'View Season Recap & Awards',
+          simRoundLabel: 'Sim Round',
+          simEndLabel: 'Sim to Worlds Finals End',
+          isGoldTheme: true,
+        };
+      }
+      default:
+        return {
+          title: 'SEASON IN PROGRESS',
+          subtitle: '',
+          canAdvance: false,
+          advanceLabel: 'Advance',
+          simRoundLabel: 'Sim Round',
+          simEndLabel: 'Sim All',
+          isGoldTheme: false,
+        };
+    }
+  })();
+
+  const handlePlayMatch = (matchId: string, watchLive: boolean) => {
+    void onAction('match:play', { code: room.code, playerId, matchId, watchLive });
+  };
+
+  const handleSimRound = () => {
+    void onAction('match:simRound', { code: room.code, playerId });
+  };
+
+  const handleSimToEnd = () => {
+    void onAction('match:simToEnd', { code: room.code, playerId });
+  };
+
+  const handleAdvance = () => {
+    void onAction('phase:advance', { code: room.code, playerId });
+  };
+
+  // Reusable Match Card for Regular Season & Groups
+  const renderMatchCard = (match: MatchSeries, compact = false) => {
+    const teamA = room.teams[match.teamAId];
+    const teamB = room.teams[match.teamBId];
+    if (!teamA || !teamB) return null;
+
+    const isFriendH2H = teamA.isHuman && teamB.isHuman;
+    const involvesMe = myTeam && (teamA.id === myTeam.id || teamB.id === myTeam.id);
+    const isCompleted = match.status === 'COMPLETED';
+    const isLive = match.status === 'LIVE';
+    const probA = Math.round(match.teamAWinProb * 100);
+    const probB = 100 - probA;
+
+    return (
+      <div
+        key={match.id}
+        className="hex-card"
+        style={{
+          ...cardStyle,
+          padding: compact ? '10px 12px' : '14px 16px',
+          borderColor: isFriendH2H
+            ? 'rgba(250, 204, 21, 0.72)'
+            : involvesMe
+              ? 'rgba(10, 200, 185, 0.55)'
+              : 'rgba(200, 170, 110, 0.25)',
+          background: isFriendH2H
+            ? 'linear-gradient(145deg, rgba(250, 204, 21, 0.11) 0%, rgba(10, 18, 34, 0.97) 65%)'
+            : cardStyle.background,
+        }}
+      >
+        {/* Top Meta Strip */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            marginBottom: compact ? 8 : 10,
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: '0.09em',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ color: '#94a3b8' }}>
+              {match.label} · Bo{match.bestOf}
+            </span>
+            {isFriendH2H && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: 'rgba(250, 204, 21, 0.2)',
+                  border: '1px solid rgba(250, 204, 21, 0.65)',
+                  color: '#fde047',
+                }}
+              >
+                <Flame size={10} /> FRIEND H2H
+              </span>
+            )}
+          </div>
+
+          <span
+            style={{
+              color: isLive ? '#f87171' : isCompleted ? '#4ade80' : '#0ac8b9',
+            }}
+          >
+            {isLive ? '● LIVE' : isCompleted ? 'FINAL' : 'UPCOMING'}
+          </span>
+        </div>
+
+        {/* Teams & Score Row */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr auto 1fr',
+            alignItems: 'center',
+            gap: 10,
+            marginBottom: compact ? 8 : 10,
+          }}
+        >
+          {/* Team A */}
+          <button
+            type="button"
+            onClick={() => setInspectTeamId(teamA.id)}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              minWidth: 0,
+              textAlign: 'left',
+              opacity: isCompleted && match.winnerId !== teamA.id ? 0.58 : 1,
+            }}
+          >
+            <TeamBadge logo={teamA.logo} tag={teamA.tag} size={compact ? 26 : 34} />
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontSize: compact ? 12 : 14,
+                  color: match.winnerId === teamA.id ? '#facc15' : '#f0e6d2',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {compact ? teamA.tag : teamA.name}
+              </div>
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                {match.teamAOvr} OVR{teamA.isHuman ? ` · ${teamA.ownerName || 'Human'}` : ''}
+              </div>
+            </div>
+          </button>
+
+          {/* Center Score / VS */}
+          <div style={{ textAlign: 'center', minWidth: 54 }}>
+            {isCompleted ? (
+              <div
+                style={{
+                  fontFamily: "'Bebas Neue', sans-serif",
+                  fontSize: compact ? 22 : 26,
+                  lineHeight: 1,
+                  letterSpacing: '0.08em',
+                  color: '#f0e6d2',
+                }}
+              >
+                <span style={{ color: match.winnerId === teamA.id ? '#4ade80' : '#94a3b8' }}>
+                  {match.scoreA}
+                </span>
+                <span style={{ color: '#475569', margin: '0 4px' }}>-</span>
+                <span style={{ color: match.winnerId === teamB.id ? '#4ade80' : '#94a3b8' }}>
+                  {match.scoreB}
+                </span>
+              </div>
+            ) : (
+              <div
+                style={{
+                  fontFamily: "'Bebas Neue', sans-serif",
+                  fontSize: compact ? 18 : 20,
+                  color: '#c8aa6e',
+                  letterSpacing: '0.1em',
+                }}
+              >
+                VS
+              </div>
+            )}
+          </div>
+
+          {/* Team B */}
+          <button
+            type="button"
+            onClick={() => setInspectTeamId(teamB.id)}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: 8,
+              minWidth: 0,
+              textAlign: 'right',
+              opacity: isCompleted && match.winnerId !== teamB.id ? 0.58 : 1,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontSize: compact ? 12 : 14,
+                  color: match.winnerId === teamB.id ? '#facc15' : '#f0e6d2',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {compact ? teamB.tag : teamB.name}
+              </div>
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                {match.teamBOvr} OVR{teamB.isHuman ? ` · ${teamB.ownerName || 'Human'}` : ''}
+              </div>
+            </div>
+            <TeamBadge logo={teamB.logo} tag={teamB.tag} size={compact ? 26 : 34} />
+          </button>
+        </div>
+
+        {/* Win Probability Bar */}
+        {!compact && !isCompleted && (
+          <div style={{ marginBottom: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: 10,
+                color: '#94a3b8',
+                marginBottom: 3,
+              }}
+            >
+              <span>{probA}% win odds</span>
+              <span>{probB}% win odds</span>
+            </div>
+            <div
+              style={{
+                height: 5,
+                borderRadius: 999,
+                overflow: 'hidden',
+                display: 'flex',
+                background: 'rgba(148, 163, 184, 0.2)',
+              }}
+            >
+              <div style={{ width: `${probA}%`, background: '#0ac8b9' }} />
+              <div style={{ width: `${probB}%`, background: '#c8aa6e' }} />
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          {isCompleted && match.mvpPlayer ? (
+            <span style={{ fontSize: 11, color: '#c8aa6e', fontWeight: 600 }}>
+              ★ MVP: {match.mvpPlayer.ign} ({match.mvpPlayer.rating})
+            </span>
+          ) : (
+            <span />
+          )}
+
+          <div style={{ display: 'flex', gap: 6 }}>
+            {match.status === 'PENDING' && (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handlePlayMatch(match.id, true)}
+                  style={{
+                    padding: compact ? '5px 9px' : '6px 12px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(10, 200, 185, 0.65)',
+                    background: 'rgba(10, 200, 185, 0.16)',
+                    color: '#5eead4',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <Tv size={12} />
+                  Watch Live
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handlePlayMatch(match.id, false)}
+                  style={{
+                    padding: compact ? '5px 8px' : '6px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(200, 170, 110, 0.4)',
+                    background: 'rgba(200, 170, 110, 0.12)',
+                    color: '#e6cb8e',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <FastForward size={11} />
+                  Quick Sim
+                </button>
+              </>
+            )}
+
+            {isCompleted && (
+              <button
+                type="button"
+                onClick={() => onReplayMatch(match.id)}
+                style={{
+                  padding: compact ? '5px 9px' : '6px 12px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(200, 170, 110, 0.45)',
+                  background: 'rgba(200, 170, 110, 0.12)',
+                  color: '#f5dfa4',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <RotateCcw size={11} />
+                Replay
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Reusable Bo5 Bracket Card for Playoffs / MSI / Worlds Knockouts
+  const renderBracketCard = (
+    match: MatchSeries | null,
+    placeholderLabel: string,
+    goldAccent = false,
+    showRegions = false
+  ) => {
+    if (!match) {
+      return (
+        <div
+          style={{
+            padding: '18px 16px',
+            borderRadius: 12,
+            border: `1px dashed ${goldAccent ? 'rgba(250, 204, 21, 0.35)' : 'rgba(148, 163, 184, 0.28)'}`,
+            background: 'rgba(8, 15, 28, 0.5)',
+            color: '#64748b',
+            textAlign: 'center',
+            minHeight: 124,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: 4,
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', color: '#94a3b8' }}>
+            {placeholderLabel}
+          </div>
+          <div style={{ fontSize: 12 }}>Awaiting previous round winners...</div>
+        </div>
+      );
+    }
+
+    const teamA = room.teams[match.teamAId];
+    const teamB = room.teams[match.teamBId];
+    if (!teamA || !teamB) return null;
+
+    const isFriendH2H = teamA.isHuman && teamB.isHuman;
+    const isCompleted = match.status === 'COMPLETED';
+    const isFinals = match.label.toLowerCase().includes('final') && !match.label.toLowerCase().includes('semi') && !match.label.toLowerCase().includes('quarter');
+
+    const renderTeamRow = (team: CompetitorTeam, ovr: number, score: number) => {
+      const won = isCompleted && match.winnerId === team.id;
+      const lost = isCompleted && match.winnerId !== team.id;
+      const isMine = myTeam && team.id === myTeam.id;
+      const regColor = REGION_BADGE_COLORS[team.region] ?? '#94a3b8';
+
+      return (
+        <div
+          onClick={() => setInspectTeamId(team.id)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '8px 10px',
+            borderRadius: 8,
+            cursor: 'pointer',
+            background: won
+              ? goldAccent
+                ? 'rgba(250, 204, 21, 0.16)'
+                : 'rgba(16, 185, 129, 0.14)'
+              : 'rgba(6, 13, 24, 0.8)',
+            border: won
+              ? `1px solid ${goldAccent ? 'rgba(250, 204, 21, 0.65)' : 'rgba(52, 211, 153, 0.5)'}`
+              : isMine
+                ? '1px solid rgba(10, 200, 185, 0.5)'
+                : '1px solid rgba(148, 163, 184, 0.16)',
+            opacity: lost ? 0.55 : 1,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+            <TeamBadge logo={team.logo} tag={team.tag} size={28} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <span
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 13,
+                    color: won ? '#fef08a' : '#f0e6d2',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {team.name}
+                </span>
+                {showRegions && (
+                  <span
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 800,
+                      color: regColor,
+                      background: `${regColor}22`,
+                      padding: '1px 5px',
+                      borderRadius: 4,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {team.region}
+                  </span>
+                )}
+                {isMine && (
+                  <span
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 800,
+                      color: '#04121e',
+                      background: '#0ac8b9',
+                      padding: '1px 4px',
+                      borderRadius: 3,
+                    }}
+                  >
+                    YOU
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                {ovr} OVR{team.isHuman ? ` · ${team.ownerName || 'Human'}` : ''}
+              </div>
+            </div>
+          </div>
+
+          <span
+            style={{
+              fontFamily: "'Bebas Neue', sans-serif",
+              fontSize: 24,
+              lineHeight: 1,
+              color: won ? '#4ade80' : isCompleted ? '#94a3b8' : '#475569',
+              minWidth: 20,
+              textAlign: 'right',
+            }}
+          >
+            {isCompleted ? score : '-'}
+          </span>
+        </div>
+      );
+    };
+
+    return (
+      <div
+        className="hex-card"
+        style={{
+          ...cardStyle,
+          padding: 14,
+          borderColor:
+            isFinals || goldAccent
+              ? 'rgba(250, 204, 21, 0.58)'
+              : isFriendH2H
+                ? 'rgba(250, 204, 21, 0.65)'
+                : 'rgba(200, 170, 110, 0.35)',
+          boxShadow: isFinals
+            ? '0 0 28px rgba(250, 204, 21, 0.2)'
+            : cardStyle.boxShadow,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 8,
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: '0.1em',
+          }}
+        >
+          <span style={{ color: isFinals || goldAccent ? '#facc15' : '#c8aa6e' }}>
+            {match.label.toUpperCase()} · Bo{match.bestOf}
+          </span>
+          {isFriendH2H && (
+            <span
+              style={{
+                padding: '1px 6px',
+                borderRadius: 999,
+                background: 'rgba(250, 204, 21, 0.2)',
+                color: '#fde047',
+              }}
+            >
+              FRIEND H2H
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+          {renderTeamRow(teamA, match.teamAOvr, match.scoreA)}
+          {renderTeamRow(teamB, match.teamBOvr, match.scoreB)}
+        </div>
+
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+          {match.status === 'PENDING' && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handlePlayMatch(match.id, true)}
+                style={{
+                  flex: 1,
+                  padding: '7px 10px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(10, 200, 185, 0.65)',
+                  background: 'rgba(10, 200, 185, 0.16)',
+                  color: '#5eead4',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                }}
+              >
+                <Tv size={12} />
+                Watch Live Bo5
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handlePlayMatch(match.id, false)}
+                style={{
+                  padding: '7px 10px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(200, 170, 110, 0.45)',
+                  background: 'rgba(200, 170, 110, 0.14)',
+                  color: '#e6cb8e',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Quick Sim
+              </button>
+            </>
+          )}
+          {isCompleted && (
+            <button
+              type="button"
+              onClick={() => onReplayMatch(match.id)}
+              style={{
+                width: '100%',
+                padding: '6px 10px',
+                borderRadius: 6,
+                border: '1px solid rgba(200, 170, 110, 0.45)',
+                background: 'rgba(200, 170, 110, 0.12)',
+                color: '#f5dfa4',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <RotateCcw size={11} />
+              Replay Series{match.mvpPlayer ? ` (MVP: ${match.mvpPlayer.ign})` : ''}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // Reusable Standings Table
+  const renderStandingsTable = (
+    rows: LeagueStandingRow[],
+    cutoffRank: number,
+    cutoffLabel: string,
+    showRegion = false
+  ) => (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid rgba(200, 170, 110, 0.25)', color: '#94a3b8', fontSize: 10, letterSpacing: '0.1em' }}>
+            <th style={{ padding: '8px 8px', textAlign: 'center', width: 32 }}>#</th>
+            <th style={{ padding: '8px 8px', textAlign: 'left' }}>TEAM</th>
+            <th style={{ padding: '8px 8px', textAlign: 'center' }}>W-L</th>
+            <th style={{ padding: '8px 8px', textAlign: 'center' }}>OVR</th>
+            {!showRegion && <th style={{ padding: '8px 8px', textAlign: 'center' }}>STRK</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, idx) => {
+            const rank = idx + 1;
+            const team = room.teams[row.teamId];
+            if (!team) return null;
+            const isMine = myTeam && team.id === myTeam.id;
+            const qualifies = rank <= cutoffRank;
+            const streak = formatStreak(row.streak);
+            const regColor = REGION_BADGE_COLORS[team.region] ?? '#94a3b8';
+
+            return (
+              <React.Fragment key={row.teamId}>
+                <tr
+                  onClick={() => setInspectTeamId(team.id)}
+                  title="Click to inspect full 5-player roster & minimap"
+                  style={{
+                    cursor: 'pointer',
+                    background: isMine
+                      ? 'rgba(10, 200, 185, 0.14)'
+                      : team.isHuman
+                        ? 'rgba(200, 170, 110, 0.08)'
+                        : idx % 2 === 0
+                          ? 'rgba(6, 13, 24, 0.45)'
+                          : 'transparent',
+                    borderLeft: qualifies
+                      ? '3px solid #22c55e'
+                      : '3px solid transparent',
+                    borderBottom: '1px solid rgba(148, 163, 184, 0.1)',
+                  }}
+                >
+                  <td
+                    style={{
+                      padding: '10px 8px',
+                      textAlign: 'center',
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 18,
+                      color: qualifies ? '#4ade80' : '#64748b',
+                    }}
+                  >
+                    {rank}
+                  </td>
+                  <td style={{ padding: '10px 8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                      <TeamBadge logo={team.logo} tag={team.tag} size={28} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, color: '#f0e6d2' }}>{team.name}</span>
+                          {showRegion && (
+                            <span
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 800,
+                                color: regColor,
+                                background: `${regColor}22`,
+                                padding: '1px 5px',
+                                borderRadius: 4,
+                              }}
+                            >
+                              {team.region}
+                            </span>
+                          )}
+                          {isMine ? (
+                            <span
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 900,
+                                color: '#04121e',
+                                background: '#0ac8b9',
+                                padding: '1px 5px',
+                                borderRadius: 4,
+                              }}
+                            >
+                              YOU
+                            </span>
+                          ) : team.isHuman ? (
+                            <span
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 800,
+                                color: '#09111f',
+                                background: '#c8aa6e',
+                                padding: '1px 5px',
+                                borderRadius: 4,
+                              }}
+                            >
+                              HUMAN
+                            </span>
+                          ) : null}
+                        </div>
+                        {team.isHuman && team.ownerName && (
+                          <div style={{ fontSize: 10, color: '#94a3b8' }}>{team.ownerName}</div>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td
+                    style={{
+                      padding: '10px 8px',
+                      textAlign: 'center',
+                      fontWeight: 800,
+                      color: '#f0e6d2',
+                    }}
+                  >
+                    {row.wins}-{row.losses}
+                  </td>
+                  <td
+                    style={{
+                      padding: '10px 8px',
+                      textAlign: 'center',
+                      fontFamily: "'Bebas Neue', sans-serif",
+                      fontSize: 17,
+                      color: '#38bdf8',
+                    }}
+                  >
+                    {team.rating.totalOvr}
+                  </td>
+                  {!showRegion && (
+                    <td
+                      style={{
+                        padding: '10px 8px',
+                        textAlign: 'center',
+                        fontWeight: 700,
+                        fontSize: 12,
+                        color: streak.color,
+                      }}
+                    >
+                      {streak.text}
+                    </td>
+                  )}
+                </tr>
+
+                {rank === cutoffRank && idx < rows.length - 1 && (
+                  <tr>
+                    <td
+                      colSpan={showRegion ? 4 : 5}
+                      style={{
+                        padding: '4px 10px',
+                        background: 'rgba(34, 197, 94, 0.1)',
+                        borderTop: '1px dashed rgba(34, 197, 94, 0.65)',
+                        borderBottom: '1px dashed rgba(34, 197, 94, 0.65)',
+                        color: '#4ade80',
+                        fontSize: 10,
+                        fontWeight: 800,
+                        letterSpacing: '0.12em',
+                        textAlign: 'center',
+                      }}
+                    >
+                      ▲ {cutoffLabel}
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  return (
+    <div style={{ maxWidth: 1340, margin: '0 auto', padding: '16px 20px 64px' }}>
+      {/* Top Season Calendar Progress Bar */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 6,
+          overflowX: 'auto',
+          padding: '10px 14px',
+          marginBottom: 18,
+          borderRadius: 10,
+          background: 'rgba(8, 15, 28, 0.88)',
+          border: '1px solid rgba(200, 170, 110, 0.28)',
+        }}
+      >
+        {CALENDAR_STAGES.map((stage, idx) => {
+          const isCompleted = idx < currentCalIdx;
+          const isCurrent = idx === currentCalIdx;
+          return (
+            <React.Fragment key={stage.id}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '5px 12px',
+                  borderRadius: 999,
+                  whiteSpace: 'nowrap',
+                  fontSize: 12,
+                  fontWeight: isCurrent ? 800 : 600,
+                  background: isCurrent
+                    ? stageMeta.isGoldTheme
+                      ? 'rgba(250, 204, 21, 0.2)'
+                      : 'rgba(10, 200, 185, 0.2)'
+                    : isCompleted
+                      ? 'rgba(34, 197, 94, 0.12)'
+                      : 'transparent',
+                  border: isCurrent
+                    ? `1px solid ${stageMeta.isGoldTheme ? '#facc15' : '#0ac8b9'}`
+                    : isCompleted
+                      ? '1px solid rgba(34, 197, 94, 0.35)'
+                      : '1px solid rgba(148, 163, 184, 0.15)',
+                  color: isCurrent
+                    ? stageMeta.isGoldTheme
+                      ? '#fef08a'
+                      : '#5eead4'
+                    : isCompleted
+                      ? '#86efac'
+                      : '#64748b',
+                }}
+              >
+                <span>{isCompleted ? '✓' : `${idx + 1}.`}</span>
+                <span>{stage.label}</span>
+              </div>
+              {idx < CALENDAR_STAGES.length - 1 && (
+                <ChevronRight size={14} color="#475569" style={{ flexShrink: 0 }} />
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      {/* Stage Action Toolbar */}
+      <div
+        className="hex-card"
+        style={{
+          ...cardStyle,
+          padding: '16px 22px',
+          marginBottom: 22,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 14,
+          borderColor: stageMeta.isGoldTheme
+            ? 'rgba(250, 204, 21, 0.6)'
+            : 'rgba(200, 170, 110, 0.45)',
+          background: stageMeta.isGoldTheme
+            ? 'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(250, 204, 21, 0.14) 55%, rgba(16, 27, 46, 0.96) 100%)'
+            : 'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(10, 200, 185, 0.12) 55%, rgba(16, 27, 46, 0.96) 100%)',
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {stageMeta.isGoldTheme ? (
+              <Trophy size={20} color="#facc15" />
+            ) : room.phase === 'MSI' ? (
+              <Globe size={20} color="#0ac8b9" />
+            ) : (
+              <Swords size={20} color="#c8aa6e" />
+            )}
+            <h1
+              style={{
+                margin: 0,
+                fontFamily: "'Cinzel', serif",
+                fontSize: 'clamp(17px, 2.2vw, 23px)',
+                fontWeight: 800,
+                letterSpacing: '0.07em',
+                color: stageMeta.isGoldTheme ? '#fef08a' : '#f0e6d2',
+              }}
+            >
+              {stageMeta.title}
+            </h1>
+          </div>
+          <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>{stageMeta.subtitle}</div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {stageMeta.canAdvance ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleAdvance}
+              style={{
+                padding: '11px 22px',
+                borderRadius: 8,
+                border: '1.5px solid #fef08a',
+                background: 'linear-gradient(135deg, #facc15 0%, #c8aa6e 60%, #9b7939 100%)',
+                color: '#09111f',
+                fontWeight: 900,
+                fontSize: 13,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                cursor: busy ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                boxShadow: '0 0 26px rgba(250, 204, 21, 0.38)',
+              }}
+            >
+              <Sparkles size={16} />
+              {stageMeta.advanceLabel}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleSimRound}
+                style={{
+                  padding: '10px 18px',
+                  borderRadius: 8,
+                  border: '1px solid #38bdf8',
+                  background: 'linear-gradient(135deg, #0ac8b9 0%, #0284c7 100%)',
+                  color: '#04121e',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 7,
+                }}
+              >
+                <Play size={15} />
+                {stageMeta.simRoundLabel}
+              </button>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleSimToEnd}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(200, 170, 110, 0.5)',
+                  background: 'rgba(200, 170, 110, 0.14)',
+                  color: '#f5dfa4',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  letterSpacing: '0.05em',
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 7,
+                }}
+              >
+                <FastForward size={15} />
+                {stageMeta.simEndLabel}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* VIEW 1: REGULAR SEASON (SPRING_REGULAR / SUMMER_REGULAR)          */}
+      {/* ================================================================= */}
+      {(room.phase === 'SPRING_REGULAR' || room.phase === 'SUMMER_REGULAR') && activeSplit && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(320px, 1.05fr) minmax(0, 1.25fr)',
+            gap: 22,
+            alignItems: 'start',
+          }}
+        >
+          {/* Left: 8-Team League Standings */}
+          <div className="hex-card" style={{ ...cardStyle, padding: 18 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 12,
+              }}
+            >
+              <h2
+                style={{
+                  margin: 0,
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 16,
+                  color: '#f0e6d2',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                {league} STANDINGS
+              </h2>
+              <span style={{ fontSize: 11, color: '#94a3b8' }}>Click any team to inspect roster</span>
+            </div>
+
+            {renderStandingsTable(activeSplit.standings, 4, 'TOP 4 QUALIFY FOR PLAYOFFS', false)}
+          </div>
+
+          {/* Right: Round Tabs & 4 Matchups */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {activeSplit.schedule.map((roundMatches, idx) => {
+                const isSelected = idx === selectedRoundIdx;
+                const roundDone = roundMatches.every((m) => m.status === 'COMPLETED');
+                return (
+                  <button
+                    key={`round-${idx}`}
+                    type="button"
+                    onClick={() => setSelectedRoundIdx(idx)}
+                    style={{
+                      padding: '7px 13px',
+                      borderRadius: 8,
+                      border: isSelected
+                        ? '1px solid #0ac8b9'
+                        : roundDone
+                          ? '1px solid rgba(34, 197, 94, 0.35)'
+                          : '1px solid rgba(200, 170, 110, 0.25)',
+                      background: isSelected
+                        ? 'rgba(10, 200, 185, 0.2)'
+                        : 'rgba(11, 20, 36, 0.85)',
+                      color: isSelected ? '#5eead4' : roundDone ? '#86efac' : '#cbd5e1',
+                      fontWeight: 800,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    R{idx + 1} {roundDone ? '✓' : ''}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {(activeSplit.schedule[selectedRoundIdx] ?? []).map((match) => renderMatchCard(match))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* VIEW 2: DOMESTIC PLAYOFFS (SPRING_PLAYOFFS / SUMMER_PLAYOFFS)     */}
+      {/* ================================================================= */}
+      {(room.phase === 'SPRING_PLAYOFFS' || room.phase === 'SUMMER_PLAYOFFS') && activeSplit && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+          {/* Champion & Qualification Banner */}
+          {activeSplit.playoffs.championId && room.teams[activeSplit.playoffs.championId] && (
+            <div
+              className="hex-card"
+              style={{
+                ...cardStyle,
+                padding: '18px 24px',
+                borderColor: '#facc15',
+                background:
+                  'linear-gradient(90deg, rgba(250, 204, 21, 0.16) 0%, rgba(16, 27, 46, 0.96) 60%)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <Trophy size={32} color="#facc15" />
+                <TeamBadge
+                  logo={room.teams[activeSplit.playoffs.championId].logo}
+                  tag={room.teams[activeSplit.playoffs.championId].tag}
+                  size={48}
+                />
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#facc15', letterSpacing: '0.14em' }}>
+                    {league} {activeSplit.name} CHAMPION
+                  </div>
+                  <div style={{ fontFamily: "'Cinzel', serif", fontSize: 22, fontWeight: 800, color: '#f0e6d2' }}>
+                    {room.teams[activeSplit.playoffs.championId].name}
+                  </div>
+                </div>
+              </div>
+
+              {activeSplit.playoffs.qualifiedIds.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#5eead4' }}>
+                    {activeSplit.name === 'SPRING' ? 'MSI QUALIFIED:' : 'WORLDS QUALIFIED:'}
+                  </span>
+                  {activeSplit.playoffs.qualifiedIds.map((qid) => {
+                    const qt = room.teams[qid];
+                    if (!qt) return null;
+                    return (
+                      <span
+                        key={qid}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          background: 'rgba(10, 200, 185, 0.15)',
+                          border: '1px solid rgba(10, 200, 185, 0.45)',
+                          color: '#f0e6d2',
+                          fontSize: 12,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <TeamBadge logo={qt.logo} tag={qt.tag} size={18} />
+                        {qt.tag}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4-Team Bo5 Bracket Grid */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gap: 28,
+              alignItems: 'center',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#c8aa6e', letterSpacing: '0.1em' }}>
+                SEMIFINALS (Bo5)
+              </div>
+              {renderBracketCard(activeSplit.playoffs.semifinal1, 'SEMIFINAL 1 (#1 vs #4)')}
+              {renderBracketCard(activeSplit.playoffs.semifinal2, 'SEMIFINAL 2 (#2 vs #3)')}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#facc15', letterSpacing: '0.1em' }}>
+                GRAND FINALS (Bo5)
+              </div>
+              {renderBracketCard(activeSplit.playoffs.finals, `${league} ${activeSplit.name} GRAND FINALS`, true)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* VIEW 3: MSI (8-TEAM INTERNATIONAL Bo5 BRACKET)                    */}
+      {/* ================================================================= */}
+      {room.phase === 'MSI' && room.msi && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+          {room.msi.championId && room.teams[room.msi.championId] && (
+            <div
+              className="hex-card"
+              style={{
+                ...cardStyle,
+                padding: '18px 24px',
+                borderColor: '#0ac8b9',
+                background:
+                  'linear-gradient(90deg, rgba(10, 200, 185, 0.18) 0%, rgba(16, 27, 46, 0.96) 65%)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+              }}
+            >
+              <Trophy size={32} color="#5eead4" />
+              <TeamBadge
+                logo={room.teams[room.msi.championId].logo}
+                tag={room.teams[room.msi.championId].tag}
+                size={48}
+              />
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#5eead4', letterSpacing: '0.14em' }}>
+                  MID-SEASON INVITATIONAL CHAMPION
+                </div>
+                <div style={{ fontFamily: "'Cinzel', serif", fontSize: 22, fontWeight: 800, color: '#f0e6d2' }}>
+                  {room.teams[room.msi.championId].name} ({room.teams[room.msi.championId].region})
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: 22,
+              alignItems: 'center',
+            }}
+          >
+            {/* Quarterfinals */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#0ac8b9', letterSpacing: '0.1em' }}>
+                QUARTERFINALS (Bo5)
+              </div>
+              {[0, 1, 2, 3].map((i) => (
+                <React.Fragment key={`msi-qf-${i}`}>
+                  {renderBracketCard(room.msi!.quarterfinals[i] ?? null, `MSI QF ${i + 1}`, false, true)}
+                </React.Fragment>
+              ))}
+            </div>
+
+            {/* Semifinals */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#c8aa6e', letterSpacing: '0.1em' }}>
+                SEMIFINALS (Bo5)
+              </div>
+              {[0, 1].map((i) => (
+                <React.Fragment key={`msi-sf-${i}`}>
+                  {renderBracketCard(room.msi!.semifinals[i] ?? null, `MSI SEMIFINAL ${i + 1}`, false, true)}
+                </React.Fragment>
+              ))}
+            </div>
+
+            {/* Finals */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#facc15', letterSpacing: '0.1em' }}>
+                MSI GRAND FINALS (Bo5)
+              </div>
+              {renderBracketCard(room.msi.finals, 'MSI GRAND FINALS', true, true)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* VIEW 4: WORLDS GROUPS (2x2 GRID OF GROUPS A, B, C, D)             */}
+      {/* ================================================================= */}
+      {room.phase === 'WORLDS_GROUPS' && room.worlds && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))',
+            gap: 20,
+          }}
+        >
+          {room.worlds.groups.map((group) => (
+            <div
+              key={group.name}
+              className="hex-card"
+              style={{
+                ...cardStyle,
+                padding: 18,
+                borderColor: 'rgba(250, 204, 21, 0.36)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 12,
+                }}
+              >
+                <h2
+                  style={{
+                    margin: 0,
+                    fontFamily: "'Cinzel', serif",
+                    fontSize: 18,
+                    color: '#facc15',
+                    letterSpacing: '0.08em',
+                  }}
+                >
+                  GROUP {group.name}
+                </h2>
+                <span style={{ fontSize: 11, color: '#4ade80', fontWeight: 700 }}>
+                  Top 2 Advance to Knockouts
+                </span>
+              </div>
+
+              {renderStandingsTable(group.standings, 2, 'TOP 2 ADVANCE TO KNOCKOUTS', true)}
+
+              <div style={{ marginTop: 14 }}>
+                <div
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 800,
+                    letterSpacing: '0.12em',
+                    color: '#94a3b8',
+                    marginBottom: 8,
+                  }}
+                >
+                  GROUP {group.name} MATCHES (Bo1)
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {group.matches.map((m) => renderMatchCard(m, true))}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* VIEW 5: WORLDS KNOCKOUTS (8-TEAM GOLD HEXTECH BRACKET)            */}
+      {/* ================================================================= */}
+      {room.phase === 'WORLDS_KNOCKOUT' && room.worlds && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+          {room.worlds.championId && room.teams[room.worlds.championId] && (
+            <div
+              className="hex-card"
+              style={{
+                ...cardStyle,
+                padding: '22px 26px',
+                border: '2px solid #facc15',
+                background:
+                  'radial-gradient(ellipse at center, rgba(250, 204, 21, 0.22) 0%, rgba(16, 27, 46, 0.97) 68%)',
+                boxShadow: '0 0 36px rgba(250, 204, 21, 0.25)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                <Trophy size={40} color="#facc15" />
+                <TeamBadge
+                  logo={room.teams[room.worlds.championId].logo}
+                  tag={room.teams[room.worlds.championId].tag}
+                  size={56}
+                />
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 900, color: '#facc15', letterSpacing: '0.16em' }}>
+                    WORLD CHAMPIONS
+                  </div>
+                  <div style={{ fontFamily: "'Cinzel', serif", fontSize: 26, fontWeight: 900, color: '#fffbeb' }}>
+                    {room.teams[room.worlds.championId].name} ({room.teams[room.worlds.championId].region})
+                  </div>
+                </div>
+              </div>
+
+              {room.worlds.worldsMvp && (
+                <div
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: 10,
+                    background: 'rgba(6, 13, 24, 0.8)',
+                    border: '1px solid rgba(250, 204, 21, 0.5)',
+                    fontSize: 13,
+                    color: '#fef08a',
+                  }}
+                >
+                  ★ Finals MVP: <strong>{room.worlds.worldsMvp.player.ign}</strong> (
+                  {room.worlds.worldsMvp.player.rating} OVR · {room.worlds.worldsMvp.teamName})
+                </div>
+              )}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: 22,
+              alignItems: 'center',
+            }}
+          >
+            {/* Quarterfinals */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 800, color: '#c8aa6e', letterSpacing: '0.12em' }}>
+                QUARTERFINALS (Bo5)
+              </div>
+              {[0, 1, 2, 3].map((i) => (
+                <React.Fragment key={`w-qf-${i}`}>
+                  {renderBracketCard(room.worlds!.quarterfinals[i] ?? null, `WORLDS QF ${i + 1}`, true, true)}
+                </React.Fragment>
+              ))}
+            </div>
+
+            {/* Semifinals */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 800, color: '#f5dfa4', letterSpacing: '0.12em' }}>
+                SEMIFINALS (Bo5)
+              </div>
+              {[0, 1].map((i) => (
+                <React.Fragment key={`w-sf-${i}`}>
+                  {renderBracketCard(room.worlds!.semifinals[i] ?? null, `WORLDS SEMIFINAL ${i + 1}`, true, true)}
+                </React.Fragment>
+              ))}
+            </div>
+
+            {/* Worlds Grand Finals */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 14, fontWeight: 900, color: '#facc15', letterSpacing: '0.14em' }}>
+                ★ WORLDS GRAND FINALS (Bo5)
+              </div>
+              {renderBracketCard(room.worlds.finals, 'WORLDS GRAND FINALS', true, true)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* ROSTER INSPECTOR MODAL                                            */}
+      {/* ================================================================= */}
+      {inspectTeam && (
+        <div
+          onClick={() => setInspectTeamId(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 95,
+            background: 'rgba(3, 8, 18, 0.8)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <div
+            className="hex-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              ...cardStyle,
+              width: '100%',
+              maxWidth: 860,
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: 24,
+              borderColor: 'rgba(200, 170, 110, 0.6)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginBottom: 18,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <TeamBadge logo={inspectTeam.logo} tag={inspectTeam.tag} size={50} />
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <h2
+                      style={{
+                        margin: 0,
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 20,
+                        color: '#f0e6d2',
+                      }}
+                    >
+                      {inspectTeam.name} [{inspectTeam.tag}]
+                    </h2>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: REGION_BADGE_COLORS[inspectTeam.region] ?? '#cbd5e1',
+                        background: 'rgba(148, 163, 184, 0.14)',
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                      }}
+                    >
+                      {inspectTeam.region}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
+                    {inspectTeam.isHuman ? `Manager: ${inspectTeam.ownerName || 'Human'} · ` : 'AI Roster · '}
+                    Total OVR: <strong style={{ color: '#facc15' }}>{inspectTeam.rating.totalOvr}</strong>{' '}
+                    (Base {inspectTeam.rating.baseAvg.toFixed(1)} + Synergy +
+                    {inspectTeam.rating.synergyBonus.toFixed(1)})
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInspectTeamId(null)}
+                style={{
+                  background: 'rgba(148, 163, 184, 0.14)',
+                  border: '1px solid rgba(148, 163, 184, 0.3)',
+                  borderRadius: 8,
+                  padding: 7,
+                  color: '#cbd5e1',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {inspectTeam.rating.synergyNotes.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+                {inspectTeam.rating.synergyNotes.map((note, idx) => (
+                  <span
+                    key={`${note}-${idx}`}
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(10, 200, 185, 0.14)',
+                      border: '1px solid rgba(10, 200, 185, 0.38)',
+                      color: '#5eead4',
+                    }}
+                  >
+                    ✦ {note}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+                gap: 18,
+                alignItems: 'start',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {ROLES.map((role) => {
+                  const p = inspectTeam.roster[role];
+                  if (!p) return null;
+                  return <PlayerCard key={p.id} player={p} compact />;
+                })}
+              </div>
+
+              <RiftMinimap allyTeam={inspectTeam} />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

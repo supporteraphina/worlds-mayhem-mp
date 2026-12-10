@@ -1,0 +1,313 @@
+export type Role = 'TOP' | 'JGL' | 'MID' | 'ADC' | 'SUP';
+
+export const ROLES: Role[] = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'];
+
+export const ROLE_LABELS: Record<Role, string> = {
+  TOP: 'Top',
+  JGL: 'Jungle',
+  MID: 'Mid',
+  ADC: 'Bot',
+  SUP: 'Support',
+};
+
+export type Region = 'LEC' | 'LCK' | 'LPL' | 'LCS' | 'PCS' | 'VCS' | 'WILDCARD';
+
+export type HomeLeague = 'LEC' | 'LCK' | 'LPL' | 'LCS';
+
+export const HOME_LEAGUES: HomeLeague[] = ['LEC', 'LCK', 'LPL', 'LCS'];
+
+export type GamePhase =
+  | 'LOBBY'
+  | 'DRAFT'
+  | 'PRE_SPRING_TRANSFER'
+  | 'SPRING_REGULAR'
+  | 'SPRING_PLAYOFFS'
+  | 'MSI'
+  | 'PRE_SUMMER_TRANSFER'
+  | 'SUMMER_REGULAR'
+  | 'SUMMER_PLAYOFFS'
+  | 'WORLDS_GROUPS'
+  | 'WORLDS_KNOCKOUT'
+  | 'SEASON_SUMMARY';
+
+export type LogoIconId =
+  | 'dragon'
+  | 'phoenix'
+  | 'crown'
+  | 'wolf'
+  | 'lion'
+  | 'blade'
+  | 'shield'
+  | 'viper'
+  | 'raven'
+  | 'titan'
+  | 'star'
+  | 'lightning'
+  | 'skull'
+  | 'fox'
+  | 'bear'
+  | 'trident';
+
+export interface TeamLogo {
+  icon: LogoIconId;
+  primaryColor: string;
+  accentColor: string;
+  customUrl?: string;
+}
+
+export interface ProPlayer {
+  id: string; // e.g., "faker-2017-skt"
+  ign: string;
+  role: Role;
+  year: number;
+  teamId: string;
+  teamName: string;
+  teamShort: string;
+  region: Region;
+  rating: number; // 58 - 99, year-specific
+  primaryColor: string;
+  accentColor: string;
+  accolade?: string; // e.g. "Worlds Champion", "Worlds MVP", "Finalist"
+}
+
+export interface HistoricalTeam {
+  id: string; // e.g., "skt-2017"
+  teamName: string;
+  shortName: string;
+  year: number;
+  region: Region;
+  primaryColor: string;
+  accentColor: string;
+  worldsResult: string;
+  players: Record<Role, ProPlayer>;
+}
+
+export interface TeamRatingBreakdown {
+  baseAvg: number;
+  synergyBonus: number;
+  totalOvr: number;
+  synergyNotes: string[];
+}
+
+export interface DraftRoundOffer {
+  round: number; // 1..5
+  teams: HistoricalTeam[];
+  selectedTeamId: string | null;
+}
+
+export interface PreSpringTransferState {
+  status: 'CHOOSE_ROLE' | 'CHOOSE_PLAYER' | 'DONE';
+  targetRole: Role | null;
+  options: Array<{
+    player: ProPlayer;
+    sourceTeamId: string | null; // null if free agent
+    sourceTeamName: string;
+  }>;
+  swappedIn?: ProPlayer;
+  swappedOut?: ProPlayer;
+}
+
+export interface PreSummerTransferState {
+  status: 'CHOOSE_MODE' | 'SPIN_TEAMS' | 'CHOOSE_ROLE_FOR_LEAGUE' | 'CHOOSE_PLAYER' | 'DONE';
+  mode: 'WORLDS_SPIN' | 'LEAGUE_POACH' | null;
+  // For WORLDS_SPIN (5 historical Worlds teams instead of 3!)
+  teamOptions: HistoricalTeam[];
+  selectedTeamId: string | null;
+  // For LEAGUE_POACH (5 players from other teams in home league)
+  targetRole: Role | null;
+  playerOptions: Array<{
+    player: ProPlayer;
+    sourceTeamId: string | null;
+    sourceTeamName: string;
+  }>;
+  swappedIn?: ProPlayer;
+  swappedOut?: ProPlayer;
+}
+
+export interface CompetitorTeam {
+  id: string;
+  name: string;
+  tag: string;
+  logo: TeamLogo;
+  region: Region;
+  isHuman: boolean;
+  ownerPlayerId?: string;
+  ownerName?: string;
+  connected?: boolean;
+  roster: Partial<Record<Role, ProPlayer>>;
+  rating: TeamRatingBreakdown;
+  // Draft state (for human teams)
+  draftRound: number; // 1..5, 6 when done
+  rerollsLeft: number;
+  currentDraftOffer: DraftRoundOffer | null;
+  // Transfer states
+  preSpringTransfer: PreSpringTransferState;
+  preSummerTransfer: PreSummerTransferState;
+  // Season stats tracking
+  mvpPoints: Record<string, number>; // player.id -> points
+  titles: string[];
+}
+
+export interface NarrativeEvent {
+  minute: number;
+  phase: 'EARLY' | 'MID' | 'LATE';
+  favoredSide: 'A' | 'B';
+  text: string;
+  highlightPlayer?: string;
+}
+
+export interface SimulatedGame {
+  gameNumber: number;
+  winnerId: string;
+  loserId: string;
+  durationMins: number;
+  killsA: number;
+  killsB: number;
+  events: NarrativeEvent[];
+  mvpPlayerId: string;
+  mvpIgn: string;
+  mvpTeamId: string;
+}
+
+export interface MatchSeries {
+  id: string;
+  stage:
+    | 'SPRING_REGULAR'
+    | 'SPRING_PLAYOFFS'
+    | 'MSI'
+    | 'SUMMER_REGULAR'
+    | 'SUMMER_PLAYOFFS'
+    | 'WORLDS_GROUPS'
+    | 'WORLDS_KNOCKOUT';
+  label: string; // e.g. "Round 3", "Semifinal 1", "Grand Finals", "Group A"
+  roundIndex: number;
+  bestOf: 1 | 3 | 5;
+  teamAId: string;
+  teamBId: string;
+  teamAWinProb: number; // 0..1 pre-match probability based on Team OVR
+  teamAOvr: number;
+  teamBOvr: number;
+  scoreA: number;
+  scoreB: number;
+  winnerId: string | null;
+  status: 'PENDING' | 'LIVE' | 'COMPLETED';
+  games: SimulatedGame[];
+  mvpPlayer?: {
+    id: string;
+    ign: string;
+    year: number;
+    rating: number;
+    teamId: string;
+  };
+}
+
+export interface LeagueStandingRow {
+  teamId: string;
+  wins: number;
+  losses: number;
+  ovr: number;
+  streak: number; // positive = W streak, negative = L streak
+  headToHeadWins: Record<string, number>;
+}
+
+export interface SplitState {
+  name: 'SPRING' | 'SUMMER';
+  currentRound: number; // 1..7
+  totalRounds: number;
+  schedule: MatchSeries[][]; // schedule[roundIdx] = 4 matches
+  standings: LeagueStandingRow[];
+  playoffs: {
+    semifinal1: MatchSeries | null;
+    semifinal2: MatchSeries | null;
+    finals: MatchSeries | null;
+    championId: string | null;
+    runnerUpId: string | null;
+    qualifiedIds: string[]; // Top 2 for MSI (Spring), Top 4 for Worlds (Summer)
+  };
+}
+
+export interface MsiState {
+  participantIds: string[]; // 8 teams
+  quarterfinals: MatchSeries[]; // 4 Bo5s
+  semifinals: MatchSeries[]; // 2 Bo5s
+  finals: MatchSeries | null; // 1 Bo5
+  championId: string | null;
+  runnerUpId: string | null;
+}
+
+export interface WorldsGroup {
+  name: 'A' | 'B' | 'C' | 'D';
+  teamIds: string[];
+  matches: MatchSeries[]; // 6 Bo1 matches (3 rounds x 2)
+  standings: LeagueStandingRow[];
+  advancingIds: string[]; // top 2
+}
+
+export interface WorldsState {
+  participantIds: string[]; // 16 teams
+  groups: WorldsGroup[];
+  currentGroupRound: number; // 1..3
+  quarterfinals: MatchSeries[]; // 4 Bo5s
+  semifinals: MatchSeries[]; // 2 Bo5s
+  finals: MatchSeries | null; // 1 Bo5
+  championId: string | null;
+  runnerUpId: string | null;
+  worldsMvp?: {
+    player: ProPlayer;
+    teamId: string;
+    teamName: string;
+    points: number;
+  };
+}
+
+export interface H2HRecord {
+  teamAId: string;
+  teamBId: string;
+  seriesWinsA: number;
+  seriesWinsB: number;
+  gameWinsA: number;
+  gameWinsB: number;
+}
+
+export interface RoomSettings {
+  homeLeague: HomeLeague;
+  rerollsPerPlayer: number;
+  leagueSize: 8;
+}
+
+export interface RoomState {
+  code: string;
+  hostPlayerId: string;
+  phase: GamePhase;
+  settings: RoomSettings;
+  teams: Record<string, CompetitorTeam>; // all active teams (human + home league AI + international AI)
+  homeLeagueTeamIds: string[]; // 8 teams in the home league
+  humanTeamIds: string[]; // 1..4 human team IDs
+  spring: SplitState | null;
+  msi: MsiState | null;
+  summer: SplitState | null;
+  worlds: WorldsState | null;
+  activeMatchId: string | null; // Live match currently being watched by the room
+  activeMatchRevealStep: number; // for synchronized replay / pacing
+  h2hRecords: H2HRecord[];
+  seasonAwards?: {
+    springChampId: string | null;
+    msiChampId: string | null;
+    summerChampId: string | null;
+    worldsChampId: string | null;
+    goldenRoadTeamId: string | null;
+    seasonMvp?: {
+      player: ProPlayer;
+      teamId: string;
+      teamName: string;
+      points: number;
+    };
+  };
+  chatLog: Array<{
+    id: string;
+    sender: string;
+    text: string;
+    timestamp: number;
+    isSystem?: boolean;
+  }>;
+}

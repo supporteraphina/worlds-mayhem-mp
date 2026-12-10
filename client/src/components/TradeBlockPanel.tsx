@@ -26,12 +26,13 @@ export interface TradeBlockPanelProps {
   onAction: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
 }
 
-const FONT_UI = "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif";
-const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace";
+const FONT_SERIF = "var(--font-serif, 'Cinzel', serif)";
+const FONT_DISPLAY = "var(--font-display, 'Bebas Neue', sans-serif)";
+const FONT_UI = "var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif)";
 
 const sectionStyle: React.CSSProperties = {
-  background: '#111114',
-  border: '1px solid rgba(255, 255, 255, 0.09)',
+  background: 'rgba(8, 15, 28, 0.85)',
+  border: '1px solid rgba(200, 170, 110, 0.28)',
   borderRadius: 12,
   padding: 16,
   display: 'flex',
@@ -45,37 +46,36 @@ const sectionHeaderStyle: React.CSSProperties = {
   justifyContent: 'space-between',
   gap: 10,
   paddingBottom: 10,
-  borderBottom: '1px solid rgba(255, 255, 255, 0.07)',
+  borderBottom: '1px solid rgba(200, 170, 110, 0.2)',
 };
 
 const sectionTitleStyle: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 8,
-  fontFamily: FONT_UI,
-  fontSize: 13,
+  fontFamily: FONT_SERIF,
+  fontSize: 14,
   fontWeight: 700,
-  letterSpacing: '0.04em',
+  letterSpacing: '0.06em',
   textTransform: 'uppercase',
-  color: '#f4f4f5',
+  color: '#f0d79a',
 };
 
 const labelStyle: React.CSSProperties = {
-  fontFamily: FONT_MONO,
-  fontSize: 10,
-  fontWeight: 600,
-  letterSpacing: '0.07em',
+  fontSize: 10.5,
+  fontWeight: 700,
+  letterSpacing: '0.08em',
   textTransform: 'uppercase',
-  color: '#71717a',
+  color: '#c8aa6e',
 };
 
 const selectStyle: React.CSSProperties = {
   width: '100%',
   padding: '9px 11px',
   borderRadius: 8,
-  background: '#18181b',
-  border: '1px solid rgba(255, 255, 255, 0.1)',
-  color: '#f4f4f5',
+  background: 'rgba(6, 12, 24, 0.92)',
+  border: '1px solid rgba(200, 170, 110, 0.35)',
+  color: '#f0e6d2',
   fontFamily: FONT_UI,
   fontSize: 13,
   outline: 'none',
@@ -229,31 +229,38 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
     (Boolean(effectiveRequestedPlayerId) || requestedCashM > 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontFamily: FONT_UI }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 16,
+        fontFamily: FONT_UI,
+        color: '#f0e6d2',
+      }}
+    >
       {/* SECTION 1: INCOMING TRADE OFFERS FROM FRIENDS */}
       <section style={sectionStyle}>
         <div style={sectionHeaderStyle}>
           <div style={sectionTitleStyle}>
-            <Inbox size={15} color="#a1a1aa" />
+            <Inbox size={15} color="#c8aa6e" />
             <span>Incoming Trade Offers</span>
             {incomingOffers.length > 0 && (
               <span
                 style={{
-                  fontFamily: FONT_MONO,
                   fontSize: 10.5,
-                  fontWeight: 700,
-                  padding: '1px 7px',
-                  borderRadius: 4,
-                  background: 'rgba(245, 158, 11, 0.14)',
-                  border: '1px solid rgba(251, 191, 36, 0.35)',
-                  color: '#fbbf24',
+                  fontWeight: 800,
+                  padding: '2px 8px',
+                  borderRadius: 99,
+                  background: 'rgba(200, 170, 110, 0.2)',
+                  border: '1px solid rgba(200, 170, 110, 0.5)',
+                  color: '#f0d79a',
                 }}
               >
                 {incomingOffers.length} PENDING
               </span>
             )}
           </div>
-          <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#71717a' }}>
+          <span style={{ fontSize: 11.5, color: '#9fb0c8' }}>
             Direct Manager Proposals
           </span>
         </div>
@@ -263,9 +270,9 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
             style={{
               padding: '14px 16px',
               borderRadius: 9,
-              background: '#09090b',
-              border: '1px solid rgba(255, 255, 255, 0.06)',
-              color: '#71717a',
+              background: 'rgba(5, 11, 20, 0.72)',
+              border: '1px solid rgba(200, 170, 110, 0.16)',
+              color: '#9fb0c8',
               fontSize: 12.5,
             }}
           >
@@ -283,8 +290,8 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                   style={{
                     padding: 14,
                     borderRadius: 10,
-                    background: '#18181b',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    background: 'rgba(10, 19, 34, 0.9)',
+                    border: '1px solid rgba(200, 170, 110, 0.36)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 12,
@@ -309,10 +316,10 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                           size={24}
                         />
                       )}
-                      <span style={{ fontSize: 13.5, fontWeight: 700, color: '#f4f4f5' }}>
+                      <span style={{ fontSize: 13.5, fontWeight: 700, color: '#f0e6d2' }}>
                         {offer.fromTeamName}
                       </span>
-                      <span style={{ fontSize: 12, color: '#71717a' }}>proposed a trade</span>
+                      <span style={{ fontSize: 12, color: '#9fb0c8' }}>proposed a trade</span>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -329,18 +336,18 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 6,
-                          padding: '7px 13px',
-                          borderRadius: 7,
+                          padding: '7px 14px',
+                          borderRadius: 8,
                           border: canAffordCash
-                            ? '1px solid rgba(52, 211, 153, 0.4)'
-                            : '1px solid rgba(255, 255, 255, 0.08)',
+                            ? '1px solid rgba(240, 215, 154, 0.65)'
+                            : '1px solid rgba(200, 170, 110, 0.16)',
                           background: canAffordCash
-                            ? 'rgba(16, 185, 129, 0.14)'
-                            : '#111114',
-                          color: canAffordCash ? '#34d399' : '#52525b',
+                            ? 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)'
+                            : 'rgba(16, 27, 46, 0.65)',
+                          color: canAffordCash ? '#09111f' : '#64748b',
                           fontFamily: FONT_UI,
                           fontSize: 12,
-                          fontWeight: 700,
+                          fontWeight: 800,
                           cursor: busy || !canAffordCash ? 'not-allowed' : 'pointer',
                         }}
                       >
@@ -357,13 +364,13 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                           alignItems: 'center',
                           gap: 5,
                           padding: '7px 12px',
-                          borderRadius: 7,
-                          border: '1px solid rgba(251, 113, 133, 0.3)',
-                          background: 'rgba(244, 63, 94, 0.1)',
+                          borderRadius: 8,
+                          border: '1px solid rgba(251, 113, 133, 0.4)',
+                          background: 'rgba(244, 63, 94, 0.14)',
                           color: '#fb7185',
                           fontFamily: FONT_UI,
                           fontSize: 12,
-                          fontWeight: 600,
+                          fontWeight: 700,
                           cursor: busy ? 'not-allowed' : 'pointer',
                         }}
                       >
@@ -383,30 +390,30 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                     <div
                       style={{
                         padding: 10,
-                        borderRadius: 8,
-                        background: '#111114',
-                        border: '1px solid rgba(52, 211, 153, 0.2)',
+                        borderRadius: 9,
+                        background: 'rgba(6, 12, 24, 0.88)',
+                        border: '1px solid rgba(10, 200, 185, 0.34)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 8,
                       }}
                     >
-                      <span style={{ ...labelStyle, color: '#34d399' }}>You Receive</span>
+                      <span style={{ ...labelStyle, color: '#5eead4' }}>You Receive</span>
                       <PlayerCard player={offer.offeredPlayer} compact />
                     </div>
 
                     <div
                       style={{
                         padding: 10,
-                        borderRadius: 8,
-                        background: '#111114',
-                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: 9,
+                        background: 'rgba(6, 12, 24, 0.88)',
+                        border: '1px solid rgba(200, 170, 110, 0.3)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 8,
                       }}
                     >
-                      <span style={{ ...labelStyle, color: '#fbbf24' }}>You Send</span>
+                      <span style={{ ...labelStyle, color: '#f0d79a' }}>You Send</span>
                       {offer.requestedPlayer && (
                         <PlayerCard player={offer.requestedPlayer} compact />
                       )}
@@ -417,21 +424,21 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                             alignItems: 'center',
                             gap: 6,
                             padding: '7px 10px',
-                            borderRadius: 6,
-                            background: 'rgba(245, 158, 11, 0.1)',
-                            border: '1px solid rgba(251, 191, 36, 0.28)',
-                            fontFamily: FONT_MONO,
-                            fontSize: 12.5,
-                            fontWeight: 700,
-                            color: '#fbbf24',
+                            borderRadius: 7,
+                            background: 'rgba(200, 170, 110, 0.14)',
+                            border: '1px solid rgba(200, 170, 110, 0.38)',
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 17,
+                            letterSpacing: '0.04em',
+                            color: '#f0d79a',
                           }}
                         >
-                          <Banknote size={14} />
+                          <Banknote size={14} color="#c8aa6e" />
                           ${offer.requestedCashM.toFixed(1)}M Cash
                         </div>
                       )}
                       {!offer.requestedPlayer && offer.requestedCashM <= 0 && (
-                        <div style={{ fontSize: 12, color: '#71717a' }}>
+                        <div style={{ fontSize: 12, color: '#9fb0c8' }}>
                           No return asset requested
                         </div>
                       )}
@@ -447,7 +454,7 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
           <div
             style={{
               paddingTop: 8,
-              borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+              borderTop: '1px solid rgba(200, 170, 110, 0.18)',
               display: 'flex',
               flexDirection: 'column',
               gap: 6,
@@ -464,27 +471,34 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                   justifyContent: 'space-between',
                   gap: 8,
                   padding: '8px 10px',
-                  borderRadius: 7,
-                  background: '#09090b',
-                  border: '1px solid rgba(255, 255, 255, 0.07)',
+                  borderRadius: 8,
+                  background: 'rgba(5, 11, 20, 0.78)',
+                  border: '1px solid rgba(200, 170, 110, 0.2)',
                   fontSize: 12,
-                  color: '#a1a1aa',
+                  color: '#9fb0c8',
                 }}
               >
                 <span>
-                  Sent <strong style={{ color: '#f4f4f5' }}>{offer.offeredPlayer.ign}</strong> to{' '}
-                  <strong style={{ color: '#f4f4f5' }}>{offer.toTeamName}</strong> for{' '}
+                  Sent <strong style={{ color: '#f0e6d2' }}>{offer.offeredPlayer.ign}</strong> to{' '}
+                  <strong style={{ color: '#f0e6d2' }}>{offer.toTeamName}</strong> for{' '}
                   {offer.requestedPlayer ? (
-                    <strong style={{ color: '#e4e4e7' }}>{offer.requestedPlayer.ign}</strong>
+                    <strong style={{ color: '#f0d79a' }}>{offer.requestedPlayer.ign}</strong>
                   ) : null}
                   {offer.requestedPlayer && offer.requestedCashM > 0 ? ' + ' : ''}
                   {offer.requestedCashM > 0 ? (
-                    <span style={{ fontFamily: FONT_MONO, color: '#34d399' }}>
+                    <span style={{ color: '#34d399', fontWeight: 700 }}>
                       ${offer.requestedCashM.toFixed(1)}M
                     </span>
                   ) : null}
                 </span>
-                <span style={{ fontFamily: FONT_MONO, fontSize: 10.5, color: '#71717a' }}>
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    color: '#c8aa6e',
+                  }}
+                >
                   AWAITING REPLY
                 </span>
               </div>
@@ -497,10 +511,10 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
       <section style={sectionStyle}>
         <div style={sectionHeaderStyle}>
           <div style={sectionTitleStyle}>
-            <Store size={15} color="#a1a1aa" />
+            <Store size={15} color="#0ac8b9" />
             <span>League Trade Market</span>
           </div>
-          <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#71717a' }}>
+          <span style={{ fontSize: 11.5, color: '#9fb0c8' }}>
             Instant AI Buyout &amp; Swap Quotes
           </span>
         </div>
@@ -511,8 +525,9 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
             style={{
               padding: 14,
               borderRadius: 10,
-              background: '#09090b',
-              border: '1px solid rgba(255, 255, 255, 0.14)',
+              background:
+                'linear-gradient(155deg, rgba(10, 32, 48, 0.88) 0%, rgba(8, 15, 28, 0.94) 100%)',
+              border: '1px solid rgba(10, 200, 185, 0.45)',
               display: 'flex',
               flexDirection: 'column',
               gap: 12,
@@ -527,13 +542,28 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                 gap: 8,
               }}
             >
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#f4f4f5' }}>
+              <span
+                style={{
+                  fontFamily: FONT_SERIF,
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.05em',
+                  color: '#f0e6d2',
+                }}
+              >
                 Active League Quotes for{' '}
-                <span style={{ color: '#38bdf8' }}>
+                <span style={{ color: '#5eead4' }}>
                   {shoppedPlayer ? `${shoppedPlayer.ign} (${shoppedPlayer.role})` : 'Selected Player'}
                 </span>
               </span>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 10.5, color: '#71717a' }}>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.07em',
+                  color: '#c8aa6e',
+                }}
+              >
                 CHOOSE ONE DEAL OR SHOP ANOTHER
               </span>
             </div>
@@ -550,8 +580,8 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                 style={{
                   padding: 14,
                   borderRadius: 9,
-                  background: '#18181b',
-                  border: '1px solid rgba(52, 211, 153, 0.28)',
+                  background: 'rgba(8, 15, 28, 0.9)',
+                  border: '1px solid rgba(200, 170, 110, 0.35)',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
@@ -566,21 +596,21 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                       justifyContent: 'space-between',
                     }}
                   >
-                    <span style={{ ...labelStyle, color: '#34d399' }}>Instant Cash Buyout</span>
-                    <Banknote size={14} color="#34d399" />
+                    <span style={{ ...labelStyle, color: '#f0d79a' }}>Instant Cash Buyout</span>
+                    <Banknote size={14} color="#c8aa6e" />
                   </div>
                   <div
                     style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 26,
-                      fontWeight: 700,
+                      fontFamily: FONT_DISPLAY,
+                      fontSize: 32,
+                      letterSpacing: '0.04em',
                       color: '#34d399',
-                      lineHeight: 1.1,
+                      lineHeight: 1.05,
                     }}
                   >
                     +${activeShopOffer.cashBuyoutM.toFixed(1)}M
                   </div>
-                  <div style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 12, color: '#9fb0c8', lineHeight: 1.4 }}>
                     Liquidate contract immediately to the league pool and add cash to your budget.
                   </div>
                 </div>
@@ -593,12 +623,12 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                     width: '100%',
                     padding: '9px 14px',
                     borderRadius: 8,
-                    border: '1px solid rgba(52, 211, 153, 0.45)',
-                    background: 'rgba(16, 185, 129, 0.14)',
-                    color: '#34d399',
+                    border: '1px solid rgba(240, 215, 154, 0.65)',
+                    background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                    color: '#09111f',
                     fontFamily: FONT_UI,
                     fontSize: 12.5,
-                    fontWeight: 700,
+                    fontWeight: 800,
                     cursor: busy ? 'not-allowed' : 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -617,8 +647,8 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                   style={{
                     padding: 14,
                     borderRadius: 9,
-                    background: '#18181b',
-                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                    background: 'rgba(8, 15, 28, 0.9)',
+                    border: '1px solid rgba(10, 200, 185, 0.4)',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -634,19 +664,19 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                         gap: 8,
                       }}
                     >
-                      <span style={{ ...labelStyle, color: '#38bdf8' }}>
+                      <span style={{ ...labelStyle, color: '#5eead4' }}>
                         League Swap Deal · {activeShopOffer.swapOffer.aiTeamName}
                       </span>
                       {activeShopOffer.swapOffer.cashBonusM > 0 && (
                         <span
                           style={{
-                            fontFamily: FONT_MONO,
-                            fontSize: 11,
-                            fontWeight: 700,
-                            padding: '2px 7px',
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 16,
+                            letterSpacing: '0.04em',
+                            padding: '1px 8px',
                             borderRadius: 4,
-                            background: 'rgba(16, 185, 129, 0.14)',
-                            border: '1px solid rgba(52, 211, 153, 0.35)',
+                            background: 'rgba(16, 185, 129, 0.16)',
+                            border: '1px solid rgba(52, 211, 153, 0.4)',
                             color: '#34d399',
                           }}
                         >
@@ -666,9 +696,9 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                       width: '100%',
                       padding: '9px 14px',
                       borderRadius: 8,
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      background: 'rgba(56, 189, 248, 0.14)',
-                      color: '#38bdf8',
+                      border: '1px solid rgba(10, 200, 185, 0.55)',
+                      background: 'rgba(10, 200, 185, 0.16)',
+                      color: '#5eead4',
                       fontFamily: FONT_UI,
                       fontSize: 12.5,
                       fontWeight: 700,
@@ -704,10 +734,12 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                 style={{
                   padding: 10,
                   borderRadius: 10,
-                  background: isShopped ? '#18181b' : '#09090b',
+                  background: isShopped
+                    ? 'rgba(16, 27, 46, 0.92)'
+                    : 'rgba(5, 11, 20, 0.82)',
                   border: isShopped
-                    ? '1px solid rgba(56, 189, 248, 0.4)'
-                    : '1px solid rgba(255, 255, 255, 0.08)',
+                    ? '1px solid rgba(10, 200, 185, 0.52)'
+                    : '1px solid rgba(200, 170, 110, 0.24)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 8,
@@ -731,15 +763,17 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                     onClick={() => void handleShopPlayer(player.id)}
                     style={{
                       padding: '6px 11px',
-                      borderRadius: 6,
+                      borderRadius: 7,
                       border: isShopped
-                        ? '1px solid rgba(56, 189, 248, 0.45)'
-                        : '1px solid rgba(255, 255, 255, 0.14)',
-                      background: isShopped ? 'rgba(56, 189, 248, 0.14)' : '#18181b',
-                      color: isShopped ? '#38bdf8' : '#e4e4e7',
+                        ? '1px solid rgba(10, 200, 185, 0.55)'
+                        : '1px solid rgba(200, 170, 110, 0.35)',
+                      background: isShopped
+                        ? 'rgba(10, 200, 185, 0.16)'
+                        : 'rgba(16, 27, 46, 0.85)',
+                      color: isShopped ? '#5eead4' : '#f0d79a',
                       fontFamily: FONT_UI,
                       fontSize: 11.5,
-                      fontWeight: 600,
+                      fontWeight: 700,
                       cursor: busy ? 'not-allowed' : 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -761,10 +795,10 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
         <section style={sectionStyle}>
           <div style={sectionHeaderStyle}>
             <div style={sectionTitleStyle}>
-              <Send size={15} color="#a1a1aa" />
+              <Send size={15} color="#c8aa6e" />
               <span>Offer Direct Trade to a Friend</span>
             </div>
-            <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#71717a' }}>
+            <span style={{ fontSize: 11.5, color: '#9fb0c8' }}>
               Player-for-Player or Cash Deal
             </span>
           </div>
@@ -840,10 +874,10 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                 <label style={labelStyle}>Cash Requested</label>
                 <span
                   style={{
-                    fontFamily: FONT_MONO,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: requestedCashM > 0 ? '#34d399' : '#71717a',
+                    fontFamily: FONT_DISPLAY,
+                    fontSize: 18,
+                    letterSpacing: '0.04em',
+                    color: requestedCashM > 0 ? '#5eead4' : '#7d8fa8',
                   }}
                 >
                   ${requestedCashM.toFixed(1)}M
@@ -859,7 +893,7 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                 style={{
                   width: '100%',
                   marginTop: 7,
-                  accentColor: '#34d399',
+                  accentColor: '#0ac8b9',
                   cursor: 'pointer',
                 }}
               />
@@ -867,9 +901,8 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  fontFamily: FONT_MONO,
-                  fontSize: 10,
-                  color: '#52525b',
+                  fontSize: 10.5,
+                  color: '#7d8fa8',
                 }}
               >
                 <span>$0M</span>
@@ -887,10 +920,10 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
               justifyContent: 'space-between',
               gap: 10,
               paddingTop: 10,
-              borderTop: '1px solid rgba(255, 255, 255, 0.07)',
+              borderTop: '1px solid rgba(200, 170, 110, 0.18)',
             }}
           >
-            <span style={{ fontSize: 12, color: '#71717a' }}>
+            <span style={{ fontSize: 12, color: '#9fb0c8' }}>
               {canSendProposal
                 ? 'Proposal will appear immediately in the target manager’s Trade Block.'
                 : 'Select a player to request or add cash ($0.5M–$15.0M) to send an offer.'}
@@ -907,13 +940,15 @@ export const TradeBlockPanel: React.FC<TradeBlockPanelProps> = ({
                 padding: '9px 16px',
                 borderRadius: 8,
                 border: canSendProposal
-                  ? '1px solid rgba(244, 244, 245, 0.28)'
-                  : '1px solid rgba(255, 255, 255, 0.08)',
-                background: canSendProposal ? '#f4f4f5' : '#18181b',
-                color: canSendProposal ? '#09090b' : '#52525b',
+                  ? '1px solid rgba(240, 215, 154, 0.65)'
+                  : '1px solid rgba(200, 170, 110, 0.16)',
+                background: canSendProposal
+                  ? 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)'
+                  : 'rgba(16, 27, 46, 0.65)',
+                color: canSendProposal ? '#09111f' : '#64748b',
                 fontFamily: FONT_UI,
                 fontSize: 12.5,
-                fontWeight: 700,
+                fontWeight: 800,
                 cursor: canSendProposal ? 'pointer' : 'not-allowed',
               }}
             >

@@ -17,53 +17,53 @@ export function getTierInfo(rating: number): TierInfo {
     return {
       label: 'Challenger',
       shortLabel: 'CH',
-      color: '#E5B95C',
-      bg: 'rgba(200, 155, 60, 0.16)',
-      border: 'rgba(200, 155, 60, 0.55)',
+      color: '#f5d07a',
+      bg: 'rgba(200, 170, 110, 0.18)',
+      border: 'rgba(245, 208, 122, 0.65)',
     };
   }
   if (rating >= 90) {
     return {
       label: 'Grandmaster',
       shortLabel: 'GM',
-      color: '#FF6B70',
-      bg: 'rgba(229, 72, 77, 0.15)',
-      border: 'rgba(229, 72, 77, 0.5)',
+      color: '#f87171',
+      bg: 'rgba(239, 68, 68, 0.16)',
+      border: 'rgba(248, 113, 113, 0.6)',
     };
   }
   if (rating >= 85) {
     return {
       label: 'Master',
       shortLabel: 'M',
-      color: '#C084FC',
-      bg: 'rgba(168, 85, 247, 0.15)',
-      border: 'rgba(192, 132, 252, 0.5)',
+      color: '#c084fc',
+      bg: 'rgba(168, 85, 247, 0.16)',
+      border: 'rgba(192, 132, 252, 0.55)',
     };
   }
   if (rating >= 80) {
     return {
       label: 'Diamond',
       shortLabel: 'D',
-      color: '#4595FF',
-      bg: 'rgba(29, 122, 252, 0.15)',
-      border: 'rgba(69, 149, 255, 0.5)',
+      color: '#38bdf8',
+      bg: 'rgba(56, 189, 248, 0.16)',
+      border: 'rgba(56, 189, 248, 0.55)',
     };
   }
   if (rating >= 75) {
     return {
       label: 'Emerald',
       shortLabel: 'E',
-      color: '#22C58B',
-      bg: 'rgba(34, 197, 139, 0.14)',
-      border: 'rgba(34, 197, 139, 0.45)',
+      color: '#34d399',
+      bg: 'rgba(16, 185, 129, 0.15)',
+      border: 'rgba(52, 211, 153, 0.5)',
     };
   }
   return {
     label: 'Silver',
     shortLabel: 'S',
-    color: '#97A9C2',
-    bg: 'rgba(151, 169, 194, 0.14)',
-    border: 'rgba(151, 169, 194, 0.4)',
+    color: '#94a3b8',
+    bg: 'rgba(148, 163, 184, 0.14)',
+    border: 'rgba(148, 163, 184, 0.45)',
   };
 }
 
@@ -81,20 +81,6 @@ function getInitials(ign: string): string {
   }
   return cleaned.slice(0, 2).toUpperCase();
 }
-
-const MICRO_BADGE_BASE: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 3,
-  padding: '1px 6px',
-  borderRadius: 4,
-  fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-  fontSize: 9.5,
-  fontWeight: 600,
-  letterSpacing: '0.04em',
-  lineHeight: 1.45,
-  whiteSpace: 'nowrap',
-};
 
 export interface PlayerCardProps {
   player: ProPlayer;
@@ -124,12 +110,10 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
   const photoUrl = getPlayerPhotoUrl(player.id, player.ign);
   const teamLogoUrl = getTeamLogoUrl(player.teamName, player.teamShort);
   const [photoFailed, setPhotoFailed] = useState(false);
-  const [photoLoaded, setPhotoLoaded] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
 
   useEffect(() => {
     setPhotoFailed(false);
-    setPhotoLoaded(false);
   }, [player.id, photoUrl]);
 
   useEffect(() => {
@@ -156,10 +140,10 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
         .filter(Boolean)
         .join(' ')}
       style={{
-        borderColor: selected ? '#1D7AFC' : undefined,
+        borderColor: selected ? '#38bdf8' : tier.border,
         boxShadow: selected
-          ? '0 0 0 1px rgba(29, 122, 252, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06)'
-          : 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+          ? '0 0 0 1px rgba(56, 189, 248, 0.55), 0 0 22px rgba(56, 189, 248, 0.25)'
+          : undefined,
       }}
       onClick={interactive ? onClick : undefined}
       onKeyDown={handleKeyDown}
@@ -168,41 +152,43 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
       aria-disabled={disabled || undefined}
       aria-pressed={interactive ? selected : undefined}
     >
-      {/* Avatar crest — initials always rendered underneath so portraits never flash blank */}
+      {/* Left accent stripe in historical team color */}
+      <span
+        className="wm-player-card__stripe"
+        style={{
+          background: `linear-gradient(180deg, ${player.accentColor}, ${player.primaryColor})`,
+        }}
+      />
+
+      {/* Avatar crest */}
       <div
         className="wm-player-card__avatar"
         style={{
           borderColor: tier.color,
-          background: `radial-gradient(circle at 30% 25%, ${player.primaryColor}, #0B1018 82%)`,
+          background: `radial-gradient(circle at 30% 25%, ${player.primaryColor}, #070e1d 82%)`,
+          boxShadow: `0 0 14px ${tier.bg}`,
         }}
       >
-        <span className="wm-player-card__initials" aria-hidden={Boolean(photoUrl && !photoFailed && photoLoaded)}>
-          {initials}
-        </span>
-        {photoUrl && !photoFailed && (
+        {photoUrl && !photoFailed ? (
           <img
             src={photoUrl}
             referrerPolicy="no-referrer"
             alt={player.ign}
-            onLoad={() => setPhotoLoaded(true)}
             onError={() => setPhotoFailed(true)}
             style={{
-              position: 'absolute',
-              inset: 0,
               width: '100%',
               height: '100%',
               objectFit: 'cover',
               objectPosition: 'top center',
               borderRadius: '50%',
               display: 'block',
-              opacity: photoLoaded ? 1 : 0,
-              transition: 'opacity 0.16s ease',
             }}
           />
+        ) : (
+          <span className="wm-player-card__initials">{initials}</span>
         )}
         <span
           className="wm-player-card__role-pip"
-          style={{ zIndex: 2 }}
           title={player.role}
         >
           <RoleIcon role={player.role} size={compact ? 11 : 12} />
@@ -242,17 +228,25 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
               />
             )}
             <span>
-              {player.year} {player.teamShort}
+              {player.year} · {player.teamShort}
             </span>
           </span>
 
           {typeof player.age === 'number' && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
-                color: '#97A9C2',
-                background: 'rgba(151, 169, 194, 0.1)',
-                border: '1px solid rgba(151, 169, 194, 0.24)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: '#cbd5e1',
+                background: 'rgba(148, 163, 184, 0.14)',
+                border: '1px solid rgba(148, 163, 184, 0.35)',
+                whiteSpace: 'nowrap',
               }}
               title={
                 player.nationality
@@ -267,16 +261,24 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {typeof player.potential === 'number' && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
-                color: player.potential >= 90 ? '#22C58B' : '#97A9C2',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: player.potential >= 90 ? '#34d399' : '#cbd5e1',
                 background:
                   player.potential >= 90
-                    ? 'rgba(34, 197, 139, 0.14)'
-                    : 'rgba(151, 169, 194, 0.1)',
+                    ? 'rgba(16, 185, 129, 0.16)'
+                    : 'rgba(148, 163, 184, 0.14)',
                 border:
                   player.potential >= 90
-                    ? '1px solid rgba(34, 197, 139, 0.4)'
-                    : '1px solid rgba(151, 169, 194, 0.24)',
+                    ? '1px solid rgba(52, 211, 153, 0.5)'
+                    : '1px solid rgba(148, 163, 184, 0.35)',
+                whiteSpace: 'nowrap',
               }}
               title={`Potential ceiling: ${player.potential} OVR`}
             >
@@ -287,45 +289,65 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {typeof player.contractYearsLeft === 'number' && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                whiteSpace: 'nowrap',
                 color:
                   player.contractYearsLeft >= 2
-                    ? '#a1a1aa'
+                    ? '#5eead4'
                     : player.contractYearsLeft === 1
-                      ? '#fbbf24'
-                      : '#fb7185',
+                      ? '#f5dfa4'
+                      : '#fca5a5',
                 background:
                   player.contractYearsLeft >= 2
-                    ? 'rgba(255, 255, 255, 0.05)'
+                    ? 'rgba(10, 200, 185, 0.16)'
                     : player.contractYearsLeft === 1
-                      ? 'rgba(245, 158, 11, 0.12)'
-                      : 'rgba(244, 63, 94, 0.14)',
+                      ? 'rgba(200, 170, 110, 0.16)'
+                      : 'rgba(239, 68, 68, 0.2)',
                 border:
                   player.contractYearsLeft >= 2
-                    ? '1px solid rgba(255, 255, 255, 0.1)'
+                    ? '1px solid rgba(10, 200, 185, 0.5)'
                     : player.contractYearsLeft === 1
-                      ? '1px solid rgba(251, 191, 36, 0.32)'
-                      : '1px solid rgba(251, 113, 133, 0.36)',
+                      ? '1px solid rgba(200, 170, 110, 0.45)'
+                      : '1px solid rgba(248, 113, 113, 0.6)',
               }}
               title={
                 player.contractYearsLeft >= 2
-                  ? `Under contract for ${player.contractYearsLeft} seasons`
+                  ? `Locked for ${player.contractYearsLeft} seasons`
                   : player.contractYearsLeft === 1
-                    ? 'Final contract year — eligible for Offseason Free Agency'
+                    ? 'Expires after this season — can be stolen in Offseason Free Agency'
                     : 'Expiring free agent'
               }
             >
-              {player.contractYearsLeft >= 1 ? `${player.contractYearsLeft}Y` : 'EXPIRING'}
+              {player.contractYearsLeft >= 2
+                ? `📄 ${player.contractYearsLeft}Y`
+                : player.contractYearsLeft === 1
+                  ? '📄 1Y'
+                  : '⏰ EXPIRING'}
             </span>
           )}
 
           {player.benchTrait === 'CLUTCH_SUB' && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
-                color: '#fbbf24',
-                background: 'rgba(245, 158, 11, 0.12)',
-                border: '1px solid rgba(251, 191, 36, 0.32)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: '#f5dfa4',
+                background: 'rgba(200, 170, 110, 0.18)',
+                border: '1px solid rgba(200, 170, 110, 0.55)',
+                whiteSpace: 'nowrap',
               }}
               title="6th Man Clutch Sub: +2.5 OVR impact when subbed into a series"
             >
@@ -336,10 +358,18 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {player.benchTrait === 'META_SPECIALIST' && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
-                color: '#38bdf8',
-                background: 'rgba(56, 189, 248, 0.12)',
-                border: '1px solid rgba(56, 189, 248, 0.32)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: '#5eead4',
+                background: 'rgba(10, 200, 185, 0.16)',
+                border: '1px solid rgba(10, 200, 185, 0.5)',
+                whiteSpace: 'nowrap',
               }}
               title="Meta Specialist: +3 OVR when patch meta favors this role"
             >
@@ -350,10 +380,18 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {(player.benchTrait === 'PRODIGY' || player.isProspect) && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
                 color: '#34d399',
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(52, 211, 153, 0.32)',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1px solid rgba(52, 211, 153, 0.5)',
+                whiteSpace: 'nowrap',
               }}
               title="Prodigy with accelerated +3 to +4 OVR annual growth"
             >
@@ -364,10 +402,18 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {player.fatigued && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
-                color: '#fb7185',
-                background: 'rgba(244, 63, 94, 0.14)',
-                border: '1px solid rgba(251, 113, 133, 0.38)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                color: '#fca5a5',
+                background: 'rgba(239, 68, 68, 0.2)',
+                border: '1px solid rgba(248, 113, 113, 0.58)',
+                whiteSpace: 'nowrap',
               }}
               title="Fatigued (-2 OVR) — swap to bench to recover"
             >
@@ -378,10 +424,18 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {player.freshSubBoost && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
                 color: '#34d399',
-                background: 'rgba(16, 185, 129, 0.14)',
-                border: '1px solid rgba(52, 211, 153, 0.36)',
+                background: 'rgba(16, 185, 129, 0.18)',
+                border: '1px solid rgba(52, 211, 153, 0.52)',
+                whiteSpace: 'nowrap',
               }}
               title="Fresh Sub boost (+2 OVR) active after coming off the bench"
             >
@@ -392,14 +446,22 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {player.wantsTrade && (
             <span
               style={{
-                ...MICRO_BADGE_BASE,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
                 color: '#fbbf24',
-                background: 'rgba(245, 158, 11, 0.14)',
-                border: '1px solid rgba(251, 191, 36, 0.36)',
+                background: 'rgba(245, 158, 11, 0.18)',
+                border: '1px solid rgba(245, 158, 11, 0.55)',
+                whiteSpace: 'nowrap',
               }}
               title="This player is unhappy and wants a trade"
             >
-              WANTS OUT
+              ⚠️ WANTS OUT
             </span>
           )}
 

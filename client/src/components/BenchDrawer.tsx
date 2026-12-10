@@ -31,8 +31,9 @@ export interface BenchDrawerProps {
   onClose: () => void;
 }
 
-const FONT_UI = "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif";
-const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace";
+const FONT_SERIF = "var(--font-serif, 'Cinzel', serif)";
+const FONT_DISPLAY = "var(--font-display, 'Bebas Neue', sans-serif)";
+const FONT_UI = "var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif)";
 
 function getBenchScoutTraitMeta(player: ProPlayer): {
   label: string;
@@ -46,9 +47,9 @@ function getBenchScoutTraitMeta(player: ProPlayer): {
     return {
       label: '6TH MAN +2.5',
       detail: 'Veteran closer (87–93 OVR) · +2.5 OVR impact on sub-in',
-      color: '#fbbf24',
-      bg: 'rgba(245, 158, 11, 0.12)',
-      border: 'rgba(251, 191, 36, 0.34)',
+      color: '#f0d79a',
+      bg: 'rgba(200, 170, 110, 0.16)',
+      border: 'rgba(200, 170, 110, 0.45)',
       feeM: player.annualSalary ?? 2.5,
     };
   }
@@ -56,9 +57,9 @@ function getBenchScoutTraitMeta(player: ProPlayer): {
     return {
       label: 'META SPEC +3',
       detail: 'Patch specialist (85–90 OVR) · +3 OVR when meta aligns',
-      color: '#38bdf8',
-      bg: 'rgba(56, 189, 248, 0.12)',
-      border: 'rgba(56, 189, 248, 0.34)',
+      color: '#5eead4',
+      bg: 'rgba(10, 200, 185, 0.16)',
+      border: 'rgba(10, 200, 185, 0.48)',
       feeM: player.annualSalary ?? 2.5,
     };
   }
@@ -66,8 +67,8 @@ function getBenchScoutTraitMeta(player: ProPlayer): {
     label: 'PRODIGY',
     detail: 'Academy talent (82–86 OVR) · +3 to +4 OVR annual growth',
     color: '#34d399',
-    bg: 'rgba(16, 185, 129, 0.12)',
-    border: 'rgba(52, 211, 153, 0.34)',
+    bg: 'rgba(16, 185, 129, 0.16)',
+    border: 'rgba(52, 211, 153, 0.45)',
     feeM: player.annualSalary ?? 2.0,
   };
 }
@@ -166,13 +167,14 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 95,
-        background: 'rgba(0, 0, 0, 0.78)',
+        background: 'rgba(3, 7, 16, 0.82)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 18,
         fontFamily: FONT_UI,
+        color: '#f0e6d2',
       }}
     >
       <div
@@ -182,10 +184,11 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
           maxWidth: 1020,
           maxHeight: '90vh',
           overflowY: 'auto',
-          background: '#111114',
-          border: '1px solid rgba(255, 255, 255, 0.09)',
+          background:
+            'linear-gradient(165deg, rgba(16, 27, 46, 0.98) 0%, rgba(6, 12, 24, 0.99) 100%)',
+          border: '1px solid rgba(200, 170, 110, 0.45)',
           borderRadius: 14,
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.82)',
+          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.7)',
           padding: 22,
           display: 'flex',
           flexDirection: 'column',
@@ -201,7 +204,7 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
             justifyContent: 'space-between',
             gap: 12,
             paddingBottom: 14,
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            borderBottom: '1px solid rgba(200, 170, 110, 0.28)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -215,15 +218,16 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
             <div>
               <div
                 style={{
-                  fontSize: 18,
+                  fontFamily: FONT_SERIF,
+                  fontSize: 19,
                   fontWeight: 700,
-                  letterSpacing: '-0.01em',
-                  color: '#f4f4f5',
+                  letterSpacing: '0.06em',
+                  color: '#f0e6d2',
                 }}
               >
                 {myTeam.name} · Roster &amp; Bench
               </div>
-              <div style={{ fontSize: 12.5, color: '#a1a1aa', marginTop: 2 }}>
+              <div style={{ fontSize: 12.5, color: '#9fb0c8', marginTop: 2 }}>
                 Rotate specialists, rest fatigued starters, or shop players to the league market.
               </div>
             </div>
@@ -232,10 +236,10 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <div
               style={{
-                padding: '6px 11px',
+                padding: '5px 12px',
                 borderRadius: 8,
-                background: '#18181b',
-                border: '1px solid rgba(255, 255, 255, 0.09)',
+                background: 'rgba(8, 15, 28, 0.85)',
+                border: '1px solid rgba(200, 170, 110, 0.35)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 7,
@@ -243,20 +247,21 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
             >
               <span
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: 10,
-                  fontWeight: 600,
-                  color: '#71717a',
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  color: '#c8aa6e',
                 }}
               >
                 OVR
               </span>
               <span
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: 15,
-                  fontWeight: 700,
-                  color: '#f4f4f5',
+                  fontFamily: FONT_DISPLAY,
+                  fontSize: 20,
+                  letterSpacing: '0.04em',
+                  lineHeight: 1,
+                  color: '#f0e6d2',
                 }}
               >
                 {myTeam.rating.totalOvr}
@@ -265,22 +270,23 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
 
             <div
               style={{
-                padding: '6px 11px',
+                padding: '5px 12px',
                 borderRadius: 8,
-                background: '#18181b',
-                border: '1px solid rgba(52, 211, 153, 0.25)',
+                background: 'rgba(8, 15, 28, 0.85)',
+                border: '1px solid rgba(10, 200, 185, 0.45)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
               }}
             >
-              <Coins size={13} color="#34d399" />
+              <Coins size={14} color="#0ac8b9" />
               <span
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: 14,
-                  fontWeight: 700,
-                  color: '#34d399',
+                  fontFamily: FONT_DISPLAY,
+                  fontSize: 19,
+                  letterSpacing: '0.04em',
+                  lineHeight: 1,
+                  color: '#5eead4',
                 }}
               >
                 ${myTeam.budget.toFixed(1)}M
@@ -295,9 +301,9 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                 width: 34,
                 height: 34,
                 borderRadius: 8,
-                background: '#18181b',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#a1a1aa',
+                background: 'rgba(8, 15, 28, 0.85)',
+                border: '1px solid rgba(200, 170, 110, 0.32)',
+                color: '#c8aa6e',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -313,23 +319,22 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
         <div
           style={{
             padding: '10px 14px',
-            borderRadius: 9,
-            background: '#09090b',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: 10,
+            background: 'rgba(8, 15, 28, 0.85)',
+            border: '1px solid rgba(200, 170, 110, 0.28)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: 8,
-            fontFamily: FONT_MONO,
-            fontSize: 11,
-            color: '#a1a1aa',
+            fontSize: 12,
+            color: '#9fb0c8',
             lineHeight: 1.5,
           }}
         >
-          <Sparkles size={13} color="#a1a1aa" style={{ flexShrink: 0 }} />
+          <Sparkles size={14} color="#c8aa6e" style={{ flexShrink: 0 }} />
           <span>
-            <strong style={{ color: '#e4e4e7' }}>Scrim Depth</strong> (+0.2 per 82+ sub) ·{' '}
-            <strong style={{ color: '#34d399' }}>Fresh Sub</strong> (+2 OVR on sub-in) ·{' '}
+            <strong style={{ color: '#f0d79a' }}>Scrim Depth</strong> (+0.2 per 82+ sub) ·{' '}
+            <strong style={{ color: '#5eead4' }}>Fresh Sub</strong> (+2 OVR on sub-in) ·{' '}
             <strong style={{ color: '#fb7185' }}>Rest Fatigued Starters</strong> ·{' '}
             <strong style={{ color: '#34d399' }}>Prodigies</strong> (+3–4 OVR/yr)
           </span>
@@ -340,9 +345,10 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
           <div
             style={{
               padding: 14,
-              borderRadius: 10,
-              background: '#09090b',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
+              borderRadius: 11,
+              background:
+                'linear-gradient(155deg, rgba(10, 32, 48, 0.88) 0%, rgba(8, 15, 28, 0.94) 100%)',
+              border: '1px solid rgba(10, 200, 185, 0.48)',
               display: 'flex',
               flexDirection: 'column',
               gap: 12,
@@ -362,20 +368,29 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 7,
-                  fontSize: 12.5,
+                  fontFamily: FONT_SERIF,
+                  fontSize: 13.5,
                   fontWeight: 700,
-                  color: '#f4f4f5',
+                  letterSpacing: '0.05em',
+                  color: '#f0e6d2',
                 }}
               >
-                <Store size={14} color="#38bdf8" />
+                <Store size={15} color="#0ac8b9" />
                 <span>
                   Active Market Quotes for{' '}
-                  <span style={{ color: '#38bdf8' }}>
+                  <span style={{ color: '#5eead4' }}>
                     {shoppedPlayer ? `${shoppedPlayer.ign} (${shoppedPlayer.role})` : 'Shopped Player'}
                   </span>
                 </span>
               </div>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 10.5, color: '#71717a' }}>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  color: '#c8aa6e',
+                }}
+              >
                 INSTANT LEAGUE DEALS
               </span>
             </div>
@@ -391,8 +406,8 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                 style={{
                   padding: 12,
                   borderRadius: 9,
-                  background: '#18181b',
-                  border: '1px solid rgba(52, 211, 153, 0.28)',
+                  background: 'rgba(8, 15, 28, 0.88)',
+                  border: '1px solid rgba(200, 170, 110, 0.35)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -402,19 +417,20 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                 <div>
                   <div
                     style={{
-                      fontFamily: FONT_MONO,
                       fontSize: 10,
-                      color: '#34d399',
-                      letterSpacing: '0.06em',
+                      fontWeight: 700,
+                      color: '#c8aa6e',
+                      letterSpacing: '0.08em',
                     }}
                   >
                     CASH BUYOUT
                   </div>
                   <div
                     style={{
-                      fontFamily: FONT_MONO,
-                      fontSize: 20,
-                      fontWeight: 700,
+                      fontFamily: FONT_DISPLAY,
+                      fontSize: 26,
+                      letterSpacing: '0.04em',
+                      lineHeight: 1.05,
                       color: '#34d399',
                       marginTop: 2,
                     }}
@@ -428,14 +444,14 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                   disabled={busy}
                   onClick={() => void handleAcceptAiBuyout()}
                   style={{
-                    padding: '8px 13px',
-                    borderRadius: 7,
-                    border: '1px solid rgba(52, 211, 153, 0.45)',
-                    background: 'rgba(16, 185, 129, 0.14)',
-                    color: '#34d399',
+                    padding: '8px 14px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(240, 215, 154, 0.65)',
+                    background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                    color: '#09111f',
                     fontFamily: FONT_UI,
                     fontSize: 12,
-                    fontWeight: 700,
+                    fontWeight: 800,
                     cursor: busy ? 'not-allowed' : 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -453,8 +469,8 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                   style={{
                     padding: 12,
                     borderRadius: 9,
-                    background: '#18181b',
-                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                    background: 'rgba(8, 15, 28, 0.88)',
+                    border: '1px solid rgba(10, 200, 185, 0.38)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 8,
@@ -470,10 +486,10 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                   >
                     <span
                       style={{
-                        fontFamily: FONT_MONO,
-                        fontSize: 10,
-                        color: '#38bdf8',
-                        letterSpacing: '0.06em',
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        color: '#5eead4',
+                        letterSpacing: '0.08em',
                       }}
                     >
                       SWAP · {activeShopOffer.swapOffer.aiTeamName}
@@ -481,9 +497,9 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                     {activeShopOffer.swapOffer.cashBonusM > 0 && (
                       <span
                         style={{
-                          fontFamily: FONT_MONO,
-                          fontSize: 10.5,
-                          fontWeight: 700,
+                          fontFamily: FONT_DISPLAY,
+                          fontSize: 16,
+                          letterSpacing: '0.04em',
                           color: '#34d399',
                         }}
                       >
@@ -499,10 +515,10 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                     style={{
                       width: '100%',
                       padding: '8px 12px',
-                      borderRadius: 7,
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      background: 'rgba(56, 189, 248, 0.14)',
-                      color: '#38bdf8',
+                      borderRadius: 8,
+                      border: '1px solid rgba(10, 200, 185, 0.55)',
+                      background: 'rgba(10, 200, 185, 0.16)',
+                      color: '#5eead4',
                       fontFamily: FONT_UI,
                       fontSize: 12,
                       fontWeight: 700,
@@ -543,17 +559,18 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
             >
               <div
                 style={{
-                  fontSize: 12,
+                  fontFamily: FONT_SERIF,
+                  fontSize: 13.5,
                   fontWeight: 700,
                   letterSpacing: '0.06em',
                   textTransform: 'uppercase',
-                  color: '#e4e4e7',
+                  color: '#c8aa6e',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
                 }}
               >
-                <Users size={14} color="#a1a1aa" />
+                <Users size={14} color="#c8aa6e" />
                 Active Starting 5
               </div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -563,13 +580,13 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 4,
-                      fontFamily: FONT_MONO,
-                      fontSize: 10,
+                      fontSize: 10.5,
                       fontWeight: 700,
+                      letterSpacing: '0.05em',
                       padding: '2px 7px',
                       borderRadius: 4,
-                      background: 'rgba(244, 63, 94, 0.14)',
-                      border: '1px solid rgba(251, 113, 133, 0.36)',
+                      background: 'rgba(244, 63, 94, 0.16)',
+                      border: '1px solid rgba(251, 113, 133, 0.42)',
                       color: '#fb7185',
                     }}
                   >
@@ -577,7 +594,7 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                     {fatiguedCount} FATIGUED
                   </span>
                 )}
-                <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#71717a' }}>
+                <span style={{ fontSize: 11.5, color: '#9fb0c8', fontWeight: 600 }}>
                   Base {myTeam.rating.baseAvg.toFixed(1)} · Syn +{myTeam.rating.synergyBonus.toFixed(1)}
                 </span>
               </div>
@@ -593,9 +610,9 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       style={{
                         padding: '12px 14px',
                         borderRadius: 10,
-                        border: '1px dashed rgba(255, 255, 255, 0.12)',
-                        background: '#09090b',
-                        color: '#71717a',
+                        border: '1px dashed rgba(200, 170, 110, 0.25)',
+                        background: 'rgba(8, 15, 28, 0.65)',
+                        color: '#7d8fa8',
                         fontSize: 12,
                         fontWeight: 600,
                       }}
@@ -612,13 +629,13 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       padding: 8,
                       borderRadius: 10,
                       background: starter.fatigued
-                        ? 'rgba(244, 63, 94, 0.06)'
-                        : '#18181b',
+                        ? 'rgba(56, 14, 24, 0.55)'
+                        : 'rgba(8, 15, 28, 0.85)',
                       border: starter.fatigued
-                        ? '1px solid rgba(251, 113, 133, 0.34)'
+                        ? '1px solid rgba(251, 113, 133, 0.45)'
                         : isShopped
-                          ? '1px solid rgba(56, 189, 248, 0.4)'
-                          : '1px solid rgba(255, 255, 255, 0.08)',
+                          ? '1px solid rgba(10, 200, 185, 0.52)'
+                          : '1px solid rgba(200, 170, 110, 0.28)',
                       display: 'flex',
                       alignItems: 'center',
                       gap: 8,
@@ -637,16 +654,18 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       onClick={() => void handleShopPlayer(starter.id)}
                       title={`Shop ${starter.ign} on the league market`}
                       style={{
-                        padding: '7px 10px',
+                        padding: '7px 11px',
                         borderRadius: 7,
                         border: isShopped
-                          ? '1px solid rgba(56, 189, 248, 0.45)'
-                          : '1px solid rgba(255, 255, 255, 0.12)',
-                        background: isShopped ? 'rgba(56, 189, 248, 0.14)' : '#111114',
-                        color: isShopped ? '#38bdf8' : '#a1a1aa',
+                          ? '1px solid rgba(10, 200, 185, 0.55)'
+                          : '1px solid rgba(200, 170, 110, 0.35)',
+                        background: isShopped
+                          ? 'rgba(10, 200, 185, 0.16)'
+                          : 'rgba(16, 27, 46, 0.85)',
+                        color: isShopped ? '#5eead4' : '#f0d79a',
                         fontFamily: FONT_UI,
                         fontSize: 11.5,
-                        fontWeight: 600,
+                        fontWeight: 700,
                         cursor: busy ? 'not-allowed' : 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -675,16 +694,17 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
             >
               <div
                 style={{
-                  fontSize: 12,
+                  fontFamily: FONT_SERIF,
+                  fontSize: 13.5,
                   fontWeight: 700,
                   letterSpacing: '0.06em',
                   textTransform: 'uppercase',
-                  color: '#e4e4e7',
+                  color: '#c8aa6e',
                 }}
               >
                 2-Player Bench ({bench.length} / 2)
               </div>
-              <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#71717a' }}>
+              <span style={{ fontSize: 11.5, color: '#0ac8b9', fontWeight: 600 }}>
                 Instant Role Swap
               </span>
             </div>
@@ -699,10 +719,10 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                     style={{
                       padding: 12,
                       borderRadius: 11,
-                      background: '#18181b',
+                      background: 'rgba(8, 15, 28, 0.85)',
                       border: isShopped
-                        ? '1px solid rgba(56, 189, 248, 0.4)'
-                        : '1px solid rgba(255, 255, 255, 0.09)',
+                        ? '1px solid rgba(10, 200, 185, 0.52)'
+                        : '1px solid rgba(200, 170, 110, 0.3)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 10,
@@ -712,8 +732,8 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
 
                     <div
                       style={{
-                        fontSize: 11.5,
-                        color: '#a1a1aa',
+                        fontSize: 12,
+                        color: '#9fb0c8',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -724,15 +744,16 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                         {currentStarter ? (
                           <>
                             Replaces Starting {bp.role}:{' '}
-                            <strong style={{ color: '#f4f4f5' }}>
+                            <strong style={{ color: '#f0e6d2' }}>
                               {currentStarter.ign} ({currentStarter.rating})
                             </strong>
                             {currentStarter.fatigued ? (
                               <span
                                 style={{
                                   marginLeft: 6,
-                                  fontFamily: FONT_MONO,
                                   fontSize: 10,
+                                  fontWeight: 700,
+                                  letterSpacing: '0.05em',
                                   color: '#fb7185',
                                 }}
                               >
@@ -741,7 +762,7 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                             ) : null}
                           </>
                         ) : (
-                          <strong style={{ color: '#34d399' }}>
+                          <strong style={{ color: '#5eead4' }}>
                             Moves directly into open {bp.role} slot
                           </strong>
                         )}
@@ -756,12 +777,12 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                         style={{
                           flex: '1 1 170px',
                           padding: '8px 12px',
-                          borderRadius: 7,
-                          border: '1px solid rgba(244, 244, 245, 0.25)',
-                          background: '#f4f4f5',
-                          color: '#09090b',
+                          borderRadius: 8,
+                          border: '1px solid rgba(240, 215, 154, 0.65)',
+                          background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                          color: '#09111f',
                           fontFamily: FONT_UI,
-                          fontWeight: 700,
+                          fontWeight: 800,
                           fontSize: 12,
                           cursor: busy ? 'not-allowed' : 'pointer',
                           display: 'inline-flex',
@@ -781,14 +802,14 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                         title="Shop this player for instant cash buyout or AI swap"
                         style={{
                           padding: '8px 11px',
-                          borderRadius: 7,
+                          borderRadius: 8,
                           border: isShopped
-                            ? '1px solid rgba(56, 189, 248, 0.45)'
-                            : '1px solid rgba(255, 255, 255, 0.14)',
-                          background: isShopped ? 'rgba(56, 189, 248, 0.14)' : '#111114',
-                          color: isShopped ? '#38bdf8' : '#e4e4e7',
+                            ? '1px solid rgba(10, 200, 185, 0.55)'
+                            : '1px solid rgba(10, 200, 185, 0.42)',
+                          background: 'rgba(10, 200, 185, 0.16)',
+                          color: '#5eead4',
                           fontFamily: FONT_UI,
-                          fontWeight: 600,
+                          fontWeight: 700,
                           fontSize: 12,
                           cursor: busy ? 'not-allowed' : 'pointer',
                           display: 'inline-flex',
@@ -807,9 +828,9 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                         title="Release player from bench"
                         style={{
                           padding: '8px 10px',
-                          borderRadius: 7,
-                          border: '1px solid rgba(251, 113, 133, 0.28)',
-                          background: 'rgba(244, 63, 94, 0.08)',
+                          borderRadius: 8,
+                          border: '1px solid rgba(251, 113, 133, 0.38)',
+                          background: 'rgba(244, 63, 94, 0.12)',
                           color: '#fb7185',
                           fontFamily: FONT_UI,
                           fontWeight: 600,
@@ -833,8 +854,8 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                   style={{
                     padding: 14,
                     borderRadius: 11,
-                    border: '1px solid rgba(255, 255, 255, 0.09)',
-                    background: '#09090b',
+                    border: '1px solid rgba(200, 170, 110, 0.28)',
+                    background: 'rgba(8, 15, 28, 0.85)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 12,
@@ -851,12 +872,14 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                         padding: '10px 6px',
                       }}
                     >
-                      <PlusCircle size={20} color="#a1a1aa" />
+                      <PlusCircle size={22} color="#c8aa6e" />
                       <div
                         style={{
-                          fontSize: 13,
+                          fontFamily: FONT_SERIF,
+                          fontSize: 14,
                           fontWeight: 700,
-                          color: '#f4f4f5',
+                          letterSpacing: '0.05em',
+                          color: '#f0e6d2',
                         }}
                       >
                         {emptySlotsCount} Open Bench Slot{emptySlotsCount === 1 ? '' : 's'}
@@ -864,7 +887,7 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       <div
                         style={{
                           fontSize: 12,
-                          color: '#71717a',
+                          color: '#9fb0c8',
                           maxWidth: 340,
                           lineHeight: 1.5,
                         }}
@@ -880,11 +903,11 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                           marginTop: 4,
                           padding: '9px 16px',
                           borderRadius: 8,
-                          border: '1px solid rgba(244, 244, 245, 0.28)',
-                          background: '#f4f4f5',
-                          color: '#09090b',
+                          border: '1px solid rgba(240, 215, 154, 0.65)',
+                          background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                          color: '#09111f',
                           fontFamily: FONT_UI,
-                          fontWeight: 700,
+                          fontWeight: 800,
                           fontSize: 12.5,
                           cursor: busy ? 'not-allowed' : 'pointer',
                           display: 'inline-flex',
@@ -908,20 +931,28 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       >
                         <span
                           style={{
-                            fontSize: 11.5,
+                            fontFamily: FONT_SERIF,
+                            fontSize: 12.5,
                             fontWeight: 700,
-                            letterSpacing: '0.05em',
+                            letterSpacing: '0.06em',
                             textTransform: 'uppercase',
-                            color: '#e4e4e7',
+                            color: '#f0d79a',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 6,
                           }}
                         >
-                          <Search size={13} color="#a1a1aa" />
+                          <Search size={13} color="#c8aa6e" />
                           Scouted High-Upside Candidates
                         </span>
-                        <span style={{ fontFamily: FONT_MONO, fontSize: 10.5, color: '#71717a' }}>
+                        <span
+                          style={{
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 15,
+                            letterSpacing: '0.04em',
+                            color: '#c8aa6e',
+                          }}
+                        >
                           $2.0M–$2.5M FEE
                         </span>
                       </div>
@@ -939,8 +970,8 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                                 gap: 8,
                                 padding: 10,
                                 borderRadius: 9,
-                                background: '#18181b',
-                                border: '1px solid rgba(255, 255, 255, 0.09)',
+                                background: 'rgba(10, 19, 34, 0.9)',
+                                border: '1px solid rgba(200, 170, 110, 0.28)',
                               }}
                             >
                               <div
@@ -954,9 +985,9 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                               >
                                 <span
                                   style={{
-                                    fontFamily: FONT_MONO,
                                     fontSize: 10,
-                                    fontWeight: 700,
+                                    fontWeight: 800,
+                                    letterSpacing: '0.06em',
                                     padding: '2px 7px',
                                     borderRadius: 4,
                                     color: trait.color,
@@ -968,17 +999,17 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                                 </span>
                                 <span
                                   style={{
-                                    fontFamily: FONT_MONO,
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                    color: canAfford ? '#34d399' : '#fb7185',
+                                    fontFamily: FONT_DISPLAY,
+                                    fontSize: 16,
+                                    letterSpacing: '0.04em',
+                                    color: canAfford ? '#5eead4' : '#fb7185',
                                   }}
                                 >
-                                  Fee: ${trait.feeM.toFixed(1)}M
+                                  FEE: ${trait.feeM.toFixed(1)}M
                                 </span>
                               </div>
 
-                              <div style={{ fontSize: 11.5, color: '#a1a1aa' }}>
+                              <div style={{ fontSize: 11.5, color: '#9fb0c8' }}>
                                 {trait.detail}
                               </div>
 
@@ -996,14 +1027,14 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                                 style={{
                                   width: '100%',
                                   padding: '8px 12px',
-                                  borderRadius: 7,
+                                  borderRadius: 8,
                                   border: canAfford
-                                    ? '1px solid rgba(52, 211, 153, 0.42)'
-                                    : '1px solid rgba(255, 255, 255, 0.08)',
+                                    ? '1px solid rgba(10, 200, 185, 0.55)'
+                                    : '1px solid rgba(200, 170, 110, 0.16)',
                                   background: canAfford
-                                    ? 'rgba(16, 185, 129, 0.14)'
-                                    : '#111114',
-                                  color: canAfford ? '#34d399' : '#52525b',
+                                    ? 'rgba(10, 200, 185, 0.16)'
+                                    : 'rgba(16, 27, 46, 0.6)',
+                                  color: canAfford ? '#5eead4' : '#64748b',
                                   fontFamily: FONT_UI,
                                   fontWeight: 700,
                                   fontSize: 12,

@@ -5,6 +5,7 @@ import { RoleIcon } from './TeamBadge';
 
 export interface TierInfo {
   label: string;
+  shortLabel: string;
   color: string;
   bg: string;
   border: string;
@@ -14,6 +15,7 @@ export function getTierInfo(rating: number): TierInfo {
   if (rating >= 95) {
     return {
       label: 'Challenger',
+      shortLabel: 'CH',
       color: '#f5d07a',
       bg: 'rgba(200, 170, 110, 0.18)',
       border: 'rgba(245, 208, 122, 0.65)',
@@ -22,6 +24,7 @@ export function getTierInfo(rating: number): TierInfo {
   if (rating >= 90) {
     return {
       label: 'Grandmaster',
+      shortLabel: 'GM',
       color: '#f87171',
       bg: 'rgba(239, 68, 68, 0.16)',
       border: 'rgba(248, 113, 113, 0.6)',
@@ -30,6 +33,7 @@ export function getTierInfo(rating: number): TierInfo {
   if (rating >= 85) {
     return {
       label: 'Master',
+      shortLabel: 'M',
       color: '#c084fc',
       bg: 'rgba(168, 85, 247, 0.16)',
       border: 'rgba(192, 132, 252, 0.55)',
@@ -38,6 +42,7 @@ export function getTierInfo(rating: number): TierInfo {
   if (rating >= 80) {
     return {
       label: 'Diamond',
+      shortLabel: 'D',
       color: '#38bdf8',
       bg: 'rgba(56, 189, 248, 0.16)',
       border: 'rgba(56, 189, 248, 0.55)',
@@ -46,6 +51,7 @@ export function getTierInfo(rating: number): TierInfo {
   if (rating >= 75) {
     return {
       label: 'Emerald',
+      shortLabel: 'E',
       color: '#34d399',
       bg: 'rgba(16, 185, 129, 0.15)',
       border: 'rgba(52, 211, 153, 0.5)',
@@ -53,6 +59,7 @@ export function getTierInfo(rating: number): TierInfo {
   }
   return {
     label: 'Silver',
+    shortLabel: 'S',
     color: '#94a3b8',
     bg: 'rgba(148, 163, 184, 0.14)',
     border: 'rgba(148, 163, 184, 0.45)',
@@ -79,6 +86,7 @@ export interface PlayerCardProps {
   compact?: boolean;
   selected?: boolean;
   disabled?: boolean;
+  hideRating?: boolean;
   delta?: number;
   subtitle?: string;
   onClick?: () => void;
@@ -89,6 +97,7 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
   compact = false,
   selected = false,
   disabled = false,
+  hideRating = false,
   delta,
   subtitle,
   onClick,
@@ -187,7 +196,7 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
         {subtitle && <div className="wm-player-card__subtitle">{subtitle}</div>}
       </div>
 
-      {/* Right OVR + Delta column */}
+      {/* Right OVR / Tier + Delta column */}
       <div className="wm-player-card__right">
         <div
           className="wm-player-card__ovr"
@@ -196,13 +205,17 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
             background: tier.bg,
             borderColor: tier.border,
           }}
-          title={`${tier.label} (${player.rating} OVR)`}
+          title={hideRating ? `${tier.label} Tier` : `${tier.label} (${player.rating} OVR)`}
         >
-          <span className="wm-player-card__ovr-val">{player.rating}</span>
-          {!compact && <span className="wm-player-card__ovr-label">OVR</span>}
+          <span className="wm-player-card__ovr-val">
+            {hideRating ? tier.shortLabel : player.rating}
+          </span>
+          {!compact && (
+            <span className="wm-player-card__ovr-label">{hideRating ? 'TIER' : 'OVR'}</span>
+          )}
         </div>
 
-        {typeof delta === 'number' && delta !== 0 && (
+        {!hideRating && typeof delta === 'number' && delta !== 0 && (
           <span
             className={`wm-player-card__delta ${
               delta > 0 ? 'wm-player-card__delta--pos' : 'wm-player-card__delta--neg'

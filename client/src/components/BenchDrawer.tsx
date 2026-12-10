@@ -1,15 +1,24 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
+  Activity,
   ArrowLeftRight,
+  Banknote,
   Coins,
   PlusCircle,
   Search,
+  Sparkles,
+  Store,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
-import { CompetitorTeam, ROLE_LABELS, ROLES, RoomState } from '@shared/types';
-import { getPlayerAnnualSalary } from '@shared/rating';
+import {
+  CompetitorTeam,
+  ProPlayer,
+  ROLE_LABELS,
+  ROLES,
+  RoomState,
+} from '@shared/types';
 import { PlayerCard } from './PlayerCard';
 import { TeamBadge } from './TeamBadge';
 
@@ -22,12 +31,46 @@ export interface BenchDrawerProps {
   onClose: () => void;
 }
 
-const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(165deg, rgba(14, 24, 42, 0.98) 0%, rgba(5, 11, 20, 0.99) 100%)',
-  border: '1px solid rgba(200, 170, 110, 0.48)',
-  borderRadius: 14,
-  boxShadow: '0 22px 60px rgba(0, 0, 0, 0.72)',
-};
+const FONT_UI = "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif";
+const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace";
+
+function getBenchScoutTraitMeta(player: ProPlayer): {
+  label: string;
+  detail: string;
+  color: string;
+  bg: string;
+  border: string;
+  feeM: number;
+} {
+  if (player.benchTrait === 'CLUTCH_SUB') {
+    return {
+      label: '6TH MAN +2.5',
+      detail: 'Veteran closer (87–93 OVR) · +2.5 OVR impact on sub-in',
+      color: '#fbbf24',
+      bg: 'rgba(245, 158, 11, 0.12)',
+      border: 'rgba(251, 191, 36, 0.34)',
+      feeM: player.annualSalary ?? 2.5,
+    };
+  }
+  if (player.benchTrait === 'META_SPECIALIST') {
+    return {
+      label: 'META SPEC +3',
+      detail: 'Patch specialist (85–90 OVR) · +3 OVR when meta aligns',
+      color: '#38bdf8',
+      bg: 'rgba(56, 189, 248, 0.12)',
+      border: 'rgba(56, 189, 248, 0.34)',
+      feeM: player.annualSalary ?? 2.5,
+    };
+  }
+  return {
+    label: 'PRODIGY',
+    detail: 'Academy talent (82–86 OVR) · +3 to +4 OVR annual growth',
+    color: '#34d399',
+    bg: 'rgba(16, 185, 129, 0.12)',
+    border: 'rgba(52, 211, 153, 0.34)',
+    feeM: player.annualSalary ?? 2.0,
+  };
+}
 
 export const BenchDrawer: React.FC<BenchDrawerProps> = ({
   room,
@@ -40,6 +83,21 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
   const bench = myTeam.bench ?? [];
   const emptySlotsCount = Math.max(0, 2 - bench.length);
   const scoutOffer = myTeam.benchScoutOffer ?? [];
+  const activeShopOffer = myTeam.activeShopOffer ?? null;
+
+  const shoppedPlayer = useMemo(() => {
+    if (!activeShopOffer) return null;
+    for (const role of ROLES) {
+      const s = myTeam.roster[role];
+      if (s && s.id === activeShopOffer.playerId) return s;
+    }
+    return bench.find((b) => b.id === activeShopOffer.playerId) ?? null;
+  }, [activeShopOffer, myTeam.roster, bench]);
+
+  const fatiguedCount = useMemo(
+    () => ROLES.filter((r) => myTeam.roster[r]?.fatigued).length,
+    [myTeam.roster]
+  );
 
   const handleSwapStarter = async (benchPlayerId: string) => {
     if (busy) return;
@@ -76,6 +134,31 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
     });
   };
 
+  const handleShopPlayer = async (targetPlayerId: string) => {
+    if (busy) return;
+    await onAction('trade:shopPlayer', {
+      code: room.code,
+      playerId,
+      targetPlayerId,
+    });
+  };
+
+  const handleAcceptAiBuyout = async () => {
+    if (busy) return;
+    await onAction('trade:acceptAiBuyout', {
+      code: room.code,
+      playerId,
+    });
+  };
+
+  const handleAcceptAiSwap = async () => {
+    if (busy) return;
+    await onAction('trade:acceptAiSwap', {
+      code: room.code,
+      playerId,
+    });
+  };
+
   return (
     <div
       onClick={onClose}
@@ -83,24 +166,30 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 95,
-        background: 'rgba(3, 8, 18, 0.8)',
-        backdropFilter: 'blur(6px)',
+        background: 'rgba(0, 0, 0, 0.78)',
+        backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 18,
+        fontFamily: FONT_UI,
       }}
     >
       <div
-        className="hex-card"
         onClick={(e) => e.stopPropagation()}
         style={{
-          ...cardStyle,
           width: '100%',
-          maxWidth: 960,
+          maxWidth: 1020,
           maxHeight: '90vh',
           overflowY: 'auto',
+          background: '#111114',
+          border: '1px solid rgba(255, 255, 255, 0.09)',
+          borderRadius: 14,
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.82)',
           padding: 22,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
         }}
       >
         {/* Header */}
@@ -111,9 +200,8 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 12,
-            paddingBottom: 16,
-            marginBottom: 18,
-            borderBottom: '1px solid rgba(200, 170, 110, 0.25)',
+            paddingBottom: 14,
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -122,45 +210,53 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
               tag={myTeam.tag}
               teamName={myTeam.name}
               useOfficialLogo={!myTeam.isHuman}
-              size={44}
+              size={40}
             />
             <div>
               <div
                 style={{
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 19,
-                  fontWeight: 800,
-                  letterSpacing: '0.06em',
-                  color: '#f0e6d2',
+                  fontSize: 18,
+                  fontWeight: 700,
+                  letterSpacing: '-0.01em',
+                  color: '#f4f4f5',
                 }}
               >
-                {myTeam.name} · ROSTER &amp; BENCH MANAGER
+                {myTeam.name} · Roster &amp; Bench
               </div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
-                Swap bench specialists into your starting lineup before any series.
+              <div style={{ fontSize: 12.5, color: '#a1a1aa', marginTop: 2 }}>
+                Rotate specialists, rest fatigued starters, or shop players to the league market.
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <div
               style={{
-                padding: '6px 12px',
+                padding: '6px 11px',
                 borderRadius: 8,
-                background: 'rgba(6, 13, 24, 0.85)',
-                border: '1px solid rgba(200, 170, 110, 0.4)',
+                background: '#18181b',
+                border: '1px solid rgba(255, 255, 255, 0.09)',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 7,
               }}
             >
-              <span style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8' }}>TEAM OVR</span>
               <span
                 style={{
-                  fontFamily: "'Bebas Neue', sans-serif",
-                  fontSize: 21,
-                  lineHeight: 1,
-                  color: '#f5dfa4',
+                  fontFamily: FONT_MONO,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  color: '#71717a',
+                }}
+              >
+                OVR
+              </span>
+              <span
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: '#f4f4f5',
                 }}
               >
                 {myTeam.rating.totalOvr}
@@ -169,22 +265,22 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
 
             <div
               style={{
-                padding: '6px 12px',
+                padding: '6px 11px',
                 borderRadius: 8,
-                background: 'rgba(6, 13, 24, 0.85)',
-                border: '1px solid rgba(10, 200, 185, 0.4)',
+                background: '#18181b',
+                border: '1px solid rgba(52, 211, 153, 0.25)',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
+                gap: 6,
               }}
             >
-              <Coins size={14} color="#0ac8b9" />
+              <Coins size={13} color="#34d399" />
               <span
                 style={{
-                  fontFamily: "'Bebas Neue', sans-serif",
-                  fontSize: 21,
-                  lineHeight: 1,
-                  color: '#5eead4',
+                  fontFamily: FONT_MONO,
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: '#34d399',
                 }}
               >
                 ${myTeam.budget.toFixed(1)}M
@@ -196,59 +292,295 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
               onClick={onClose}
               aria-label="Close bench manager"
               style={{
-                background: 'rgba(148, 163, 184, 0.14)',
-                border: '1px solid rgba(148, 163, 184, 0.28)',
+                width: 34,
+                height: 34,
                 borderRadius: 8,
-                padding: 7,
-                color: '#cbd5e1',
+                background: '#18181b',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                color: '#a1a1aa',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
         </div>
+
+        {/* Bench Value Strip */}
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 9,
+            background: '#09090b',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            fontFamily: FONT_MONO,
+            fontSize: 11,
+            color: '#a1a1aa',
+            lineHeight: 1.5,
+          }}
+        >
+          <Sparkles size={13} color="#a1a1aa" style={{ flexShrink: 0 }} />
+          <span>
+            <strong style={{ color: '#e4e4e7' }}>Scrim Depth</strong> (+0.2 per 82+ sub) ·{' '}
+            <strong style={{ color: '#34d399' }}>Fresh Sub</strong> (+2 OVR on sub-in) ·{' '}
+            <strong style={{ color: '#fb7185' }}>Rest Fatigued Starters</strong> ·{' '}
+            <strong style={{ color: '#34d399' }}>Prodigies</strong> (+3–4 OVR/yr)
+          </span>
+        </div>
+
+        {/* Active Shop Offer Inline Bar */}
+        {activeShopOffer && (
+          <div
+            style={{
+              padding: 14,
+              borderRadius: 10,
+              background: '#09090b',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  color: '#f4f4f5',
+                }}
+              >
+                <Store size={14} color="#38bdf8" />
+                <span>
+                  Active Market Quotes for{' '}
+                  <span style={{ color: '#38bdf8' }}>
+                    {shoppedPlayer ? `${shoppedPlayer.ign} (${shoppedPlayer.role})` : 'Shopped Player'}
+                  </span>
+                </span>
+              </div>
+              <span style={{ fontFamily: FONT_MONO, fontSize: 10.5, color: '#71717a' }}>
+                INSTANT LEAGUE DEALS
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: 10,
+              }}
+            >
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 9,
+                  background: '#18181b',
+                  border: '1px solid rgba(52, 211, 153, 0.28)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontFamily: FONT_MONO,
+                      fontSize: 10,
+                      color: '#34d399',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    CASH BUYOUT
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: FONT_MONO,
+                      fontSize: 20,
+                      fontWeight: 700,
+                      color: '#34d399',
+                      marginTop: 2,
+                    }}
+                  >
+                    +${activeShopOffer.cashBuyoutM.toFixed(1)}M
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleAcceptAiBuyout()}
+                  style={{
+                    padding: '8px 13px',
+                    borderRadius: 7,
+                    border: '1px solid rgba(52, 211, 153, 0.45)',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    color: '#34d399',
+                    fontFamily: FONT_UI,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Banknote size={13} />
+                  Sell for Cash
+                </button>
+              </div>
+
+              {activeShopOffer.swapOffer && (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 9,
+                    background: '#18181b',
+                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: FONT_MONO,
+                        fontSize: 10,
+                        color: '#38bdf8',
+                        letterSpacing: '0.06em',
+                      }}
+                    >
+                      SWAP · {activeShopOffer.swapOffer.aiTeamName}
+                    </span>
+                    {activeShopOffer.swapOffer.cashBonusM > 0 && (
+                      <span
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          color: '#34d399',
+                        }}
+                      >
+                        +${activeShopOffer.swapOffer.cashBonusM.toFixed(1)}M
+                      </span>
+                    )}
+                  </div>
+                  <PlayerCard player={activeShopOffer.swapOffer.incomingPlayer} compact />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleAcceptAiSwap()}
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: 7,
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#38bdf8',
+                      fontFamily: FONT_UI,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: busy ? 'not-allowed' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <ArrowLeftRight size={13} />
+                    Accept Swap
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Two-Column Body: Starting 5 | 2-Player Bench */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-            gap: 20,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
+            gap: 18,
             alignItems: 'start',
           }}
         >
           {/* Active Starting 5 */}
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 10,
+                gap: 8,
               }}
             >
               <div
                 style={{
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 13,
-                  fontWeight: 800,
-                  letterSpacing: '0.09em',
-                  color: '#c8aa6e',
-                  display: 'flex',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: '#e4e4e7',
+                  display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
                 }}
               >
-                <Users size={14} />
-                ACTIVE STARTING 5
+                <Users size={14} color="#a1a1aa" />
+                Active Starting 5
               </div>
-              <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                Base {myTeam.rating.baseAvg.toFixed(1)} · Syn +{myTeam.rating.synergyBonus.toFixed(1)}
-              </span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                {fatiguedCount > 0 && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontFamily: FONT_MONO,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: 4,
+                      background: 'rgba(244, 63, 94, 0.14)',
+                      border: '1px solid rgba(251, 113, 133, 0.36)',
+                      color: '#fb7185',
+                    }}
+                  >
+                    <Activity size={11} />
+                    {fatiguedCount} FATIGUED
+                  </span>
+                )}
+                <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#71717a' }}>
+                  Base {myTeam.rating.baseAvg.toFixed(1)} · Syn +{myTeam.rating.synergyBonus.toFixed(1)}
+                </span>
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -261,9 +593,9 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       style={{
                         padding: '12px 14px',
                         borderRadius: 10,
-                        border: '1px dashed rgba(148, 163, 184, 0.28)',
-                        background: 'rgba(6, 13, 24, 0.5)',
-                        color: '#64748b',
+                        border: '1px dashed rgba(255, 255, 255, 0.12)',
+                        background: '#09090b',
+                        color: '#71717a',
                         fontSize: 12,
                         fontWeight: 600,
                       }}
@@ -272,53 +604,105 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                     </div>
                   );
                 }
+                const isShopped = activeShopOffer?.playerId === starter.id;
                 return (
-                  <PlayerCard
+                  <div
                     key={starter.id}
-                    player={starter}
-                    compact
-                    delta={starter.dynamicDelta}
-                  />
+                    style={{
+                      padding: 8,
+                      borderRadius: 10,
+                      background: starter.fatigued
+                        ? 'rgba(244, 63, 94, 0.06)'
+                        : '#18181b',
+                      border: starter.fatigued
+                        ? '1px solid rgba(251, 113, 133, 0.34)'
+                        : isShopped
+                          ? '1px solid rgba(56, 189, 248, 0.4)'
+                          : '1px solid rgba(255, 255, 255, 0.08)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <PlayerCard
+                        player={starter}
+                        compact
+                        delta={starter.dynamicDelta}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleShopPlayer(starter.id)}
+                      title={`Shop ${starter.ign} on the league market`}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: 7,
+                        border: isShopped
+                          ? '1px solid rgba(56, 189, 248, 0.45)'
+                          : '1px solid rgba(255, 255, 255, 0.12)',
+                        background: isShopped ? 'rgba(56, 189, 248, 0.14)' : '#111114',
+                        color: isShopped ? '#38bdf8' : '#a1a1aa',
+                        fontFamily: FONT_UI,
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: busy ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Store size={12} />
+                      Shop
+                    </button>
+                  </div>
                 );
               })}
             </div>
           </div>
 
           {/* 2-Player Bench */}
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 10,
+                gap: 8,
               }}
             >
               <div
                 style={{
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 13,
-                  fontWeight: 800,
-                  letterSpacing: '0.09em',
-                  color: '#0ac8b9',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: '#e4e4e7',
                 }}
               >
-                2-PLAYER BENCH ({bench.length} / 2)
+                2-Player Bench ({bench.length} / 2)
               </div>
-              <span style={{ fontSize: 11, color: '#94a3b8' }}>Instant Starter Swap</span>
+              <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: '#71717a' }}>
+                Instant Role Swap
+              </span>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {bench.map((bp) => {
                 const currentStarter = myTeam.roster[bp.role];
+                const isShopped = activeShopOffer?.playerId === bp.id;
                 return (
                   <div
                     key={bp.id}
                     style={{
                       padding: 12,
                       borderRadius: 11,
-                      background: 'rgba(6, 13, 24, 0.82)',
-                      border: '1px solid rgba(10, 200, 185, 0.35)',
+                      background: '#18181b',
+                      border: isShopped
+                        ? '1px solid rgba(56, 189, 248, 0.4)'
+                        : '1px solid rgba(255, 255, 255, 0.09)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 10,
@@ -328,55 +712,92 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
 
                     <div
                       style={{
-                        fontSize: 11,
-                        color: '#94a3b8',
+                        fontSize: 11.5,
+                        color: '#a1a1aa',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        gap: 8,
                       }}
                     >
                       <span>
                         {currentStarter ? (
                           <>
-                            Swaps with Starting {bp.role}:{' '}
-                            <strong style={{ color: '#e2e8f0' }}>
-                              {currentStarter.ign} ({currentStarter.rating} OVR)
+                            Replaces Starting {bp.role}:{' '}
+                            <strong style={{ color: '#f4f4f5' }}>
+                              {currentStarter.ign} ({currentStarter.rating})
                             </strong>
+                            {currentStarter.fatigued ? (
+                              <span
+                                style={{
+                                  marginLeft: 6,
+                                  fontFamily: FONT_MONO,
+                                  fontSize: 10,
+                                  color: '#fb7185',
+                                }}
+                              >
+                                FATIGUED
+                              </span>
+                            ) : null}
                           </>
                         ) : (
-                          <strong style={{ color: '#5eead4' }}>
+                          <strong style={{ color: '#34d399' }}>
                             Moves directly into open {bp.role} slot
                           </strong>
                         )}
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 7 }}>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handleSwapStarter(bp.id)}
                         style={{
-                          flex: 1,
-                          padding: '9px 14px',
-                          borderRadius: 8,
-                          border: '1px solid rgba(10, 200, 185, 0.7)',
-                          background:
-                            'linear-gradient(135deg, rgba(10, 200, 185, 0.24) 0%, rgba(6, 148, 162, 0.2) 100%)',
-                          color: '#5eead4',
-                          fontWeight: 800,
+                          flex: '1 1 170px',
+                          padding: '8px 12px',
+                          borderRadius: 7,
+                          border: '1px solid rgba(244, 244, 245, 0.25)',
+                          background: '#f4f4f5',
+                          color: '#09090b',
+                          fontFamily: FONT_UI,
+                          fontWeight: 700,
                           fontSize: 12,
-                          letterSpacing: '0.06em',
-                          textTransform: 'uppercase',
                           cursor: busy ? 'not-allowed' : 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: 7,
+                          gap: 6,
                         }}
                       >
-                        <ArrowLeftRight size={14} />
+                        <ArrowLeftRight size={13} />
                         Swap Into Starting {bp.role}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleShopPlayer(bp.id)}
+                        title="Shop this player for instant cash buyout or AI swap"
+                        style={{
+                          padding: '8px 11px',
+                          borderRadius: 7,
+                          border: isShopped
+                            ? '1px solid rgba(56, 189, 248, 0.45)'
+                            : '1px solid rgba(255, 255, 255, 0.14)',
+                          background: isShopped ? 'rgba(56, 189, 248, 0.14)' : '#111114',
+                          color: isShopped ? '#38bdf8' : '#e4e4e7',
+                          fontFamily: FONT_UI,
+                          fontWeight: 600,
+                          fontSize: 12,
+                          cursor: busy ? 'not-allowed' : 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}
+                      >
+                        <Store size={12} />
+                        Shop / Sell
                       </button>
 
                       <button
@@ -385,20 +806,21 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                         onClick={() => void handleRelease(bp.id)}
                         title="Release player from bench"
                         style={{
-                          padding: '9px 12px',
-                          borderRadius: 8,
-                          border: '1px solid rgba(248, 113, 113, 0.35)',
-                          background: 'rgba(239, 68, 68, 0.1)',
-                          color: '#fca5a5',
-                          fontWeight: 700,
+                          padding: '8px 10px',
+                          borderRadius: 7,
+                          border: '1px solid rgba(251, 113, 133, 0.28)',
+                          background: 'rgba(244, 63, 94, 0.08)',
+                          color: '#fb7185',
+                          fontFamily: FONT_UI,
+                          fontWeight: 600,
                           fontSize: 12,
                           cursor: busy ? 'not-allowed' : 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={12} />
                         Release
                       </button>
                     </div>
@@ -411,12 +833,11 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                   style={{
                     padding: 14,
                     borderRadius: 11,
-                    border: '1px solid rgba(10, 200, 185, 0.38)',
-                    background:
-                      'linear-gradient(160deg, rgba(10, 200, 185, 0.08) 0%, rgba(6, 13, 24, 0.86) 100%)',
+                    border: '1px solid rgba(255, 255, 255, 0.09)',
+                    background: '#09090b',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 10,
+                    gap: 12,
                   }}
                 >
                   {scoutOffer.length === 0 ? (
@@ -427,49 +848,52 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                         alignItems: 'center',
                         textAlign: 'center',
                         gap: 8,
-                        padding: '8px 4px',
+                        padding: '10px 6px',
                       }}
                     >
-                      <PlusCircle size={20} color="#0ac8b9" />
+                      <PlusCircle size={20} color="#a1a1aa" />
                       <div
                         style={{
-                          fontSize: 12,
-                          fontWeight: 800,
-                          color: '#f0e6d2',
-                          letterSpacing: '0.05em',
-                          textTransform: 'uppercase',
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: '#f4f4f5',
                         }}
                       >
                         {emptySlotsCount} Open Bench Slot{emptySlotsCount === 1 ? '' : 's'}
                       </div>
-                      <div style={{ fontSize: 11, color: '#94a3b8', maxWidth: 320, lineHeight: 1.5 }}>
-                        Scout 3 free-agent specialists mid-season to sign directly onto your bench.
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: '#71717a',
+                          maxWidth: 340,
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        Scout 3 guaranteed high-upside candidates: a 6th-Man closer (87–93),
+                        an academy Prodigy (82–86), and a Meta Specialist (85–90).
                       </div>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handleScoutBench()}
                         style={{
-                          marginTop: 2,
-                          padding: '10px 18px',
+                          marginTop: 4,
+                          padding: '9px 16px',
                           borderRadius: 8,
-                          border: '1.5px solid rgba(10, 200, 185, 0.8)',
-                          background:
-                            'linear-gradient(135deg, rgba(10, 200, 185, 0.28) 0%, rgba(6, 148, 162, 0.22) 100%)',
-                          color: '#5eead4',
-                          fontWeight: 800,
-                          fontSize: 12,
-                          letterSpacing: '0.06em',
-                          textTransform: 'uppercase',
+                          border: '1px solid rgba(244, 244, 245, 0.28)',
+                          background: '#f4f4f5',
+                          color: '#09090b',
+                          fontFamily: FONT_UI,
+                          fontWeight: 700,
+                          fontSize: 12.5,
                           cursor: busy ? 'not-allowed' : 'pointer',
-                          boxShadow: '0 0 18px rgba(10, 200, 185, 0.2)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 7,
                         }}
                       >
                         <Search size={14} />
-                        {busy ? 'Scouting...' : 'Scout Bench Free Agents (3 Options)'}
+                        {busy ? 'Scouting...' : 'Scout 3 High-Upside Bench Players'}
                       </button>
                     </div>
                   ) : (
@@ -484,66 +908,105 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                       >
                         <span
                           style={{
-                            fontSize: 11,
-                            fontWeight: 800,
-                            letterSpacing: '0.08em',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            letterSpacing: '0.05em',
                             textTransform: 'uppercase',
-                            color: '#5eead4',
+                            color: '#e4e4e7',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 6,
                           }}
                         >
-                          <Search size={13} />
-                          Scouted Free Agents (Pick 1 to Sign)
+                          <Search size={13} color="#a1a1aa" />
+                          Scouted High-Upside Candidates
                         </span>
-                        <span style={{ fontSize: 10, color: '#94a3b8' }}>
-                          Cap: $3.0M max
+                        <span style={{ fontFamily: FONT_MONO, fontSize: 10.5, color: '#71717a' }}>
+                          $2.0M–$2.5M FEE
                         </span>
                       </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         {scoutOffer.map((p) => {
-                          const signCost = Math.min(3.0, getPlayerAnnualSalary(p.rating));
-                          const canAfford = myTeam.budget + 0.001 >= signCost;
+                          const trait = getBenchScoutTraitMeta(p);
+                          const canAfford = myTeam.budget + 0.001 >= trait.feeM;
                           return (
                             <div
                               key={p.id}
                               style={{
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: 6,
-                                padding: 8,
+                                gap: 8,
+                                padding: 10,
                                 borderRadius: 9,
-                                background: 'rgba(5, 11, 20, 0.78)',
-                                border: '1px solid rgba(148, 163, 184, 0.2)',
+                                background: '#18181b',
+                                border: '1px solid rgba(255, 255, 255, 0.09)',
                               }}
                             >
-                              <PlayerCard player={p} hideRating compact />
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexWrap: 'wrap',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 6,
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontFamily: FONT_MONO,
+                                    fontSize: 10,
+                                    fontWeight: 700,
+                                    padding: '2px 7px',
+                                    borderRadius: 4,
+                                    color: trait.color,
+                                    background: trait.bg,
+                                    border: `1px solid ${trait.border}`,
+                                  }}
+                                >
+                                  {trait.label}
+                                </span>
+                                <span
+                                  style={{
+                                    fontFamily: FONT_MONO,
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    color: canAfford ? '#34d399' : '#fb7185',
+                                  }}
+                                >
+                                  Fee: ${trait.feeM.toFixed(1)}M
+                                </span>
+                              </div>
+
+                              <div style={{ fontSize: 11.5, color: '#a1a1aa' }}>
+                                {trait.detail}
+                              </div>
+
+                              <PlayerCard player={p} compact />
+
                               <button
                                 type="button"
                                 disabled={busy || !canAfford}
                                 onClick={() => void handleSignBench(p.id)}
                                 title={
                                   canAfford
-                                    ? `Sign ${p.ign} to your bench for $${signCost.toFixed(1)}M`
-                                    : `Need $${signCost.toFixed(1)}M (you have $${myTeam.budget.toFixed(1)}M)`
+                                    ? `Sign ${p.ign} to your bench for $${trait.feeM.toFixed(1)}M`
+                                    : `Need $${trait.feeM.toFixed(1)}M (you have $${myTeam.budget.toFixed(1)}M)`
                                 }
                                 style={{
                                   width: '100%',
                                   padding: '8px 12px',
                                   borderRadius: 7,
                                   border: canAfford
-                                    ? '1px solid rgba(10, 200, 185, 0.65)'
-                                    : '1px solid rgba(148, 163, 184, 0.25)',
+                                    ? '1px solid rgba(52, 211, 153, 0.42)'
+                                    : '1px solid rgba(255, 255, 255, 0.08)',
                                   background: canAfford
-                                    ? 'rgba(10, 200, 185, 0.16)'
-                                    : 'rgba(15, 23, 42, 0.55)',
-                                  color: canAfford ? '#5eead4' : '#64748b',
-                                  fontWeight: 800,
+                                    ? 'rgba(16, 185, 129, 0.14)'
+                                    : '#111114',
+                                  color: canAfford ? '#34d399' : '#52525b',
+                                  fontFamily: FONT_UI,
+                                  fontWeight: 700,
                                   fontSize: 12,
-                                  letterSpacing: '0.05em',
-                                  textTransform: 'uppercase',
                                   cursor: busy || !canAfford ? 'not-allowed' : 'pointer',
                                   display: 'inline-flex',
                                   alignItems: 'center',
@@ -552,7 +1015,7 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                                 }}
                               >
                                 <Coins size={13} />
-                                Sign (${signCost.toFixed(1)}M)
+                                Sign to Bench (${trait.feeM.toFixed(1)}M)
                               </button>
                             </div>
                           );

@@ -263,6 +263,30 @@ function computeMetaEdge(
   return Math.max(-0.6, Math.min(0.6, raw));
 }
 
+function computePlayerMatchModifiers(
+  team: CompetitorTeam,
+  isPlayoffOrKnockout: boolean,
+  activeMeta?: PatchMeta | null
+): number {
+  let mod = 0;
+  const featuredRoles = activeMeta?.featuredRoles ?? [];
+  for (const p of getRosterList(team)) {
+    if (p.fatigued) {
+      mod -= 0.4;
+    }
+    if (p.freshSubBoost) {
+      mod += 0.4;
+    }
+    if (p.benchTrait === 'CLUTCH_SUB' && isPlayoffOrKnockout) {
+      mod += 0.5;
+    }
+    if (p.benchTrait === 'META_SPECIALIST' && featuredRoles.includes(p.role)) {
+      mod += 0.6;
+    }
+  }
+  return Math.round(mod * 100) / 100;
+}
+
 export function simulateMatchSeries(
   series: MatchSeries,
   teamA: CompetitorTeam,
@@ -281,6 +305,17 @@ export function simulateMatchSeries(
   const metaEdgeA = computeMetaEdge(teamA, activeMeta);
   const metaEdgeB = computeMetaEdge(teamB, activeMeta);
 
+  const playerModA = computePlayerMatchModifiers(
+    teamA,
+    isPlayoffOrKnockout,
+    activeMeta
+  );
+  const playerModB = computePlayerMatchModifiers(
+    teamB,
+    isPlayoffOrKnockout,
+    activeMeta
+  );
+
   const playoffBonusA =
     isPlayoffOrKnockout && hasCoachPerk(teamA.coach, 'PLAYOFF_PREP') ? 0.5 : 0;
   const playoffBonusB =
@@ -291,8 +326,10 @@ export function simulateMatchSeries(
   const underdogBonusB =
     teamBOvr < teamAOvr && hasCoachPerk(teamB.coach, 'UNDERDOG_SPIRIT') ? 0.7 : 0;
 
-  const effectiveAOvr = teamAOvr + metaEdgeA + playoffBonusA + underdogBonusA;
-  const effectiveBOvr = teamBOvr + metaEdgeB + playoffBonusB + underdogBonusB;
+  const effectiveAOvr =
+    teamAOvr + metaEdgeA + playerModA + playoffBonusA + underdogBonusA;
+  const effectiveBOvr =
+    teamBOvr + metaEdgeB + playerModB + playoffBonusB + underdogBonusB;
 
   const gameProbA = calculateSingleGameWinProb(
     effectiveAOvr,

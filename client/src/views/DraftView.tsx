@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  Check,
   CheckCircle2,
   Coins,
   Dices,
   Eye,
+  Lock,
   RefreshCw,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -26,10 +28,9 @@ interface DraftViewProps {
 }
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
-  border: '1px solid rgba(200, 170, 110, 0.34)',
+  background: '#111114',
+  border: '1px solid rgba(255, 255, 255, 0.09)',
   borderRadius: 12,
-  boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
 };
 
 const MiniPlayerAvatar: React.FC<{
@@ -38,7 +39,7 @@ const MiniPlayerAvatar: React.FC<{
   borderColor: string;
   textColor?: string;
   size?: number;
-}> = ({ playerId, ign, borderColor, textColor = '#f0e6d2', size = 28 }) => {
+}> = ({ playerId, ign, borderColor, textColor = '#fafafa', size = 28 }) => {
   const src = getPlayerPhotoUrl(playerId, ign);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImg = Boolean(src) && failedSrc !== src;
@@ -58,7 +59,7 @@ const MiniPlayerAvatar: React.FC<{
           objectFit: 'cover',
           objectPosition: 'top center',
           border: `1.5px solid ${borderColor}`,
-          background: '#07101f',
+          background: '#18181b',
           flexShrink: 0,
           display: 'block',
         }}
@@ -73,10 +74,10 @@ const MiniPlayerAvatar: React.FC<{
         height: size,
         borderRadius: '50%',
         border: `1.5px solid ${borderColor}`,
-        background: 'rgba(12, 22, 40, 0.95)',
+        background: '#18181b',
         color: textColor,
         fontSize: Math.max(9, Math.round(size * 0.36)),
-        fontWeight: 800,
+        fontWeight: 700,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -180,11 +181,11 @@ export const DraftView: React.FC<DraftViewProps> = ({
           alignItems: 'center',
           gap: 10,
           flexWrap: 'wrap',
-          marginBottom: 18,
+          marginBottom: 16,
           padding: '10px 14px',
           borderRadius: 10,
-          background: 'rgba(8, 15, 28, 0.85)',
-          border: '1px solid rgba(200, 170, 110, 0.25)',
+          background: '#111114',
+          border: '1px solid rgba(255, 255, 255, 0.09)',
         }}
       >
         <div
@@ -192,16 +193,17 @@ export const DraftView: React.FC<DraftViewProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
+            fontFamily: "'JetBrains Mono', monospace",
             fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '0.1em',
+            fontWeight: 600,
+            letterSpacing: '0.08em',
             textTransform: 'uppercase',
-            color: '#94a3b8',
+            color: '#71717a',
             marginRight: 4,
           }}
         >
-          <Users size={14} color="#c8aa6e" />
-          Managers:
+          <Users size={13} color="#a1a1aa" />
+          Managers
         </div>
 
         {humanTeams.map((team) => {
@@ -216,18 +218,16 @@ export const DraftView: React.FC<DraftViewProps> = ({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 9,
-                padding: '6px 12px',
-                borderRadius: 999,
+                gap: 8,
+                padding: '5px 11px',
+                borderRadius: 8,
                 border: isMe
-                  ? '1px solid rgba(10, 200, 185, 0.7)'
+                  ? '1px solid rgba(255, 255, 255, 0.28)'
                   : teamDone
-                    ? '1px solid rgba(52, 211, 153, 0.5)'
-                    : '1px solid rgba(200, 170, 110, 0.3)',
-                background: isMe
-                  ? 'rgba(10, 200, 185, 0.14)'
-                  : 'rgba(15, 27, 48, 0.85)',
-                color: '#f0e6d2',
+                    ? '1px solid rgba(52, 211, 153, 0.35)'
+                    : '1px solid rgba(255, 255, 255, 0.09)',
+                background: isMe ? '#18181b' : '#16161a',
+                color: '#fafafa',
                 cursor: 'pointer',
                 fontSize: 12,
               }}
@@ -237,94 +237,108 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 tag={team.tag}
                 teamName={team.name}
                 useOfficialLogo={!team.isHuman}
-                size={24}
+                size={22}
               />
-              <span style={{ fontWeight: 700 }}>{team.name}</span>
+              <span style={{ fontWeight: 600 }}>{team.name}</span>
               <span
                 style={{
-                  fontSize: 11,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 10.5,
                   fontWeight: 700,
-                  padding: '2px 7px',
-                  borderRadius: 999,
-                  background: teamDone
-                    ? 'rgba(16, 185, 129, 0.2)'
-                    : 'rgba(200, 170, 110, 0.16)',
-                  color: teamDone ? '#6ee7b7' : '#e6cb8e',
+                  padding: '2px 6px',
+                  borderRadius: 5,
+                  background: teamDone ? 'rgba(16, 185, 129, 0.14)' : '#09090b',
+                  color: teamDone ? '#6ee7b7' : '#a1a1aa',
                 }}
               >
-                {teamDone ? 'DONE ✓' : `R${team.draftRound}/5`}
+                {teamDone ? (
+                  <>
+                    <Check size={10} /> DONE
+                  </>
+                ) : (
+                  `R${team.draftRound}/5`
+                )}
               </span>
               {teamDone && (
                 <span
                   style={{
-                    fontFamily: "'Bebas Neue', sans-serif",
-                    fontSize: 15,
-                    letterSpacing: '0.06em',
-                    color: '#38bdf8',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: '#fafafa',
                   }}
                 >
                   {team.rating.totalOvr} OVR
                 </span>
               )}
-              <Eye size={13} color="#94a3b8" />
+              <Eye size={13} color="#71717a" />
             </button>
           );
         })}
       </div>
 
-      {/* Iconic Worlds Mayhem Header Band */}
+      {/* Broadcast Header Band */}
       <div
-        className="hex-card"
         style={{
           ...cardStyle,
-          padding: '16px 24px',
-          marginBottom: 22,
+          padding: '16px 22px',
+          marginBottom: 20,
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
-          background:
-            'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(200, 170, 110, 0.12) 50%, rgba(16, 27, 46, 0.96) 100%)',
-          borderColor: 'rgba(200, 170, 110, 0.5)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div
             style={{
-              padding: '6px 14px',
+              padding: '7px 12px',
               borderRadius: 8,
-              background: isDone ? 'rgba(16, 185, 129, 0.2)' : 'rgba(200, 170, 110, 0.2)',
-              border: isDone ? '1px solid #34d399' : '1px solid #c8aa6e',
-              fontFamily: "'Bebas Neue', sans-serif",
-              fontSize: 22,
-              letterSpacing: '0.1em',
-              color: isDone ? '#6ee7b7' : '#f5dfa4',
+              background: isDone ? 'rgba(16, 185, 129, 0.14)' : '#18181b',
+              border: isDone
+                ? '1px solid rgba(52, 211, 153, 0.4)'
+                : '1px solid rgba(255, 255, 255, 0.14)',
+              fontFamily: "'JetBrains Mono', monospace",
+              fontSize: 13,
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              color: isDone ? '#6ee7b7' : '#fafafa',
               lineHeight: 1,
             }}
           >
-            {isDone ? '5 / 5 COMPLETE' : `ROUND ${myTeam.draftRound} / 5`}
+            {isDone ? '5/5 COMPLETE' : `ROUND ${myTeam.draftRound}/5`}
           </div>
           <div>
             <div
               style={{
-                fontFamily: "'Cinzel', serif",
-                fontSize: 19,
-                fontWeight: 800,
-                letterSpacing: '0.07em',
-                color: '#f0e6d2',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: 18,
+                fontWeight: 700,
+                letterSpacing: '-0.01em',
+                color: '#fafafa',
               }}
             >
               {headerSubtitle}
             </div>
-            <div style={{ fontSize: 12, color: '#94a3b8' }}>
+            <div style={{ fontSize: 12, color: '#a1a1aa' }}>
               {isDone
                 ? 'All 5 starting roles locked in. Pre-Spring Transfer Market opens once everyone finishes.'
-                : 'Pick 1 player per round from Worlds 2013–2025 legends. Match team/year/region for Synergy OVR!'}
+                : 'Pick 1 player per round from Worlds 2013–2025 legends. Match team, year, or region for Synergy OVR.'}
             </div>
             {!isDone && (
-              <div style={{ fontSize: 11, color: '#c8aa6e', marginTop: 3, fontWeight: 600 }}>
-                1Y = 1x (expires after Year 1) · 2Y = 1.5x · 3Y = 2x (locked 3 yrs)
+              <div
+                style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 11,
+                  color: '#71717a',
+                  marginTop: 3,
+                }}
+              >
+                1Y = 1x (expires after Y1) · 2Y = 1.5x · 3Y = 2x (locked 3 yrs)
               </div>
             )}
           </div>
@@ -337,23 +351,22 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 7,
-                padding: '7px 13px',
+                padding: '7px 12px',
                 borderRadius: 8,
-                background: 'rgba(6, 13, 24, 0.85)',
-                border: '1px solid rgba(52, 211, 153, 0.45)',
+                background: '#16161a',
+                border: '1px solid rgba(255, 255, 255, 0.09)',
                 fontSize: 12,
-                color: '#cbd5e1',
+                color: '#a1a1aa',
               }}
             >
-              <Coins size={14} color="#facc15" />
-              Budget:{' '}
+              <Coins size={13} color="#34d399" />
+              <span>Budget</span>
               <strong
                 style={{
                   color: '#6ee7b7',
-                  fontFamily: "'Bebas Neue', sans-serif",
-                  fontSize: 17,
-                  letterSpacing: '0.05em',
-                  lineHeight: 1,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 13.5,
+                  fontWeight: 700,
                 }}
               >
                 ${myTeam.budget.toFixed(1)}M
@@ -364,17 +377,27 @@ export const DraftView: React.FC<DraftViewProps> = ({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 8,
-                padding: '7px 13px',
+                gap: 7,
+                padding: '7px 12px',
                 borderRadius: 8,
-                background: 'rgba(6, 13, 24, 0.78)',
-                border: '1px solid rgba(10, 200, 185, 0.35)',
+                background: '#16161a',
+                border: '1px solid rgba(255, 255, 255, 0.09)',
                 fontSize: 12,
-                color: '#cbd5e1',
+                color: '#a1a1aa',
               }}
             >
-              <RefreshCw size={14} color="#0ac8b9" />
-              Rerolls Left: <strong style={{ color: '#5eead4' }}>{myTeam.rerollsLeft}</strong>
+              <RefreshCw size={13} color="#a1a1aa" />
+              <span>Rerolls</span>
+              <strong
+                style={{
+                  color: '#fafafa',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                }}
+              >
+                {myTeam.rerollsLeft}
+              </strong>
             </div>
           </div>
         )}
@@ -385,7 +408,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1.38fr) minmax(320px, 1fr)',
-          gap: 24,
+          gap: 22,
           alignItems: 'start',
         }}
       >
@@ -394,37 +417,42 @@ export const DraftView: React.FC<DraftViewProps> = ({
           {/* CASE A: DRAFT COMPLETE */}
           {isDone && (
             <div
-              className="hex-card"
               style={{
                 ...cardStyle,
                 padding: 24,
-                borderColor: 'rgba(52, 211, 153, 0.5)',
-                background:
-                  'radial-gradient(circle at top, rgba(16, 185, 129, 0.14) 0%, rgba(11, 20, 36, 0.97) 65%)',
+                borderColor: 'rgba(52, 211, 153, 0.35)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-                <CheckCircle2 size={28} color="#34d399" />
+                <CheckCircle2 size={24} color="#34d399" />
                 <div>
                   <h2
                     style={{
                       margin: 0,
-                      fontFamily: "'Cinzel', serif",
-                      fontSize: 22,
-                      color: '#f0e6d2',
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontSize: 20,
+                      fontWeight: 700,
+                      color: '#fafafa',
                     }}
                   >
-                    {myTeam.name} Roster Locked!
+                    {myTeam.name} Roster Locked
                   </h2>
-                  <div style={{ fontSize: 13, color: '#94a3b8' }}>
-                    Base Avg {myTeam.rating.baseAvg.toFixed(1)} + Synergy +
+                  <div
+                    style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 12.5,
+                      color: '#a1a1aa',
+                      marginTop: 2,
+                    }}
+                  >
+                    Base {myTeam.rating.baseAvg.toFixed(1)} + Synergy +
                     {myTeam.rating.synergyBonus.toFixed(1)} ={' '}
-                    <strong style={{ color: '#facc15' }}>{myTeam.rating.totalOvr} Total OVR</strong>
+                    <strong style={{ color: '#fafafa' }}>{myTeam.rating.totalOvr} OVR</strong>
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
                 {ROLES.map((role) => {
                   const p = myTeam.roster[role];
                   if (!p) return null;
@@ -435,34 +463,30 @@ export const DraftView: React.FC<DraftViewProps> = ({
               {pendingFriends.length > 0 ? (
                 <div
                   style={{
-                    padding: '12px 16px',
-                    borderRadius: 10,
-                    background: 'rgba(10, 200, 185, 0.1)',
-                    border: '1px solid rgba(10, 200, 185, 0.35)',
-                    color: '#99f6e4',
+                    padding: '11px 14px',
+                    borderRadius: 8,
+                    background: '#16161a',
+                    border: '1px solid rgba(255, 255, 255, 0.09)',
+                    color: '#a1a1aa',
                     fontSize: 13,
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
+                    fontWeight: 500,
                   }}
                 >
-                  <Sparkles size={16} />
                   Waiting for {pendingFriends.map((f) => `${f.name} (R${f.draftRound}/5)`).join(', ')}...
                 </div>
               ) : (
                 <div
                   style={{
-                    padding: '12px 16px',
-                    borderRadius: 10,
-                    background: 'rgba(200, 170, 110, 0.14)',
-                    border: '1px solid rgba(200, 170, 110, 0.4)',
-                    color: '#f5dfa4',
+                    padding: '11px 14px',
+                    borderRadius: 8,
+                    background: 'rgba(16, 185, 129, 0.12)',
+                    border: '1px solid rgba(52, 211, 153, 0.35)',
+                    color: '#6ee7b7',
                     fontSize: 13,
-                    fontWeight: 700,
+                    fontWeight: 600,
                   }}
                 >
-                  All managers finished! Advancing to Pre-Spring Transfer Market...
+                  All managers finished. Advancing to Pre-Spring Transfer Market...
                 </div>
               )}
             </div>
@@ -471,46 +495,50 @@ export const DraftView: React.FC<DraftViewProps> = ({
           {/* CASE B: NEED TO SPIN */}
           {!isDone && !offer && (
             <div
-              className="hex-card"
               style={{
                 ...cardStyle,
-                padding: '54px 28px',
+                padding: '52px 28px',
                 textAlign: 'center',
-                background:
-                  'radial-gradient(ellipse at center, rgba(10, 200, 185, 0.14) 0%, rgba(11, 20, 36, 0.96) 65%)',
-                borderColor: 'rgba(200, 170, 110, 0.5)',
               }}
             >
               <div
                 style={{
-                  width: 72,
-                  height: 72,
+                  width: 64,
+                  height: 64,
                   margin: '0 auto 18px',
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, rgba(200, 170, 110, 0.2), rgba(10, 200, 185, 0.2))',
-                  border: '2px solid rgba(200, 170, 110, 0.6)',
+                  borderRadius: 14,
+                  background: '#18181b',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#f5dfa4',
-                  boxShadow: '0 0 30px rgba(10, 200, 185, 0.25)',
+                  color: '#fafafa',
                 }}
               >
-                <Dices size={34} />
+                <Dices size={30} />
               </div>
 
               <h2
                 style={{
                   margin: '0 0 10px',
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 24,
-                  color: '#f0e6d2',
-                  letterSpacing: '0.07em',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: '#fafafa',
+                  letterSpacing: '-0.01em',
                 }}
               >
-                ROUND {myTeam.draftRound} WORLDS SPIN
+                Round {myTeam.draftRound} Worlds Spin
               </h2>
-              <p style={{ margin: '0 auto 28px', maxWidth: 440, fontSize: 14, color: '#94a3b8', lineHeight: 1.6 }}>
+              <p
+                style={{
+                  margin: '0 auto 28px',
+                  maxWidth: 440,
+                  fontSize: 14,
+                  color: '#a1a1aa',
+                  lineHeight: 1.6,
+                }}
+              >
                 Draw 3 iconic World Championship rosters from 2013 to 2025. Choose 1 team, then
                 draft 1 player for an open role on your minimap.
               </p>
@@ -520,27 +548,27 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 disabled={busy}
                 onClick={handleSpin}
                 style={{
-                  padding: '16px 46px',
-                  borderRadius: 10,
-                  border: '1.5px solid #f5dfa4',
-                  background: 'linear-gradient(135deg, #c8aa6e 0%, #0ac8b9 100%)',
-                  color: '#06111e',
-                  fontFamily: "'Cinzel', serif",
-                  fontWeight: 900,
-                  fontSize: 18,
-                  letterSpacing: '0.14em',
+                  padding: '14px 44px',
+                  borderRadius: 9,
+                  border: '1px solid #fafafa',
+                  background: '#fafafa',
+                  color: '#09090b',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontWeight: 800,
+                  fontSize: 16,
+                  letterSpacing: '0.1em',
                   textTransform: 'uppercase',
                   cursor: busy ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 0 32px rgba(10, 200, 185, 0.35), 0 0 20px rgba(200, 170, 110, 0.3)',
+                  opacity: busy ? 0.6 : 1,
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 10,
+                  gap: 9,
                 }}
               >
-                <Sparkles size={20} />
+                <Dices size={18} />
                 {busy ? 'Spinning...' : 'SPIN'}
               </button>
-              <div style={{ marginTop: 12, fontSize: 12, color: '#a09b8c' }}>
+              <div style={{ marginTop: 12, fontSize: 12, color: '#71717a' }}>
                 Reveal 3 Historical Worlds Teams
               </div>
             </div>
@@ -560,7 +588,6 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   return (
                     <div
                       key={hTeam.id}
-                      className="hex-card"
                       onClick={() => {
                         if (!busy && availableCount > 0) void handleSelectTeam(hTeam.id);
                       }}
@@ -569,57 +596,10 @@ export const DraftView: React.FC<DraftViewProps> = ({
                         position: 'relative',
                         padding: 18,
                         cursor: busy || availableCount === 0 ? 'not-allowed' : 'pointer',
-                        borderColor: 'rgba(200, 170, 110, 0.45)',
-                        transition: 'transform 0.14s ease, border-color 0.14s ease',
-                        opacity: availableCount === 0 ? 0.55 : 1,
+                        transition: 'border-color 0.14s ease, background 0.14s ease',
+                        opacity: availableCount === 0 ? 0.5 : 1,
                       }}
                     >
-                      {/* Decorative Gold Corner Brackets */}
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: 6,
-                          left: 6,
-                          width: 10,
-                          height: 10,
-                          borderTop: '2px solid #c8aa6e',
-                          borderLeft: '2px solid #c8aa6e',
-                        }}
-                      />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: 6,
-                          right: 6,
-                          width: 10,
-                          height: 10,
-                          borderTop: '2px solid #c8aa6e',
-                          borderRight: '2px solid #c8aa6e',
-                        }}
-                      />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: 6,
-                          left: 6,
-                          width: 10,
-                          height: 10,
-                          borderBottom: '2px solid #c8aa6e',
-                          borderLeft: '2px solid #c8aa6e',
-                        }}
-                      />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: 6,
-                          right: 6,
-                          width: 10,
-                          height: 10,
-                          borderBottom: '2px solid #c8aa6e',
-                          borderRight: '2px solid #c8aa6e',
-                        }}
-                      />
-
                       {/* Team Header */}
                       <div
                         style={{
@@ -637,47 +617,50 @@ export const DraftView: React.FC<DraftViewProps> = ({
                             shortName={hTeam.shortName}
                             primaryColor={hTeam.primaryColor}
                             accentColor={hTeam.accentColor}
-                            size={46}
+                            size={44}
                           />
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                               <span
                                 style={{
-                                  fontFamily: "'Cinzel', serif",
-                                  fontWeight: 800,
-                                  fontSize: 17,
-                                  color: '#f0e6d2',
+                                  fontFamily: "'Space Grotesk', sans-serif",
+                                  fontWeight: 700,
+                                  fontSize: 16.5,
+                                  color: '#fafafa',
                                 }}
                               >
                                 {hTeam.teamName}
                               </span>
                               <span
                                 style={{
-                                  fontFamily: "'Bebas Neue', sans-serif",
-                                  fontSize: 16,
-                                  letterSpacing: '0.08em',
-                                  color: '#0ac8b9',
-                                  background: 'rgba(10, 200, 185, 0.14)',
-                                  padding: '1px 8px',
-                                  borderRadius: 4,
+                                  fontFamily: "'JetBrains Mono', monospace",
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  color: '#fafafa',
+                                  background: '#18181b',
+                                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                                  padding: '2px 7px',
+                                  borderRadius: 5,
                                 }}
                               >
                                 {hTeam.year}
                               </span>
                               <span
                                 style={{
-                                  fontSize: 10,
-                                  fontWeight: 800,
-                                  color: '#cbd5e1',
-                                  background: 'rgba(148, 163, 184, 0.16)',
+                                  fontFamily: "'JetBrains Mono', monospace",
+                                  fontSize: 10.5,
+                                  fontWeight: 600,
+                                  color: '#a1a1aa',
+                                  background: '#16161a',
+                                  border: '1px solid rgba(255, 255, 255, 0.08)',
                                   padding: '2px 7px',
-                                  borderRadius: 4,
+                                  borderRadius: 5,
                                 }}
                               >
                                 {hTeam.region}
                               </span>
                             </div>
-                            <div style={{ fontSize: 12, color: '#c8aa6e', marginTop: 2, fontWeight: 600 }}>
+                            <div style={{ fontSize: 12, color: '#a1a1aa', marginTop: 2 }}>
                               {hTeam.worldsResult}
                             </div>
                           </div>
@@ -685,18 +668,21 @@ export const DraftView: React.FC<DraftViewProps> = ({
 
                         <span
                           style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
                             padding: '6px 12px',
-                            borderRadius: 6,
-                            background: 'rgba(200, 170, 110, 0.18)',
-                            border: '1px solid rgba(200, 170, 110, 0.5)',
-                            color: '#f5dfa4',
-                            fontSize: 11,
-                            fontWeight: 800,
-                            letterSpacing: '0.07em',
-                            textTransform: 'uppercase',
+                            borderRadius: 7,
+                            background: '#18181b',
+                            border: '1px solid rgba(255, 255, 255, 0.14)',
+                            color: '#fafafa',
+                            fontFamily: "'Space Grotesk', sans-serif",
+                            fontSize: 12,
+                            fontWeight: 600,
                           }}
                         >
-                          Select Team →
+                          Select Team
+                          <ArrowRight size={13} />
                         </span>
                       </div>
 
@@ -724,12 +710,10 @@ export const DraftView: React.FC<DraftViewProps> = ({
                                 gap: 6,
                                 padding: '7px 9px',
                                 borderRadius: 8,
-                                background: dimmed
-                                  ? 'rgba(6, 12, 24, 0.4)'
-                                  : 'rgba(6, 13, 24, 0.85)',
+                                background: dimmed ? '#0c0c0f' : '#16161a',
                                 border: dimmed
-                                  ? '1px solid rgba(148, 163, 184, 0.14)'
-                                  : `1px solid ${tier.border}`,
+                                  ? '1px solid rgba(255, 255, 255, 0.05)'
+                                  : '1px solid rgba(255, 255, 255, 0.09)',
                                 opacity: dimmed ? 0.42 : 1,
                               }}
                             >
@@ -746,8 +730,8 @@ export const DraftView: React.FC<DraftViewProps> = ({
                                   <div
                                     style={{
                                       fontSize: 12,
-                                      fontWeight: 700,
-                                      color: '#f0e6d2',
+                                      fontWeight: 600,
+                                      color: '#fafafa',
                                       whiteSpace: 'nowrap',
                                       overflow: 'hidden',
                                       textOverflow: 'ellipsis',
@@ -756,7 +740,13 @@ export const DraftView: React.FC<DraftViewProps> = ({
                                   >
                                     {p.ign}
                                   </div>
-                                  <div style={{ fontSize: 9, color: '#94a3b8' }}>
+                                  <div
+                                    style={{
+                                      fontFamily: "'JetBrains Mono', monospace",
+                                      fontSize: 9.5,
+                                      color: '#71717a',
+                                    }}
+                                  >
                                     {isFilled ? 'FILLED' : isDupIgn ? 'DUPLICATE' : ROLE_LABELS[role]}
                                   </div>
                                 </div>
@@ -764,9 +754,10 @@ export const DraftView: React.FC<DraftViewProps> = ({
                               <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
                                 <span
                                   style={{
-                                    fontSize: 10,
-                                    fontWeight: 700,
-                                    color: '#94a3b8',
+                                    fontFamily: "'JetBrains Mono', monospace",
+                                    fontSize: 10.5,
+                                    fontWeight: 600,
+                                    color: '#a1a1aa',
                                     whiteSpace: 'nowrap',
                                   }}
                                   title="Base 1-Year Annual Salary"
@@ -776,11 +767,11 @@ export const DraftView: React.FC<DraftViewProps> = ({
                                 <span
                                   title={`${tier.label} Tier`}
                                   style={{
-                                    fontFamily: "'Bebas Neue', sans-serif",
-                                    fontSize: 13,
-                                    letterSpacing: '0.06em',
+                                    fontFamily: "'JetBrains Mono', monospace",
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
                                     lineHeight: 1,
-                                    padding: '4px 7px',
+                                    padding: '4px 6px',
                                     borderRadius: 5,
                                     color: tier.color,
                                     background: tier.bg,
@@ -803,16 +794,18 @@ export const DraftView: React.FC<DraftViewProps> = ({
                             alignItems: 'center',
                             padding: '7px 9px',
                             borderRadius: 8,
-                            background: 'rgba(10, 200, 185, 0.08)',
-                            border: '1px dashed rgba(10, 200, 185, 0.3)',
+                            background: '#16161a',
+                            border: '1px dashed rgba(255, 255, 255, 0.14)',
                             fontSize: 11,
-                            color: '#5eead4',
-                            fontWeight: 700,
+                            color: '#e4e4e7',
+                            fontWeight: 600,
                             textAlign: 'center',
                           }}
                         >
-                          <span>{availableCount} Open Slot{availableCount === 1 ? '' : 's'}</span>
-                          <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 500 }}>
+                          <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                            {availableCount} Open Slot{availableCount === 1 ? '' : 's'}
+                          </span>
+                          <span style={{ fontSize: 10, color: '#71717a', fontWeight: 500 }}>
                             Click card to pick
                           </span>
                         </div>
@@ -829,29 +822,29 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   disabled={busy || myTeam.rerollsLeft <= 0}
                   onClick={handleReroll}
                   style={{
-                    padding: '12px 28px',
+                    padding: '11px 24px',
                     borderRadius: 8,
                     border:
                       myTeam.rerollsLeft > 0
-                        ? '1px solid rgba(10, 200, 185, 0.65)'
-                        : '1px solid rgba(148, 163, 184, 0.25)',
-                    background:
-                      myTeam.rerollsLeft > 0
-                        ? 'rgba(10, 200, 185, 0.14)'
-                        : 'rgba(15, 23, 42, 0.6)',
-                    color: myTeam.rerollsLeft > 0 ? '#5eead4' : '#64748b',
-                    fontWeight: 800,
+                        ? '1px solid rgba(255, 255, 255, 0.16)'
+                        : '1px solid rgba(255, 255, 255, 0.07)',
+                    background: myTeam.rerollsLeft > 0 ? '#18181b' : '#111114',
+                    color: myTeam.rerollsLeft > 0 ? '#fafafa' : '#52525b',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: 700,
                     fontSize: 13,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
                     cursor: busy || myTeam.rerollsLeft <= 0 ? 'not-allowed' : 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 8,
                   }}
                 >
-                  <RefreshCw size={15} />
-                  REROLL ({myTeam.rerollsLeft} left)
+                  <RefreshCw size={14} />
+                  <span>Reroll</span>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#a1a1aa' }}>
+                    ({myTeam.rerollsLeft} left)
+                  </span>
                 </button>
               </div>
             </>
@@ -859,7 +852,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
 
           {/* CASE D: PICK PLAYER FROM SELECTED HISTORICAL TEAM */}
           {!isDone && offer && selectedHistoricalTeam && (
-            <div className="hex-card" style={{ ...cardStyle, padding: 20 }}>
+            <div style={{ ...cardStyle, padding: 20 }}>
               <div
                 style={{
                   display: 'flex',
@@ -876,11 +869,11 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   style={{
                     padding: '7px 12px',
                     borderRadius: 7,
-                    border: '1px solid rgba(200, 170, 110, 0.4)',
-                    background: 'rgba(6, 13, 24, 0.78)',
-                    color: '#e6cb8e',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    background: '#18181b',
+                    color: '#fafafa',
                     fontSize: 12,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -902,24 +895,30 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   <div>
                     <div
                       style={{
-                        fontFamily: "'Cinzel', serif",
-                        fontWeight: 800,
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: 700,
                         fontSize: 16,
-                        color: '#f0e6d2',
+                        color: '#fafafa',
                       }}
                     >
-                      {selectedHistoricalTeam.teamName} ({selectedHistoricalTeam.year})
+                      {selectedHistoricalTeam.teamName}{' '}
+                      <span style={{ fontFamily: "'JetBrains Mono', monospace", color: '#a1a1aa' }}>
+                        ({selectedHistoricalTeam.year})
+                      </span>
                     </div>
-                    <div style={{ fontSize: 11, color: '#c8aa6e' }}>
+                    <div style={{ fontSize: 11.5, color: '#a1a1aa' }}>
                       {selectedHistoricalTeam.region} · {selectedHistoricalTeam.worldsResult}
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: '#a1a1aa', marginBottom: 12 }}>
                 Choose a contract length to draft an available starter into your open role (Budget:{' '}
-                <strong style={{ color: '#6ee7b7' }}>${myTeam.budget.toFixed(1)}M</strong>):
+                <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#6ee7b7' }}>
+                  ${myTeam.budget.toFixed(1)}M
+                </strong>
+                ):
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -941,8 +940,8 @@ export const DraftView: React.FC<DraftViewProps> = ({
                           gap: 8,
                           padding: 10,
                           borderRadius: 10,
-                          background: 'rgba(6, 13, 24, 0.65)',
-                          border: '1px solid rgba(200, 170, 110, 0.22)',
+                          background: '#16161a',
+                          border: '1px solid rgba(255, 255, 255, 0.08)',
                         }}
                       >
                         <PlayerCard
@@ -970,7 +969,6 @@ export const DraftView: React.FC<DraftViewProps> = ({
                               !isEmergencyFallback && cost > myTeam.budget - minReserve + 0.001;
                             const btnDisabled = busy || isDuplicate || unaffordable;
                             const isLongest = years === 3;
-                            const isMid = years === 2;
 
                             return (
                               <button
@@ -993,35 +991,21 @@ export const DraftView: React.FC<DraftViewProps> = ({
                                   padding: '8px 10px',
                                   borderRadius: 7,
                                   border: btnDisabled
-                                    ? '1px solid rgba(148, 163, 184, 0.2)'
+                                    ? '1px solid rgba(255, 255, 255, 0.06)'
                                     : isLongest
-                                      ? '1px solid rgba(10, 200, 185, 0.65)'
-                                      : isMid
-                                        ? '1px solid rgba(200, 170, 110, 0.6)'
-                                        : '1px solid rgba(148, 163, 184, 0.45)',
-                                  background: btnDisabled
-                                    ? 'rgba(15, 23, 42, 0.5)'
-                                    : isLongest
-                                      ? 'rgba(10, 200, 185, 0.16)'
-                                      : isMid
-                                        ? 'rgba(200, 170, 110, 0.16)'
-                                        : 'rgba(30, 41, 59, 0.72)',
-                                  color: btnDisabled
-                                    ? '#64748b'
-                                    : isLongest
-                                      ? '#5eead4'
-                                      : isMid
-                                        ? '#f5dfa4'
-                                        : '#e2e8f0',
-                                  fontWeight: 800,
+                                      ? '1px solid rgba(255, 255, 255, 0.24)'
+                                      : '1px solid rgba(255, 255, 255, 0.12)',
+                                  background: btnDisabled ? '#0c0c0f' : '#18181b',
+                                  color: btnDisabled ? '#52525b' : '#fafafa',
+                                  fontFamily: "'JetBrains Mono', monospace",
+                                  fontWeight: 700,
                                   fontSize: 12,
-                                  letterSpacing: '0.03em',
                                   cursor: btnDisabled ? 'not-allowed' : 'pointer',
                                   opacity: btnDisabled ? 0.55 : 1,
                                   textAlign: 'center',
                                 }}
                               >
-                                {years} Yr · ${cost.toFixed(1)}M
+                                {years}Y · ${cost.toFixed(1)}M
                               </button>
                             );
                           })}
@@ -1036,8 +1020,8 @@ export const DraftView: React.FC<DraftViewProps> = ({
         </div>
 
         {/* RIGHT PANEL: LIVE MINIMAP & TEAM POWER RATING */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'sticky', top: 76 }}>
-          <div className="hex-card" style={{ ...cardStyle, padding: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'sticky', top: 74 }}>
+          <div style={{ ...cardStyle, padding: 16 }}>
             <div
               style={{
                 display: 'flex',
@@ -1055,21 +1039,34 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   size={34}
                 />
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: 14, color: '#f0e6d2' }}>
+                  <div
+                    style={{
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontWeight: 700,
+                      fontSize: 14,
+                      color: '#fafafa',
+                    }}
+                  >
                     {myTeam.name}
                   </div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                    {filledRoles.size} / 5 Starters Drafted
+                  <div
+                    style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 11,
+                      color: '#71717a',
+                    }}
+                  >
+                    {filledRoles.size}/5 Starters Drafted
                   </div>
                 </div>
               </div>
               {isDone ? (
                 <span
                   style={{
-                    fontFamily: "'Bebas Neue', sans-serif",
-                    fontSize: 22,
-                    color: '#c8aa6e',
-                    letterSpacing: '0.06em',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 16,
+                    fontWeight: 700,
+                    color: '#fafafa',
                   }}
                 >
                   {myTeam.rating.totalOvr} OVR
@@ -1077,18 +1074,19 @@ export const DraftView: React.FC<DraftViewProps> = ({
               ) : (
                 <span
                   style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    letterSpacing: '0.06em',
                     textTransform: 'uppercase',
-                    color: '#94a3b8',
-                    padding: '3px 9px',
-                    borderRadius: 999,
-                    background: 'rgba(148, 163, 184, 0.12)',
-                    border: '1px solid rgba(148, 163, 184, 0.24)',
+                    color: '#a1a1aa',
+                    padding: '3px 8px',
+                    borderRadius: 6,
+                    background: '#16161a',
+                    border: '1px solid rgba(255, 255, 255, 0.09)',
                   }}
                 >
-                  Drafting...
+                  Drafting
                 </span>
               )}
             </div>
@@ -1097,18 +1095,19 @@ export const DraftView: React.FC<DraftViewProps> = ({
           </div>
 
           {/* Live Team Power Rating Card */}
-          <div className="hex-card" style={{ ...cardStyle, padding: 18 }}>
+          <div style={{ ...cardStyle, padding: 18 }}>
             <div
               style={{
-                fontFamily: "'Cinzel', serif",
-                fontSize: 13,
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: 12.5,
                 fontWeight: 700,
-                letterSpacing: '0.1em',
-                color: '#c8aa6e',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: '#a1a1aa',
                 marginBottom: 12,
               }}
             >
-              TEAM POWER RATING
+              Team Power Rating
             </div>
 
             <div
@@ -1116,28 +1115,37 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, 1fr)',
                 gap: 10,
-                marginBottom: isDone ? 14 : 8,
+                marginBottom: isDone ? 14 : 10,
               }}
             >
               <div
                 style={{
                   padding: '10px 8px',
                   borderRadius: 8,
-                  background: 'rgba(6, 13, 24, 0.78)',
-                  border: isDone
-                    ? '1px solid rgba(200, 170, 110, 0.35)'
-                    : '1px dashed rgba(200, 170, 110, 0.28)',
+                  background: '#16161a',
+                  border: '1px solid rgba(255, 255, 255, 0.09)',
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>TOTAL OVR</div>
+                <div
+                  style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 10,
+                    color: '#71717a',
+                    fontWeight: 600,
+                    marginBottom: 4,
+                  }}
+                >
+                  TOTAL OVR
+                </div>
                 {isDone ? (
                   <div
                     style={{
-                      fontFamily: "'Bebas Neue', sans-serif",
-                      fontSize: 30,
-                      lineHeight: 1.05,
-                      color: '#facc15',
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 24,
+                      fontWeight: 700,
+                      lineHeight: 1.1,
+                      color: '#fafafa',
                     }}
                   >
                     {myTeam.rating.totalOvr}
@@ -1146,14 +1154,19 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   <div
                     title="Revealed after Round 5"
                     style={{
-                      fontFamily: "'Bebas Neue', sans-serif",
-                      fontSize: 24,
-                      lineHeight: 1.3,
-                      color: '#94a3b8',
-                      letterSpacing: '0.08em',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 5,
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 16,
+                      fontWeight: 700,
+                      lineHeight: 1.5,
+                      color: '#71717a',
                     }}
                   >
-                    🔒 ???
+                    <Lock size={13} />
+                    ???
                   </div>
                 )}
               </div>
@@ -1162,21 +1175,30 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 style={{
                   padding: '10px 8px',
                   borderRadius: 8,
-                  background: 'rgba(6, 13, 24, 0.78)',
-                  border: isDone
-                    ? '1px solid rgba(148, 163, 184, 0.2)'
-                    : '1px dashed rgba(148, 163, 184, 0.22)',
+                  background: '#16161a',
+                  border: '1px solid rgba(255, 255, 255, 0.09)',
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>BASE AVG</div>
+                <div
+                  style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 10,
+                    color: '#71717a',
+                    fontWeight: 600,
+                    marginBottom: 4,
+                  }}
+                >
+                  BASE AVG
+                </div>
                 {isDone ? (
                   <div
                     style={{
-                      fontFamily: "'Bebas Neue', sans-serif",
-                      fontSize: 30,
-                      lineHeight: 1.05,
-                      color: '#f0e6d2',
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 24,
+                      fontWeight: 700,
+                      lineHeight: 1.1,
+                      color: '#e4e4e7',
                     }}
                   >
                     {myTeam.rating.baseAvg.toFixed(1)}
@@ -1185,14 +1207,19 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   <div
                     title="Revealed after Round 5"
                     style={{
-                      fontFamily: "'Bebas Neue', sans-serif",
-                      fontSize: 24,
-                      lineHeight: 1.3,
-                      color: '#94a3b8',
-                      letterSpacing: '0.08em',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 5,
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 16,
+                      fontWeight: 700,
+                      lineHeight: 1.5,
+                      color: '#71717a',
                     }}
                   >
-                    🔒 ???
+                    <Lock size={13} />
+                    ???
                   </div>
                 )}
               </div>
@@ -1201,18 +1228,29 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 style={{
                   padding: '10px 8px',
                   borderRadius: 8,
-                  background: 'rgba(6, 13, 24, 0.78)',
-                  border: '1px solid rgba(10, 200, 185, 0.35)',
+                  background: '#16161a',
+                  border: '1px solid rgba(255, 255, 255, 0.09)',
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700 }}>SYNERGY</div>
                 <div
                   style={{
-                    fontFamily: "'Bebas Neue', sans-serif",
-                    fontSize: 30,
-                    lineHeight: 1.05,
-                    color: myTeam.rating.synergyBonus > 0 ? '#0ac8b9' : '#64748b',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 10,
+                    color: '#71717a',
+                    fontWeight: 600,
+                    marginBottom: 4,
+                  }}
+                >
+                  SYNERGY
+                </div>
+                <div
+                  style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 24,
+                    fontWeight: 700,
+                    lineHeight: 1.1,
+                    color: myTeam.rating.synergyBonus > 0 ? '#34d399' : '#71717a',
                   }}
                 >
                   +{myTeam.rating.synergyBonus.toFixed(1)}
@@ -1223,14 +1261,17 @@ export const DraftView: React.FC<DraftViewProps> = ({
             {!isDone && (
               <div
                 style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
                   fontSize: 11,
-                  color: '#a09b8c',
-                  textAlign: 'center',
+                  color: '#71717a',
                   marginBottom: 12,
-                  letterSpacing: '0.03em',
                 }}
               >
-                🔒 Revealed after Round 5
+                <Lock size={11} />
+                <span>OVR revealed after Round 5</span>
               </div>
             )}
 
@@ -1240,22 +1281,23 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   <span
                     key={`${note}-${idx}`}
                     style={{
+                      fontFamily: "'JetBrains Mono', monospace",
                       fontSize: 11,
-                      fontWeight: 700,
-                      padding: '4px 9px',
-                      borderRadius: 999,
-                      background: 'rgba(10, 200, 185, 0.14)',
-                      border: '1px solid rgba(10, 200, 185, 0.38)',
-                      color: '#5eead4',
+                      fontWeight: 600,
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      background: '#16161a',
+                      border: '1px solid rgba(52, 211, 153, 0.3)',
+                      color: '#6ee7b7',
                     }}
                   >
-                    ✦ {note}
+                    {note}
                   </span>
                 ))}
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: '#64748b' }}>
-                Draft teammates from the same org, Worlds year, or region to unlock Synergy bonuses!
+              <div style={{ fontSize: 12, color: '#71717a' }}>
+                Draft teammates from the same org, Worlds year, or region to unlock Synergy bonuses.
               </div>
             )}
           </div>
@@ -1270,7 +1312,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
             position: 'fixed',
             inset: 0,
             zIndex: 90,
-            background: 'rgba(3, 8, 18, 0.78)',
+            background: 'rgba(9, 9, 11, 0.82)',
             backdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
@@ -1279,7 +1321,6 @@ export const DraftView: React.FC<DraftViewProps> = ({
           }}
         >
           <div
-            className="hex-card"
             onClick={(e) => e.stopPropagation()}
             style={{
               ...cardStyle,
@@ -1288,7 +1329,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
               maxHeight: '90vh',
               overflowY: 'auto',
               padding: 22,
-              borderColor: 'rgba(200, 170, 110, 0.55)',
+              borderColor: 'rgba(255, 255, 255, 0.14)',
             }}
           >
             <div
@@ -1308,22 +1349,32 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   size={42}
                 />
                 <div>
-                  <div style={{ fontFamily: "'Cinzel', serif", fontWeight: 800, fontSize: 17, color: '#f0e6d2' }}>
-                    {peekTeam.name} [{peekTeam.tag}]
+                  <div
+                    style={{
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontWeight: 700,
+                      fontSize: 16.5,
+                      color: '#fafafa',
+                    }}
+                  >
+                    {peekTeam.name}{' '}
+                    <span style={{ fontFamily: "'JetBrains Mono', monospace", color: '#a1a1aa' }}>
+                      [{peekTeam.tag}]
+                    </span>
                   </div>
-                  <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                  <div style={{ fontSize: 12, color: '#a1a1aa' }}>
                     {peekTeam.ownerName ? `Manager: ${peekTeam.ownerName} · ` : ''}
                     {peekTeam.draftRound > 5 ? (
-                      <>
-                        Total OVR: <strong style={{ color: '#facc15' }}>{peekTeam.rating.totalOvr}</strong>{' '}
+                      <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                        OVR <strong style={{ color: '#fafafa' }}>{peekTeam.rating.totalOvr}</strong>{' '}
                         (Base {peekTeam.rating.baseAvg.toFixed(1)} + Syn +{peekTeam.rating.synergyBonus.toFixed(1)})
-                      </>
+                      </span>
                     ) : (
-                      <>
+                      <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>
                         Drafting (R{peekTeam.draftRound}/5) · Syn{' '}
-                        <strong style={{ color: '#0ac8b9' }}>+{peekTeam.rating.synergyBonus.toFixed(1)}</strong> · 🔒 OVR
-                        revealed after Round 5
-                      </>
+                        <strong style={{ color: '#34d399' }}>+{peekTeam.rating.synergyBonus.toFixed(1)}</strong> · OVR
+                        locked
+                      </span>
                     )}
                   </div>
                 </div>
@@ -1332,11 +1383,11 @@ export const DraftView: React.FC<DraftViewProps> = ({
                 type="button"
                 onClick={() => setPeekTeamId(null)}
                 style={{
-                  background: 'rgba(148, 163, 184, 0.14)',
-                  border: '1px solid rgba(148, 163, 184, 0.28)',
+                  background: '#18181b',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
                   borderRadius: 8,
                   padding: 6,
-                  color: '#cbd5e1',
+                  color: '#a1a1aa',
                   cursor: 'pointer',
                 }}
               >
@@ -1352,16 +1403,17 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   <span
                     key={`${note}-${idx}`}
                     style={{
+                      fontFamily: "'JetBrains Mono', monospace",
                       fontSize: 11,
-                      fontWeight: 700,
-                      padding: '3px 9px',
-                      borderRadius: 999,
-                      background: 'rgba(10, 200, 185, 0.14)',
-                      border: '1px solid rgba(10, 200, 185, 0.35)',
-                      color: '#5eead4',
+                      fontWeight: 600,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: '#16161a',
+                      border: '1px solid rgba(52, 211, 153, 0.3)',
+                      color: '#6ee7b7',
                     }}
                   >
-                    ✦ {note}
+                    {note}
                   </span>
                 ))}
               </div>

@@ -310,8 +310,16 @@ export const App: React.FC = () => {
         (o) => o.targetTeamId === myTeam.id && o.status === 'PENDING'
       )
   );
+  const hasPendingIncomingTrade = Boolean(
+    room &&
+      myTeam &&
+      (room.tradeOffers ?? []).some(
+        (t) => t.toTeamId === myTeam.id && t.status === 'PENDING'
+      )
+  );
+  const hasUrgentIncomingDeal = hasPendingIncomingOffer || hasPendingIncomingTrade;
   const showStaffAlertDot = Boolean(
-    room && myTeam && (!myTeam.sponsor || hasPendingIncomingOffer)
+    room && myTeam && (!myTeam.sponsor || hasUrgentIncomingDeal)
   );
 
   const handleSaveSnapshot = () => {
@@ -371,58 +379,56 @@ export const App: React.FC = () => {
     <div
       style={{
         minHeight: '100vh',
-        background:
-          'radial-gradient(circle at 20% 0%, rgba(10, 200, 185, 0.08) 0%, transparent 40%), radial-gradient(circle at 80% 0%, rgba(200, 170, 110, 0.08) 0%, transparent 45%), #050b14',
-        color: '#f0e6d2',
+        background: '#09090b',
+        color: '#fafafa',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
       }}
     >
-      {/* HEXTECH TOP NAVBAR */}
+      {/* TOP BROADCAST NAVBAR */}
       <header
         className="wm-navbar"
         style={{
           position: 'sticky',
           top: 0,
           zIndex: 60,
-          height: 60,
+          height: 58,
           padding: '0 20px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
-          background: 'rgba(6, 12, 24, 0.92)',
-          backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid rgba(200, 170, 110, 0.35)',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.45)',
+          background: 'rgba(9, 9, 11, 0.92)',
+          backdropFilter: 'blur(12px)',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
         }}
       >
         {/* Left Brand */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
           <div
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 8,
-              background: 'linear-gradient(135deg, rgba(200, 170, 110, 0.25), rgba(10, 200, 185, 0.2))',
-              border: '1px solid #c8aa6e',
+              width: 32,
+              height: 32,
+              borderRadius: 7,
+              background: '#18181b',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#f5dfa4',
+              color: '#fafafa',
               flexShrink: 0,
             }}
           >
-            <Trophy size={18} />
+            <Trophy size={16} />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span
                 style={{
-                  fontFamily: "'Cinzel', serif",
-                  fontWeight: 800,
-                  fontSize: 16,
-                  letterSpacing: '0.09em',
-                  color: '#f0e6d2',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontWeight: 700,
+                  fontSize: 15,
+                  letterSpacing: '0.08em',
+                  color: '#fafafa',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -430,12 +436,13 @@ export const App: React.FC = () => {
               </span>
               <span
                 style={{
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 9,
-                  fontWeight: 800,
-                  letterSpacing: '0.12em',
-                  color: '#04121e',
-                  background: '#0ac8b9',
-                  padding: '2px 6px',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  color: '#09090b',
+                  background: '#fafafa',
+                  padding: '2px 5px',
                   borderRadius: 4,
                 }}
               >
@@ -443,7 +450,14 @@ export const App: React.FC = () => {
               </span>
             </div>
             {room && (
-              <div style={{ fontSize: 10, color: '#a09b8c', letterSpacing: '0.08em' }}>
+              <div
+                style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 10,
+                  color: '#71717a',
+                  letterSpacing: '0.08em',
+                }}
+              >
                 {PHASE_LABELS[room.phase].toUpperCase()}
               </div>
             )}
@@ -463,16 +477,17 @@ export const App: React.FC = () => {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
-                  padding: '5px 11px',
-                  borderRadius: 999,
-                  background: 'rgba(10, 200, 185, 0.12)',
-                  border: '1px solid rgba(10, 200, 185, 0.42)',
-                  color: '#5eead4',
-                  fontSize: 12,
-                  fontWeight: 800,
+                  padding: '5px 10px',
+                  borderRadius: 7,
+                  background: '#16161a',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#e4e4e7',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 11.5,
+                  fontWeight: 700,
                 }}
               >
-                <Globe size={13} />
+                <Globe size={13} color="#a1a1aa" />
                 {room.settings.homeLeague}
               </div>
               <div
@@ -481,16 +496,17 @@ export const App: React.FC = () => {
                   alignItems: 'center',
                   gap: 5,
                   padding: '5px 10px',
-                  borderRadius: 999,
-                  background: 'rgba(200, 170, 110, 0.14)',
-                  border: '1px solid rgba(200, 170, 110, 0.45)',
-                  color: '#f5dfa4',
-                  fontSize: 12,
-                  fontWeight: 800,
+                  borderRadius: 7,
+                  background: '#16161a',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#e4e4e7',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 11.5,
+                  fontWeight: 700,
                 }}
               >
-                <Calendar size={12} />
-                Year {room.seasonYear}
+                <Calendar size={12} color="#a1a1aa" />
+                Y{room.seasonYear}
               </div>
             </div>
           )}
@@ -502,18 +518,18 @@ export const App: React.FC = () => {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
-                padding: '5px 11px',
-                borderRadius: 999,
-                background:
-                  'linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(250, 204, 21, 0.14) 100%)',
-                border: '1px solid rgba(52, 211, 153, 0.5)',
+                gap: 6,
+                padding: '5px 10px',
+                borderRadius: 7,
+                background: '#16161a',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
                 color: '#6ee7b7',
+                fontFamily: "'JetBrains Mono', monospace",
                 fontSize: 12,
-                fontWeight: 800,
+                fontWeight: 700,
               }}
             >
-              <Coins size={13} color="#facc15" />
+              <Coins size={13} color="#34d399" />
               <span>${myTeam.budget.toFixed(1)}M</span>
             </div>
           )}
@@ -527,12 +543,12 @@ export const App: React.FC = () => {
                 alignItems: 'center',
                 gap: 5,
                 padding: '5px 10px',
-                borderRadius: 999,
-                background: 'rgba(245, 158, 11, 0.2)',
-                border: '1px solid rgba(251, 191, 36, 0.65)',
-                color: '#fde047',
-                fontSize: 11,
-                fontWeight: 800,
+                borderRadius: 7,
+                background: 'rgba(245, 158, 11, 0.12)',
+                border: '1px solid rgba(245, 158, 11, 0.4)',
+                color: '#fbbf24',
+                fontSize: 11.5,
+                fontWeight: 700,
               }}
             >
               <AlertCircle size={13} />
@@ -550,21 +566,28 @@ export const App: React.FC = () => {
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 11px',
-                borderRadius: 8,
+                borderRadius: 7,
                 border: benchOpen
-                  ? '1px solid #0ac8b9'
-                  : '1px solid rgba(56, 189, 248, 0.4)',
-                background: benchOpen
-                  ? 'rgba(10, 200, 185, 0.18)'
-                  : 'rgba(15, 27, 48, 0.85)',
-                color: benchOpen ? '#5eead4' : '#bae6fd',
+                  ? '1px solid rgba(255, 255, 255, 0.32)'
+                  : '1px solid rgba(255, 255, 255, 0.1)',
+                background: benchOpen ? '#27272a' : '#16161a',
+                color: '#fafafa',
                 fontSize: 12,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <Users size={14} />
-              Bench ({myTeam.bench.length}/2)
+              <Users size={14} color={benchOpen ? '#fafafa' : '#a1a1aa'} />
+              <span>Bench</span>
+              <span
+                style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 11,
+                  color: '#a1a1aa',
+                }}
+              >
+                {myTeam.bench.length}/2
+              </span>
             </button>
           )}
 
@@ -573,43 +596,43 @@ export const App: React.FC = () => {
             <button
               type="button"
               onClick={() => setStaffOpen(true)}
-              title="Hire Head Coach, sign Season Sponsor & manage Offer Sheets"
+              title="Hire Head Coach, sign Season Sponsor, manage Offer Sheets & Trades"
               style={{
                 position: 'relative',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 11px',
-                borderRadius: 8,
+                borderRadius: 7,
                 border: staffOpen
-                  ? '1px solid #0ac8b9'
-                  : hasPendingIncomingOffer
-                    ? '1px solid rgba(248, 113, 113, 0.7)'
-                    : '1px solid rgba(200, 170, 110, 0.45)',
+                  ? '1px solid rgba(255, 255, 255, 0.32)'
+                  : hasUrgentIncomingDeal
+                    ? '1px solid rgba(239, 68, 68, 0.5)'
+                    : '1px solid rgba(255, 255, 255, 0.1)',
                 background: staffOpen
-                  ? 'rgba(10, 200, 185, 0.18)'
-                  : hasPendingIncomingOffer
-                    ? 'rgba(239, 68, 68, 0.16)'
-                    : 'rgba(15, 27, 48, 0.85)',
-                color: staffOpen ? '#5eead4' : hasPendingIncomingOffer ? '#fecaca' : '#f5dfa4',
+                  ? '#27272a'
+                  : hasUrgentIncomingDeal
+                    ? 'rgba(239, 68, 68, 0.12)'
+                    : '#16161a',
+                color: hasUrgentIncomingDeal ? '#fca5a5' : '#fafafa',
                 fontSize: 12,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <Briefcase size={14} />
+              <Briefcase
+                size={14}
+                color={hasUrgentIncomingDeal ? '#f87171' : staffOpen ? '#fafafa' : '#a1a1aa'}
+              />
               <span>Staff &amp; Deals</span>
               {showStaffAlertDot && (
                 <span
                   className="wm-pulse-dot"
                   style={{
-                    width: 8,
-                    height: 8,
+                    width: 7,
+                    height: 7,
                     borderRadius: '50%',
-                    background: hasPendingIncomingOffer ? '#ef4444' : '#f59e0b',
-                    boxShadow: hasPendingIncomingOffer
-                      ? '0 0 8px rgba(239, 68, 68, 0.9)'
-                      : '0 0 8px rgba(245, 158, 11, 0.9)',
+                    background: hasUrgentIncomingDeal ? '#ef4444' : '#f59e0b',
                     display: 'inline-block',
                     flexShrink: 0,
                   }}
@@ -629,20 +652,18 @@ export const App: React.FC = () => {
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 11px',
-                borderRadius: 8,
+                borderRadius: 7,
                 border: rankingsOpen
-                  ? '1px solid #facc15'
-                  : '1px solid rgba(168, 85, 247, 0.5)',
-                background: rankingsOpen
-                  ? 'rgba(250, 204, 21, 0.2)'
-                  : 'rgba(168, 85, 247, 0.14)',
-                color: rankingsOpen ? '#fef08a' : '#e9d5ff',
+                  ? '1px solid rgba(255, 255, 255, 0.32)'
+                  : '1px solid rgba(255, 255, 255, 0.1)',
+                background: rankingsOpen ? '#27272a' : '#16161a',
+                color: '#fafafa',
                 fontSize: 12,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <BarChart3 size={14} />
+              <BarChart3 size={14} color={rankingsOpen ? '#fafafa' : '#a1a1aa'} />
               Rankings
             </button>
           )}
@@ -657,20 +678,18 @@ export const App: React.FC = () => {
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 11px',
-                borderRadius: 8,
+                borderRadius: 7,
                 border: dynastyOpen
-                  ? '1px solid #facc15'
-                  : '1px solid rgba(250, 204, 21, 0.42)',
-                background: dynastyOpen
-                  ? 'rgba(250, 204, 21, 0.2)'
-                  : 'rgba(200, 170, 110, 0.12)',
-                color: '#fef08a',
+                  ? '1px solid rgba(255, 255, 255, 0.32)'
+                  : '1px solid rgba(255, 255, 255, 0.1)',
+                background: dynastyOpen ? '#27272a' : '#16161a',
+                color: '#fafafa',
                 fontSize: 12,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <Trophy size={14} />
+              <Trophy size={14} color={dynastyOpen ? '#fafafa' : '#a1a1aa'} />
               Dynasty
             </button>
           )}
@@ -686,16 +705,16 @@ export const App: React.FC = () => {
                 alignItems: 'center',
                 gap: 5,
                 padding: '6px 10px',
-                borderRadius: 8,
-                border: '1px solid rgba(52, 211, 153, 0.42)',
-                background: 'rgba(16, 185, 129, 0.12)',
-                color: '#6ee7b7',
+                borderRadius: 7,
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: '#16161a',
+                color: '#e4e4e7',
                 fontSize: 12,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <Download size={13} />
+              <Download size={13} color="#a1a1aa" />
               Save
             </button>
           )}
@@ -710,23 +729,22 @@ export const App: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 7,
-                padding: '5px 12px',
-                borderRadius: 999,
-                background: copiedCode
-                  ? 'rgba(16, 185, 129, 0.2)'
-                  : 'rgba(200, 170, 110, 0.14)',
+                padding: '5px 11px',
+                borderRadius: 7,
+                background: copiedCode ? 'rgba(16, 185, 129, 0.14)' : '#16161a',
                 border: copiedCode
-                  ? '1px solid #34d399'
-                  : '1px solid rgba(200, 170, 110, 0.48)',
-                color: copiedCode ? '#6ee7b7' : '#f5dfa4',
+                  ? '1px solid rgba(52, 211, 153, 0.5)'
+                  : '1px solid rgba(255, 255, 255, 0.1)',
+                color: copiedCode ? '#6ee7b7' : '#fafafa',
+                fontFamily: "'JetBrains Mono', monospace",
                 fontSize: 12,
-                fontWeight: 800,
-                letterSpacing: '0.09em',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
                 cursor: 'pointer',
               }}
             >
               <span>{room.code}</span>
-              {copiedCode ? <Check size={13} /> : <Copy size={13} />}
+              {copiedCode ? <Check size={13} /> : <Copy size={13} color="#a1a1aa" />}
             </button>
           )}
 
@@ -740,21 +758,19 @@ export const App: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                padding: '6px 12px',
-                borderRadius: 8,
+                padding: '6px 11px',
+                borderRadius: 7,
                 border: chatOpen
-                  ? '1px solid #0ac8b9'
-                  : '1px solid rgba(200, 170, 110, 0.35)',
-                background: chatOpen
-                  ? 'rgba(10, 200, 185, 0.18)'
-                  : 'rgba(15, 27, 48, 0.85)',
-                color: chatOpen ? '#5eead4' : '#f0e6d2',
+                  ? '1px solid rgba(255, 255, 255, 0.32)'
+                  : '1px solid rgba(255, 255, 255, 0.1)',
+                background: chatOpen ? '#27272a' : '#16161a',
+                color: '#fafafa',
                 fontSize: 12,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <MessageSquare size={14} />
+              <MessageSquare size={14} color={chatOpen ? '#fafafa' : '#a1a1aa'} />
               Chat
               {unreadChatCount > 0 && (
                 <span
@@ -765,8 +781,9 @@ export const App: React.FC = () => {
                     borderRadius: 999,
                     background: '#ef4444',
                     color: '#fff',
+                    fontFamily: "'JetBrains Mono', monospace",
                     fontSize: 10,
-                    fontWeight: 900,
+                    fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -786,20 +803,17 @@ export const App: React.FC = () => {
               alignItems: 'center',
               gap: 5,
               padding: '5px 9px',
-              borderRadius: 999,
-              background: connected
-                ? 'rgba(34, 197, 94, 0.12)'
-                : 'rgba(245, 158, 11, 0.15)',
-              border: connected
-                ? '1px solid rgba(34, 197, 94, 0.35)'
-                : '1px solid rgba(245, 158, 11, 0.45)',
+              borderRadius: 7,
+              background: '#16161a',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
               color: connected ? '#4ade80' : '#fbbf24',
+              fontFamily: "'JetBrains Mono', monospace",
               fontSize: 11,
-              fontWeight: 700,
+              fontWeight: 600,
             }}
           >
             {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
-            <span>{connected ? 'Live' : 'Offline'}</span>
+            <span>{connected ? 'LIVE' : 'OFFLINE'}</span>
           </div>
         </div>
       </header>
@@ -815,16 +829,16 @@ export const App: React.FC = () => {
           role="alert"
           style={{
             position: 'fixed',
-            top: 72,
+            top: 70,
             right: 20,
             zIndex: 120,
             maxWidth: 420,
             padding: '12px 16px',
             borderRadius: 10,
-            background: 'rgba(69, 10, 10, 0.96)',
-            border: '1px solid rgba(248, 113, 113, 0.7)',
-            boxShadow: '0 10px 30px rgba(0, 0, 0, 0.55)',
-            color: '#fecaca',
+            background: '#18181b',
+            border: '1px solid rgba(239, 68, 68, 0.45)',
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.65)',
+            color: '#fca5a5',
             display: 'flex',
             alignItems: 'center',
             gap: 10,
@@ -840,7 +854,7 @@ export const App: React.FC = () => {
             style={{
               background: 'none',
               border: 'none',
-              color: '#fca5a5',
+              color: '#a1a1aa',
               cursor: 'pointer',
               padding: 2,
             }}
@@ -918,15 +932,14 @@ export const App: React.FC = () => {
         <aside
           style={{
             position: 'fixed',
-            top: 60,
+            top: 58,
             right: 0,
             bottom: 0,
             width: 'min(360px, 100vw)',
             zIndex: 80,
-            background: 'rgba(7, 14, 27, 0.97)',
-            backdropFilter: 'blur(12px)',
-            borderLeft: '1px solid rgba(200, 170, 110, 0.42)',
-            boxShadow: '-12px 0 32px rgba(0, 0, 0, 0.55)',
+            background: '#111114',
+            borderLeft: '1px solid rgba(255, 255, 255, 0.09)',
+            boxShadow: '-12px 0 32px rgba(0, 0, 0, 0.6)',
             display: 'flex',
             flexDirection: 'column',
           }}
@@ -934,24 +947,27 @@ export const App: React.FC = () => {
           <div
             style={{
               padding: '14px 16px',
-              borderBottom: '1px solid rgba(200, 170, 110, 0.25)',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <MessageSquare size={16} color="#0ac8b9" />
+              <MessageSquare size={15} color="#a1a1aa" />
               <span
                 style={{
-                  fontFamily: "'Cinzel', serif",
+                  fontFamily: "'Space Grotesk', sans-serif",
                   fontWeight: 700,
-                  fontSize: 14,
-                  letterSpacing: '0.07em',
-                  color: '#f0e6d2',
+                  fontSize: 13.5,
+                  letterSpacing: '0.06em',
+                  color: '#fafafa',
                 }}
               >
-                ROOM CHAT · {room.code}
+                ROOM CHAT ·{' '}
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", color: '#a1a1aa' }}>
+                  {room.code}
+                </span>
               </span>
             </div>
             <button
@@ -960,7 +976,7 @@ export const App: React.FC = () => {
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#94a3b8',
+                color: '#a1a1aa',
                 cursor: 'pointer',
                 padding: 4,
               }}
@@ -976,12 +992,12 @@ export const App: React.FC = () => {
               padding: 14,
               display: 'flex',
               flexDirection: 'column',
-              gap: 10,
+              gap: 8,
             }}
           >
             {room.chatLog.length === 0 ? (
-              <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', marginTop: 24 }}>
-                No messages yet. Say hi or trash-talk your friends!
+              <div style={{ fontSize: 12, color: '#71717a', textAlign: 'center', marginTop: 24 }}>
+                No messages yet. Say hi or talk strategy with your league.
               </div>
             ) : (
               room.chatLog.map((msg) => (
@@ -990,18 +1006,12 @@ export const App: React.FC = () => {
                   style={{
                     padding: msg.isSystem ? '6px 10px' : '9px 11px',
                     borderRadius: 8,
-                    background: msg.isSystem
-                      ? 'rgba(200, 170, 110, 0.09)'
-                      : 'rgba(15, 27, 48, 0.85)',
-                    border: msg.isSystem
-                      ? '1px solid rgba(200, 170, 110, 0.22)'
-                      : '1px solid rgba(148, 163, 184, 0.16)',
+                    background: msg.isSystem ? '#16161a' : '#18181b',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
                   }}
                 >
                   {msg.isSystem ? (
-                    <div style={{ fontSize: 11, color: '#e6cb8e', fontStyle: 'italic' }}>
-                      ✦ {msg.text}
-                    </div>
+                    <div style={{ fontSize: 11.5, color: '#a1a1aa' }}>{msg.text}</div>
                   ) : (
                     <>
                       <div
@@ -1012,17 +1022,23 @@ export const App: React.FC = () => {
                           marginBottom: 3,
                         }}
                       >
-                        <span style={{ fontSize: 11, fontWeight: 800, color: '#5eead4' }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: '#fafafa' }}>
                           {msg.sender}
                         </span>
-                        <span style={{ fontSize: 10, color: '#64748b' }}>
+                        <span
+                          style={{
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: 10,
+                            color: '#71717a',
+                          }}
+                        >
                           {new Date(msg.timestamp).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
                         </span>
                       </div>
-                      <div style={{ fontSize: 13, color: '#f0e6d2', wordBreak: 'break-word' }}>
+                      <div style={{ fontSize: 13, color: '#e4e4e7', wordBreak: 'break-word' }}>
                         {msg.text}
                       </div>
                     </>
@@ -1037,7 +1053,7 @@ export const App: React.FC = () => {
             onSubmit={handleSendChat}
             style={{
               padding: 12,
-              borderTop: '1px solid rgba(200, 170, 110, 0.25)',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
               display: 'flex',
               gap: 8,
             }}
@@ -1051,9 +1067,9 @@ export const App: React.FC = () => {
                 flex: 1,
                 padding: '9px 12px',
                 borderRadius: 8,
-                border: '1px solid rgba(200, 170, 110, 0.35)',
-                background: 'rgba(6, 12, 24, 0.9)',
-                color: '#f0e6d2',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: '#09090b',
+                color: '#fafafa',
                 fontSize: 13,
                 outline: 'none',
               }}
@@ -1064,11 +1080,11 @@ export const App: React.FC = () => {
               style={{
                 padding: '0 13px',
                 borderRadius: 8,
-                border: '1px solid #0ac8b9',
-                background: 'rgba(10, 200, 185, 0.2)',
-                color: '#5eead4',
+                border: '1px solid #fafafa',
+                background: '#fafafa',
+                color: '#09090b',
                 cursor: chatInput.trim() ? 'pointer' : 'not-allowed',
-                opacity: chatInput.trim() ? 1 : 0.5,
+                opacity: chatInput.trim() ? 1 : 0.4,
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',

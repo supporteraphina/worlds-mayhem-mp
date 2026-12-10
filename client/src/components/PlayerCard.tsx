@@ -82,6 +82,20 @@ function getInitials(ign: string): string {
   return cleaned.slice(0, 2).toUpperCase();
 }
 
+const MICRO_BADGE_BASE: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 3,
+  padding: '1px 6px',
+  borderRadius: 4,
+  fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+  fontSize: 9.5,
+  fontWeight: 600,
+  letterSpacing: '0.04em',
+  lineHeight: 1.45,
+  whiteSpace: 'nowrap',
+};
+
 export interface PlayerCardProps {
   player: ProPlayer;
   compact?: boolean;
@@ -140,9 +154,9 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
         .filter(Boolean)
         .join(' ')}
       style={{
-        borderColor: selected ? '#38bdf8' : tier.border,
+        borderColor: selected ? 'rgba(244, 244, 245, 0.55)' : undefined,
         boxShadow: selected
-          ? '0 0 0 1px rgba(56, 189, 248, 0.55), 0 0 22px rgba(56, 189, 248, 0.25)'
+          ? '0 0 0 1px rgba(244, 244, 245, 0.35)'
           : undefined,
       }}
       onClick={interactive ? onClick : undefined}
@@ -235,91 +249,119 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
           {typeof player.contractYearsLeft === 'number' && (
             <span
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 3,
-                padding: '1px 6px',
-                borderRadius: 999,
-                fontSize: 9,
-                fontWeight: 800,
-                letterSpacing: '0.06em',
-                whiteSpace: 'nowrap',
+                ...MICRO_BADGE_BASE,
                 color:
                   player.contractYearsLeft >= 2
-                    ? '#5eead4'
+                    ? '#a1a1aa'
                     : player.contractYearsLeft === 1
-                      ? '#f5dfa4'
-                      : '#fca5a5',
+                      ? '#fbbf24'
+                      : '#fb7185',
                 background:
                   player.contractYearsLeft >= 2
-                    ? 'rgba(10, 200, 185, 0.16)'
+                    ? 'rgba(255, 255, 255, 0.05)'
                     : player.contractYearsLeft === 1
-                      ? 'rgba(200, 170, 110, 0.16)'
-                      : 'rgba(239, 68, 68, 0.2)',
+                      ? 'rgba(245, 158, 11, 0.12)'
+                      : 'rgba(244, 63, 94, 0.14)',
                 border:
                   player.contractYearsLeft >= 2
-                    ? '1px solid rgba(10, 200, 185, 0.5)'
+                    ? '1px solid rgba(255, 255, 255, 0.1)'
                     : player.contractYearsLeft === 1
-                      ? '1px solid rgba(200, 170, 110, 0.45)'
-                      : '1px solid rgba(248, 113, 113, 0.6)',
+                      ? '1px solid rgba(251, 191, 36, 0.32)'
+                      : '1px solid rgba(251, 113, 133, 0.36)',
               }}
               title={
                 player.contractYearsLeft >= 2
-                  ? `Locked for ${player.contractYearsLeft} seasons`
+                  ? `Under contract for ${player.contractYearsLeft} seasons`
                   : player.contractYearsLeft === 1
-                    ? 'Expires after this season — can be stolen in Offseason Free Agency'
+                    ? 'Final contract year — eligible for Offseason Free Agency'
                     : 'Expiring free agent'
               }
             >
-              {player.contractYearsLeft >= 2
-                ? `📄 ${player.contractYearsLeft}Y`
-                : player.contractYearsLeft === 1
-                  ? '📄 1Y'
-                  : '⏰ EXPIRING'}
+              {player.contractYearsLeft >= 1 ? `${player.contractYearsLeft}Y` : 'EXPIRING'}
             </span>
           )}
 
-          {player.isProspect && (
+          {player.benchTrait === 'CLUTCH_SUB' && (
             <span
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 3,
-                padding: '1px 6px',
-                borderRadius: 999,
-                fontSize: 9,
-                fontWeight: 800,
-                letterSpacing: '0.06em',
-                color: '#fde047',
-                background: 'rgba(250, 204, 21, 0.16)',
-                border: '1px solid rgba(250, 204, 21, 0.48)',
-                whiteSpace: 'nowrap',
+                ...MICRO_BADGE_BASE,
+                color: '#fbbf24',
+                background: 'rgba(245, 158, 11, 0.12)',
+                border: '1px solid rgba(251, 191, 36, 0.32)',
               }}
-              title="Academy prospect with rapid multi-year growth"
+              title="6th Man Clutch Sub: +2.5 OVR impact when subbed into a series"
             >
-              🌟 PROSPECT
+              6TH MAN +2.5
+            </span>
+          )}
+
+          {player.benchTrait === 'META_SPECIALIST' && (
+            <span
+              style={{
+                ...MICRO_BADGE_BASE,
+                color: '#38bdf8',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
+              }}
+              title="Meta Specialist: +3 OVR when patch meta favors this role"
+            >
+              META SPEC +3
+            </span>
+          )}
+
+          {(player.benchTrait === 'PRODIGY' || player.isProspect) && (
+            <span
+              style={{
+                ...MICRO_BADGE_BASE,
+                color: '#34d399',
+                background: 'rgba(16, 185, 129, 0.12)',
+                border: '1px solid rgba(52, 211, 153, 0.32)',
+              }}
+              title="Prodigy with accelerated +3 to +4 OVR annual growth"
+            >
+              PRODIGY
+            </span>
+          )}
+
+          {player.fatigued && (
+            <span
+              style={{
+                ...MICRO_BADGE_BASE,
+                color: '#fb7185',
+                background: 'rgba(244, 63, 94, 0.14)',
+                border: '1px solid rgba(251, 113, 133, 0.38)',
+              }}
+              title="Fatigued (-2 OVR) — swap to bench to recover"
+            >
+              FATIGUED -2
+            </span>
+          )}
+
+          {player.freshSubBoost && (
+            <span
+              style={{
+                ...MICRO_BADGE_BASE,
+                color: '#34d399',
+                background: 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(52, 211, 153, 0.36)',
+              }}
+              title="Fresh Sub boost (+2 OVR) active after coming off the bench"
+            >
+              FRESH SUB +2
             </span>
           )}
 
           {player.wantsTrade && (
             <span
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 3,
-                padding: '1px 6px',
-                borderRadius: 999,
-                fontSize: 9,
-                fontWeight: 800,
-                letterSpacing: '0.06em',
+                ...MICRO_BADGE_BASE,
                 color: '#fbbf24',
-                background: 'rgba(245, 158, 11, 0.18)',
-                border: '1px solid rgba(245, 158, 11, 0.55)',
-                whiteSpace: 'nowrap',
+                background: 'rgba(245, 158, 11, 0.14)',
+                border: '1px solid rgba(251, 191, 36, 0.36)',
               }}
               title="This player is unhappy and wants a trade"
             >
-              ⚠️ WANTS OUT
+              WANTS OUT
             </span>
           )}
 

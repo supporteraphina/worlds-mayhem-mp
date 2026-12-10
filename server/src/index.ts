@@ -628,6 +628,7 @@ io.on('connection', (socket) => {
         code: string;
         playerId: string;
         bids: Record<string, number>;
+        bidYears?: Record<string, 1 | 2 | 3>;
       },
       ack?: AckFn
     ) => {
@@ -639,7 +640,8 @@ io.on('connection', (socket) => {
           roomManager.submitAuctionBids(
             payload.code,
             payload.playerId,
-            payload.bids
+            payload.bids,
+            payload.bidYears
           ),
         ack
       );
@@ -883,6 +885,127 @@ io.on('connection', (socket) => {
             payload.code,
             payload.playerId,
             payload.offerSheetId,
+            payload.decision
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'trade:shopPlayer',
+    (
+      payload: { code: string; playerId: string; targetPlayerId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.shopPlayer(
+            payload.code,
+            payload.playerId,
+            payload.targetPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'trade:acceptAiBuyout',
+    (
+      payload: { code: string; playerId: string; targetPlayerId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.acceptAiBuyout(
+            payload.code,
+            payload.playerId,
+            payload.targetPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'trade:acceptAiSwap',
+    (
+      payload: { code: string; playerId: string; targetPlayerId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.acceptAiSwap(
+            payload.code,
+            payload.playerId,
+            payload.targetPlayerId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'trade:propose',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        toTeamId: string;
+        offeredPlayerId: string;
+        requestedPlayerId?: string | null;
+        requestedCashM: number;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.proposeTrade(
+            payload.code,
+            payload.playerId,
+            payload.toTeamId,
+            payload.offeredPlayerId,
+            payload.requestedPlayerId ?? null,
+            payload.requestedCashM
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'trade:respond',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        tradeOfferId: string;
+        decision: 'ACCEPT' | 'DECLINE';
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.respondTrade(
+            payload.code,
+            payload.playerId,
+            payload.tradeOfferId,
             payload.decision
           ),
         ack

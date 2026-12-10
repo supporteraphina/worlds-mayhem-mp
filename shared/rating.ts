@@ -11,10 +11,10 @@ export function calculateTeamRating(
   roster: Partial<Record<Role, ProPlayer>>,
   extras?: TeamRatingExtras
 ): TeamRatingBreakdown {
-  const formBonus = Math.min(1.5, Math.max(0, Math.round((extras?.formBonus ?? 0) * 10) / 10));
-  const formNotes = formBonus > 0 ? extras?.formNotes ?? ['🔥 In Form (+1.5)'] : [];
+  const formBonus = Math.min(1.0, Math.max(0, Math.round((extras?.formBonus ?? 0) * 10) / 10));
+  const formNotes = formBonus > 0 ? extras?.formNotes ?? ['🔥 In Form (+1.0)'] : [];
   const cohesionBonus = Math.min(
-    3.5,
+    2.0,
     Math.max(0, Math.round((extras?.cohesionBonus ?? 0) * 10) / 10)
   );
   const cohesionNotes = cohesionBonus > 0 ? extras?.cohesionNotes ?? [] : [];
@@ -65,7 +65,7 @@ export function calculateTeamRating(
 
   for (const group of byTeamId.values()) {
     if (group.length >= 2) {
-      const bonus = group.length === 2 ? 1.2 : 2.0;
+      const bonus = group.length === 2 ? 0.8 : 1.4;
       rawSynergy += bonus;
       const sample = group[0];
       const label = group.length === 2 ? 'Duo' : 'Core';
@@ -87,13 +87,13 @@ export function calculateTeamRating(
     if (group.length >= 2) {
       const uniqueYears = new Set(group.map((p) => p.year));
       if (uniqueYears.size >= 2) {
-        rawSynergy += 0.6;
-        synergyNotes.push(`${group.length}x ${teamShort} Legacy (+0.6)`);
+        rawSynergy += 0.4;
+        synergyNotes.push(`${group.length}x ${teamShort} Legacy (+0.4)`);
       }
     }
   }
 
-  // 3. Same region synergy (3+ = +0.5, all 5 = +1.0)
+  // 3. Same region synergy (3+ = +0.3, all 5 = +0.6)
   const byRegion = new Map<string, number>();
   for (const p of players) {
     byRegion.set(p.region, (byRegion.get(p.region) ?? 0) + 1);
@@ -101,17 +101,19 @@ export function calculateTeamRating(
 
   for (const [region, count] of byRegion.entries()) {
     if (count >= 5) {
-      rawSynergy += 1.0;
-      synergyNotes.push(`5x ${region} Full Roster (+1.0)`);
+      rawSynergy += 0.6;
+      synergyNotes.push(`5x ${region} Full Roster (+0.6)`);
     } else if (count >= 3) {
-      rawSynergy += 0.5;
-      synergyNotes.push(`${count}x ${region} Synergy (+0.5)`);
+      rawSynergy += 0.3;
+      synergyNotes.push(`${count}x ${region} Synergy (+0.3)`);
     }
   }
 
-  const synergyBonus = Math.min(3.0, Math.round(rawSynergy * 10) / 10);
-  const totalOvr =
-    Math.round((baseAvg + synergyBonus + formBonus + cohesionBonus) * 10) / 10;
+  const synergyBonus = Math.min(2.0, Math.round(rawSynergy * 10) / 10);
+  const totalOvr = Math.min(
+    99.0,
+    Math.round((baseAvg + synergyBonus + formBonus + cohesionBonus) * 10) / 10
+  );
 
   return {
     baseAvg,

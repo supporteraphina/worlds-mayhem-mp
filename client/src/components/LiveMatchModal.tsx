@@ -30,8 +30,15 @@ export interface LiveMatchModalProps {
   onClose: () => void;
 }
 
+const FONT_DISPLAY = "'Barlow Condensed', system-ui, sans-serif";
+const FONT_BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
+const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
+
 function formatStageLabel(stage: MatchSeries['stage']): string {
-  return stage.replace(/_/g, ' ');
+  return stage
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function findRoleForIgn(
@@ -78,7 +85,7 @@ const LanePlayerAvatar: React.FC<{
         height: 24,
         borderRadius: '50%',
         border: `1.5px solid ${borderColor}`,
-        background: `radial-gradient(circle at 30% 25%, ${player.primaryColor}, #071020 85%)`,
+        background: '#182232',
         overflow: 'hidden',
         display: 'inline-flex',
         alignItems: 'center',
@@ -105,11 +112,11 @@ const LanePlayerAvatar: React.FC<{
       ) : (
         <span
           style={{
+            fontFamily: FONT_MONO,
             fontSize: 9,
             fontWeight: 700,
-            color: '#f8fafc',
+            color: '#F1F5FA',
             lineHeight: 1,
-            letterSpacing: '0.03em',
           }}
         >
           {shortLaneInitials(player.ign)}
@@ -129,10 +136,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
   const games = match.games ?? [];
   const totalGames = games.length;
 
-  // Playback cursors:
-  // activeGameIdx: which game is currently animating (0 .. totalGames - 1)
-  // eventRevealCount: how many events of activeGame are visible (0 .. events.length)
-  // gameWinnerShown: whether the GAME X WINNER banner of activeGame is visible
   const [activeGameIdx, setActiveGameIdx] = useState(0);
   const [eventRevealCount, setEventRevealCount] = useState(0);
   const [gameWinnerShown, setGameWinnerShown] = useState(false);
@@ -140,7 +143,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
   const [viewingGameIdx, setViewingGameIdx] = useState(0);
   const [fastMode, setFastMode] = useState(false);
 
-  // Reset if a different match is opened
   useEffect(() => {
     setActiveGameIdx(0);
     setEventRevealCount(0);
@@ -149,7 +151,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     setViewingGameIdx(0);
   }, [match.id, games.length]);
 
-  // Escape key closes modal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -160,7 +161,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  // Step-by-step playback engine
   useEffect(() => {
     if (isFinished || totalGames === 0) return;
     const currentGame = games[activeGameIdx];
@@ -172,7 +172,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     const totalEvents = currentGame.events.length;
     const speedFactor = fastMode ? 0.45 : 1;
 
-    // 1. Reveal next narrative event
     if (eventRevealCount < totalEvents) {
       const delay = (eventRevealCount === 0 ? 450 : 850) * speedFactor;
       const timer = window.setTimeout(() => {
@@ -181,7 +180,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
       return () => window.clearTimeout(timer);
     }
 
-    // 2. Reveal Game X Winner banner
     if (!gameWinnerShown) {
       const timer = window.setTimeout(() => {
         setGameWinnerShown(true);
@@ -189,7 +187,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
       return () => window.clearTimeout(timer);
     }
 
-    // 3. Advance to next game or complete series
     const timer = window.setTimeout(() => {
       if (activeGameIdx + 1 < totalGames) {
         const nextIdx = activeGameIdx + 1;
@@ -224,13 +221,11 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     setIsFinished(true);
   };
 
-  // How many games have had their winner revealed so far
   const completedCount = useMemo(() => {
     if (isFinished) return totalGames;
     return activeGameIdx + (gameWinnerShown ? 1 : 0);
   }, [isFinished, totalGames, activeGameIdx, gameWinnerShown]);
 
-  // Animated live score based on revealed games
   const { liveScoreA, liveScoreB } = useMemo(() => {
     if (isFinished) {
       return { liveScoreA: match.scoreA, liveScoreB: match.scoreB };
@@ -246,7 +241,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     return { liveScoreA: a, liveScoreB: b };
   }, [isFinished, match.scoreA, match.scoreB, completedCount, games, teamA.id, teamB.id]);
 
-  // Currently displayed game in the right-hand feed
   const displayedGameIdx = isFinished ? viewingGameIdx : activeGameIdx;
   const displayedGame: SimulatedGame | undefined = games[displayedGameIdx];
   const visibleEvents = useMemo(() => {
@@ -261,14 +255,12 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     Boolean(displayedGame) &&
     (isFinished || displayedGameIdx < activeGameIdx || gameWinnerShown);
 
-  // Highlight active player's role on the minimap during live narration
   const latestEvent = visibleEvents[visibleEvents.length - 1];
   const activeHighlightRole = useMemo(
     () => findRoleForIgn(latestEvent?.highlightPlayer, teamA, teamB),
     [latestEvent?.highlightPlayer, teamA, teamB]
   );
 
-  // Win probability percentages
   const probA = Math.round(Math.max(0, Math.min(1, match.teamAWinProb)) * 100);
   const probB = 100 - probA;
 
@@ -294,96 +286,327 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
 
   return (
     <div
-      className="modal-backdrop wm-match-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={`${teamA.name} vs ${teamB.name} live match`}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 110,
+        background: 'rgba(5, 9, 16, 0.84)',
+        backdropFilter: 'blur(8px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+        fontFamily: FONT_BODY,
+      }}
     >
-      <div className="modal-panel wm-match-modal corner-brackets">
-        {/* Close button */}
-        <button
-          type="button"
-          className="wm-match-modal__close"
-          onClick={onClose}
-          aria-label="Close match view"
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          maxWidth: 1140,
+          maxHeight: '92vh',
+          overflowY: 'auto',
+          background: '#0B1018',
+          border: '1px solid #28374E',
+          borderRadius: 12,
+          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 64px rgba(0, 0, 0, 0.72)',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        {/* Top Broadcast Scoreboard */}
+        <div
+          style={{
+            background: '#111824',
+            borderBottom: '1px solid #1E2A3B',
+            padding: '16px 22px 18px',
+          }}
         >
-          <X size={18} />
-        </button>
+          {/* Top Match Meta Row + Close */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              marginBottom: 14,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Swords size={15} strokeWidth={1.75} color="#4595FF" />
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#F1F5FA' }}>
+                {formatStageLabel(match.stage)}
+              </span>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: '#97A9C2',
+                  padding: '2px 8px',
+                  borderRadius: 5,
+                  background: '#182232',
+                }}
+              >
+                {match.label}
+              </span>
+              <span
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 5,
+                  background: '#182232',
+                  border: '1px solid #28374E',
+                  color: '#97A9C2',
+                }}
+              >
+                Bo{match.bestOf}
+              </span>
+            </div>
 
-        {/* Top Match Banner */}
-        <div className="wm-match-banner">
-          <div className="wm-match-banner__eyebrow">
-            <Swords size={13} />
-            <span>
-              {formatStageLabel(match.stage)} · {match.label}
-            </span>
-            <span className="wm-match-banner__bo-chip">
-              Best of {match.bestOf}
-            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close match view"
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                border: '1px solid #28374E',
+                background: '#182232',
+                color: '#97A9C2',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={16} strokeWidth={1.75} />
+            </button>
           </div>
 
-          <div className="wm-match-banner__teams">
-            {/* Team A */}
+          {/* Blue-Side vs Score vs Red-Side */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr auto 1fr',
+              alignItems: 'center',
+              gap: 16,
+              marginBottom: 16,
+            }}
+          >
+            {/* Team A — Blue Side */}
             <div
-              className={`wm-match-team wm-match-team--a ${
-                isFinished && match.winnerId === teamA.id ? 'wm-match-team--winner' : ''
-              }`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                minWidth: 0,
+                padding: '10px 14px',
+                borderRadius: 9,
+                background:
+                  isFinished && match.winnerId === teamA.id
+                    ? 'rgba(29, 122, 252, 0.14)'
+                    : '#182232',
+                border:
+                  isFinished && match.winnerId === teamA.id
+                    ? '1px solid #1D7AFC'
+                    : '1px solid #1E2A3B',
+                opacity: isFinished && match.winnerId !== teamA.id ? 0.65 : 1,
+              }}
             >
               <TeamBadge
                 logo={teamA.logo}
                 tag={teamA.tag}
                 teamName={teamA.name}
                 useOfficialLogo={!teamA.isHuman}
-                size={54}
+                size={48}
               />
-              <div className="wm-match-team__meta">
-                <div className="wm-match-team__name-row">
-                  <span className="wm-match-team__name">{teamA.name}</span>
-                  {viewerIsA && <span className="wm-you-chip">YOU</span>}
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      fontFamily: FONT_DISPLAY,
+                      fontSize: 'clamp(19px, 2.2vw, 24px)',
+                      fontWeight: 800,
+                      color: '#F1F5FA',
+                      lineHeight: 1.05,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {teamA.name}
+                  </span>
+                  {viewerIsA && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        background: '#1D7AFC',
+                        color: '#F1F5FA',
+                      }}
+                    >
+                      YOU
+                    </span>
+                  )}
                 </div>
-                <div className="wm-match-team__sub">
-                  <span className="wm-match-team__tag">{teamA.tag}</span>
-                  <span className="wm-match-team__ovr wm-match-team__ovr--a">
-                    OVR {match.teamAOvr}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: '#4595FF',
+                    }}
+                  >
+                    Blue Side
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: FONT_MONO,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                      color: '#97A9C2',
+                    }}
+                  >
+                    {match.teamAOvr} OVR
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Center VS + Animated Score */}
-            <div className="wm-match-center">
-              <div className="wm-match-score" key={`${liveScoreA}-${liveScoreB}`}>
-                <span className="wm-match-score__num wm-match-score__num--a">
-                  {liveScoreA}
-                </span>
-                <span className="wm-match-score__vs">VS</span>
-                <span className="wm-match-score__num wm-match-score__num--b">
-                  {liveScoreB}
-                </span>
+            {/* Center Score Display */}
+            <div style={{ textAlign: 'center', minWidth: 110 }}>
+              <div
+                key={`${liveScoreA}-${liveScoreB}`}
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 'clamp(30px, 3.6vw, 40px)',
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 10,
+                }}
+              >
+                <span style={{ color: '#4595FF' }}>{liveScoreA}</span>
+                <span style={{ color: '#7689A3', fontSize: 22 }}>-</span>
+                <span style={{ color: '#FF6B70' }}>{liveScoreB}</span>
               </div>
-              <span className="wm-match-status-label">
-                {isFinished
-                  ? 'FINAL SERIES RESULT'
-                  : `GAME ${activeGameIdx + 1} IN PROGRESS`}
-              </span>
+              <div
+                style={{
+                  marginTop: 6,
+                  display: 'inline-block',
+                  padding: '2px 9px',
+                  borderRadius: 5,
+                  background: isFinished ? 'rgba(34, 197, 139, 0.14)' : 'rgba(229, 72, 77, 0.16)',
+                  color: isFinished ? '#22C58B' : '#FF6B70',
+                  fontSize: 11,
+                  fontWeight: 700,
+                }}
+              >
+                {isFinished ? 'Final' : `Live — Game ${activeGameIdx + 1}`}
+              </div>
             </div>
 
-            {/* Team B */}
+            {/* Team B — Red Side */}
             <div
-              className={`wm-match-team wm-match-team--b ${
-                isFinished && match.winnerId === teamB.id ? 'wm-match-team--winner' : ''
-              }`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 12,
+                minWidth: 0,
+                padding: '10px 14px',
+                borderRadius: 9,
+                background:
+                  isFinished && match.winnerId === teamB.id
+                    ? 'rgba(229, 72, 77, 0.14)'
+                    : '#182232',
+                border:
+                  isFinished && match.winnerId === teamB.id
+                    ? '1px solid #E5484D'
+                    : '1px solid #1E2A3B',
+                opacity: isFinished && match.winnerId !== teamB.id ? 0.65 : 1,
+                textAlign: 'right',
+              }}
             >
-              <div className="wm-match-team__meta wm-match-team__meta--right">
-                <div className="wm-match-team__name-row wm-match-team__name-row--right">
-                  {viewerIsB && <span className="wm-you-chip">YOU</span>}
-                  <span className="wm-match-team__name">{teamB.name}</span>
-                </div>
-                <div className="wm-match-team__sub wm-match-team__sub--right">
-                  <span className="wm-match-team__ovr wm-match-team__ovr--b">
-                    OVR {match.teamBOvr}
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  {viewerIsB && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        background: '#1D7AFC',
+                        color: '#F1F5FA',
+                      }}
+                    >
+                      YOU
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      fontFamily: FONT_DISPLAY,
+                      fontSize: 'clamp(19px, 2.2vw, 24px)',
+                      fontWeight: 800,
+                      color: '#F1F5FA',
+                      lineHeight: 1.05,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {teamB.name}
                   </span>
-                  <span className="wm-match-team__tag">{teamB.tag}</span>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    gap: 8,
+                    marginTop: 4,
+                  }}
+                >
+                  <span
+                    style={{
+                      fontFamily: FONT_MONO,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                      color: '#97A9C2',
+                    }}
+                  >
+                    {match.teamBOvr} OVR
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: '#FF6B70',
+                    }}
+                  >
+                    Red Side
+                  </span>
                 </div>
               </div>
               <TeamBadge
@@ -391,42 +614,92 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                 tag={teamB.tag}
                 teamName={teamB.name}
                 useOfficialLogo={!teamB.isHuman}
-                size={54}
+                size={48}
               />
             </div>
           </div>
 
-          {/* Power Win Probability Bar */}
-          <div className="wm-prob-wrap">
-            <div className="wm-prob-labels">
-              <span className="wm-prob-label wm-prob-label--a">
-                {teamA.tag} Win Odds · <strong>{probA}%</strong>
+          {/* 6px Power Odds Bar */}
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginBottom: 6,
+                fontSize: 11.5,
+              }}
+            >
+              <span style={{ color: '#4595FF', fontWeight: 600 }}>
+                {teamA.tag}{' '}
+                <strong style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
+                  {probA}%
+                </strong>
               </span>
-              <span className="wm-prob-label wm-prob-label--mid">
-                POWER ODDS (OVR {match.teamAOvr} vs {match.teamBOvr})
+              <span
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: 11,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: '#7689A3',
+                }}
+              >
+                Power Odds ({match.teamAOvr} vs {match.teamBOvr})
               </span>
-              <span className="wm-prob-label wm-prob-label--b">
-                <strong>{probB}%</strong> · {teamB.tag} Win Odds
+              <span style={{ color: '#FF6B70', fontWeight: 600 }}>
+                <strong style={{ fontFamily: FONT_MONO, fontVariantNumeric: 'tabular-nums' }}>
+                  {probB}%
+                </strong>{' '}
+                {teamB.tag}
               </span>
             </div>
-            <div className="wm-prob-bar">
+            <div
+              style={{
+                height: 6,
+                borderRadius: 999,
+                overflow: 'hidden',
+                display: 'flex',
+                background: '#182232',
+              }}
+            >
               <div
-                className="wm-prob-bar__fill wm-prob-bar__fill--a"
-                style={{ width: `${Math.max(4, Math.min(96, probA))}%` }}
+                style={{
+                  width: `${Math.max(4, Math.min(96, probA))}%`,
+                  background: '#1D7AFC',
+                  transition: 'width 240ms ease',
+                }}
               />
               <div
-                className="wm-prob-bar__fill wm-prob-bar__fill--b"
-                style={{ width: `${Math.max(4, Math.min(96, probB))}%` }}
+                style={{
+                  width: `${Math.max(4, Math.min(96, probB))}%`,
+                  background: '#E5484D',
+                  transition: 'width 240ms ease',
+                }}
               />
             </div>
           </div>
         </div>
 
         {/* Two-column Match Body */}
-        <div className="wm-match-body">
-          {/* Left Column: 10-player Minimap + Lane-by-Lane OVR Comparison */}
-          <div className="wm-match-left">
-            <div className="wm-match-map-wrap">
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+            gap: 18,
+            padding: 20,
+          }}
+        >
+          {/* Left Column: 10-player Minimap + Lane Matchups */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div
+              style={{
+                background: '#111824',
+                border: '1px solid #1E2A3B',
+                borderRadius: 10,
+                padding: 12,
+              }}
+            >
               <RiftMinimap
                 allyTeam={teamA}
                 opponentTeam={teamB}
@@ -434,14 +707,32 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
               />
             </div>
 
-            <div className="wm-lane-compare">
-              <div className="wm-lane-compare__header">
-                <span>{teamA.tag}</span>
-                <span>LANE MATCHUPS</span>
-                <span>{teamB.tag}</span>
+            <div
+              style={{
+                background: '#111824',
+                border: '1px solid #1E2A3B',
+                borderRadius: 10,
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr auto 1fr',
+                  alignItems: 'center',
+                  padding: '9px 14px',
+                  background: '#182232',
+                  borderBottom: '1px solid #1E2A3B',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                }}
+              >
+                <span style={{ color: '#4595FF' }}>{teamA.tag}</span>
+                <span style={{ color: '#97A9C2' }}>Lane Matchups</span>
+                <span style={{ color: '#FF6B70', textAlign: 'right' }}>{teamB.tag}</span>
               </div>
 
-              {ROLES.map((role) => {
+              {ROLES.map((role, idx) => {
                 const pA = teamA.roster[role];
                 const pB = teamB.roster[role];
                 const rA = pA?.rating ?? 0;
@@ -449,55 +740,108 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                 const diff = rA - rB;
                 const tierA = getTierInfo(rA);
                 const tierB = getTierInfo(rB);
+                const isActiveLane = !isFinished && activeHighlightRole === role;
 
                 return (
                   <div
                     key={role}
-                    className={`wm-lane-row ${
-                      !isFinished && activeHighlightRole === role
-                        ? 'wm-lane-row--active'
-                        : ''
-                    }`}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 68px 1fr',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '8px 12px',
+                      background: isActiveLane ? '#1F2D42' : 'transparent',
+                      borderBottom: idx < ROLES.length - 1 ? '1px solid #1E2A3B' : 'none',
+                    }}
                   >
+                    {/* Team A Lane Player */}
                     <div
-                      className={`wm-lane-side wm-lane-side--a ${
-                        diff > 0 ? 'wm-lane-side--edge' : ''
-                      }`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                        minWidth: 0,
+                      }}
                     >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          minWidth: 0,
-                        }}
-                      >
-                        {pA && (
-                          <LanePlayerAvatar player={pA} borderColor={tierA.border} />
-                        )}
-                        <span className="wm-lane-ign">{pA?.ign ?? '—'}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                        {pA && <LanePlayerAvatar player={pA} borderColor={tierA.border} />}
+                        <span
+                          style={{
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 15,
+                            fontWeight: 700,
+                            color: diff > 0 ? '#F1F5FA' : '#97A9C2',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {pA?.ign ?? '—'}
+                        </span>
                       </div>
                       <span
-                        className="wm-lane-ovr"
-                        style={{ color: tierA.color, borderColor: tierA.border }}
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                          padding: '2px 6px',
+                          borderRadius: 5,
+                          background: diff > 0 ? 'rgba(29, 122, 252, 0.16)' : '#182232',
+                          color: diff > 0 ? '#4595FF' : '#97A9C2',
+                          flexShrink: 0,
+                        }}
                       >
                         {rA || '—'}
                       </span>
                     </div>
 
-                    <div className="wm-lane-mid">
+                    {/* Center Role */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 4,
+                        color: '#7689A3',
+                      }}
+                    >
                       <RoleIcon role={role} size={13} />
-                      <span className="wm-lane-role">{role}</span>
+                      <span
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {role}
+                      </span>
                     </div>
 
+                    {/* Team B Lane Player */}
                     <div
-                      className={`wm-lane-side wm-lane-side--b ${
-                        diff < 0 ? 'wm-lane-side--edge' : ''
-                      }`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                        minWidth: 0,
+                      }}
                     >
                       <span
-                        className="wm-lane-ovr"
-                        style={{ color: tierB.color, borderColor: tierB.border }}
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                          padding: '2px 6px',
+                          borderRadius: 5,
+                          background: diff < 0 ? 'rgba(229, 72, 77, 0.16)' : '#182232',
+                          color: diff < 0 ? '#FF6B70' : '#97A9C2',
+                          flexShrink: 0,
+                        }}
                       >
                         {rB || '—'}
                       </span>
@@ -506,14 +850,24 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'flex-end',
-                          gap: 6,
+                          gap: 7,
                           minWidth: 0,
                         }}
                       >
-                        <span className="wm-lane-ign">{pB?.ign ?? '—'}</span>
-                        {pB && (
-                          <LanePlayerAvatar player={pB} borderColor={tierB.border} />
-                        )}
+                        <span
+                          style={{
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 15,
+                            fontWeight: 700,
+                            color: diff < 0 ? '#F1F5FA' : '#97A9C2',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {pB?.ign ?? '—'}
+                        </span>
+                        {pB && <LanePlayerAvatar player={pB} borderColor={tierB.border} />}
                       </div>
                     </div>
                   </div>
@@ -522,24 +876,37 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Game Tracker + Animated Play-by-Play + Series MVP */}
-          <div className="wm-match-right">
-            {/* Series Game Boxes (M1 .. M{bestOf}) */}
-            <div className="wm-series-tracker">
-              <div className="wm-series-tracker__head">
-                <span className="wm-series-tracker__title">
-                  {match.bestOf === 1
-                    ? 'Single Game (Bo1)'
-                    : `Best of ${match.bestOf} Series`}
+          {/* Right Column: Game Tracker + Play-by-Play + Series Result */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* Series Game Boxes */}
+            <div
+              style={{
+                background: '#111824',
+                border: '1px solid #1E2A3B',
+                borderRadius: 10,
+                padding: '12px 14px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  marginBottom: 10,
+                }}
+              >
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: '#F1F5FA' }}>
+                  {match.bestOf === 1 ? 'Single Game (Bo1)' : `Best of ${match.bestOf} Series`}
                 </span>
                 {isFinished && totalGames > 1 && (
-                  <span className="wm-series-tracker__hint">
+                  <span style={{ fontSize: 11.5, color: '#7689A3' }}>
                     Click a game to inspect play-by-play
                   </span>
                 )}
               </div>
 
-              <div className="wm-game-boxes">
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {Array.from({ length: match.bestOf }, (_, idx) => {
                   const g = games[idx];
                   const isRevealed = idx < completedCount;
@@ -547,18 +914,26 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                   const isSelected = idx === displayedGameIdx;
                   const canClick = Boolean(g) && (isFinished || idx < completedCount);
 
-                  let boxStateClass = 'wm-game-box--unplayed';
+                  let bg = '#182232';
+                  let border = '#1E2A3B';
+                  let color = '#7689A3';
                   let marker: React.ReactNode = '—';
 
                   if (g && isRevealed) {
                     const aWon = g.winnerId === teamA.id;
-                    boxStateClass = aWon
-                      ? 'wm-game-box--win-a'
-                      : 'wm-game-box--win-b';
-                    marker = aWon ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />;
+                    bg = aWon ? 'rgba(29, 122, 252, 0.16)' : 'rgba(229, 72, 77, 0.16)';
+                    border = aWon ? '#1D7AFC' : '#E5484D';
+                    color = aWon ? '#4595FF' : '#FF6B70';
+                    marker = aWon ? (
+                      <Check size={14} strokeWidth={2.5} />
+                    ) : (
+                      <X size={14} strokeWidth={2.5} />
+                    );
                   } else if (isActive) {
-                    boxStateClass = 'wm-game-box--live';
-                    marker = <span className="wm-game-box__dots">...</span>;
+                    bg = '#1F2D42';
+                    border = '#4595FF';
+                    color = '#F1F5FA';
+                    marker = '...';
                   }
 
                   return (
@@ -567,15 +942,26 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                       type="button"
                       disabled={!canClick}
                       onClick={() => canClick && setViewingGameIdx(idx)}
-                      className={[
-                        'wm-game-box',
-                        boxStateClass,
-                        isSelected && (isRevealed || isActive)
-                          ? 'wm-game-box--selected'
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
+                      style={{
+                        flex: '1 1 58px',
+                        minWidth: 56,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: bg,
+                        border: isSelected && (isRevealed || isActive)
+                          ? `1.5px solid ${border}`
+                          : `1px solid ${border}`,
+                        color,
+                        cursor: canClick ? 'pointer' : 'default',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 4,
+                        boxShadow:
+                          isSelected && (isRevealed || isActive)
+                            ? 'inset 0 1px 0 rgba(255,255,255,0.12)'
+                            : 'none',
+                      }}
                       title={
                         g && isRevealed
                           ? `Game ${idx + 1}: ${
@@ -584,36 +970,113 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                           : `Game ${idx + 1}`
                       }
                     >
-                      <span className="wm-game-box__label">M{idx + 1}</span>
-                      <span className="wm-game-box__icon">{marker}</span>
+                      <span
+                        style={{
+                          fontFamily: FONT_MONO,
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                        }}
+                      >
+                        M{idx + 1}
+                      </span>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          height: 16,
+                          fontFamily: FONT_MONO,
+                          fontSize: 12,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {marker}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Play-by-Play Feed */}
-            <div className="wm-pbp-feed">
+            {/* Play-by-Play Timeline */}
+            <div
+              style={{
+                background: '#111824',
+                border: '1px solid #1E2A3B',
+                borderRadius: 10,
+                padding: 14,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                flex: 1,
+              }}
+            >
               {displayedGame ? (
                 <>
-                  <div className="wm-pbp-feed__game-head">
-                    <span className="wm-pbp-feed__game-title">
-                      GAME {displayedGame.gameNumber} PLAY-BY-PLAY
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      paddingBottom: 10,
+                      borderBottom: '1px solid #1E2A3B',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: FONT_DISPLAY,
+                        fontSize: 18,
+                        fontWeight: 800,
+                        color: '#F1F5FA',
+                      }}
+                    >
+                      Game {displayedGame.gameNumber} Play-by-Play
                     </span>
                     {showDisplayedGameWinner ? (
-                      <span className="wm-pbp-feed__game-clock">
-                        <Clock size={12} />
-                        {displayedGame.durationMins}m · {displayedGame.killsA} -{' '}
-                        {displayedGame.killsB} Kills
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontFamily: FONT_MONO,
+                          fontSize: 12,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: '#97A9C2',
+                        }}
+                      >
+                        <Clock size={12} strokeWidth={1.75} />
+                        <span>{displayedGame.durationMins}m</span>
+                        <span>
+                          {displayedGame.killsA} - {displayedGame.killsB} Kills
+                        </span>
                       </span>
                     ) : (
-                      <span className="wm-pbp-feed__live-pill">LIVE</span>
+                      <span
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: 5,
+                          background: 'rgba(229, 72, 77, 0.16)',
+                          color: '#FF6B70',
+                          fontSize: 11,
+                          fontWeight: 700,
+                        }}
+                      >
+                        Live
+                      </span>
                     )}
                   </div>
 
-                  <div className="wm-pbp-events">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {visibleEvents.length === 0 && !isFinished && (
-                      <div className="wm-pbp-waiting">
+                      <div
+                        style={{
+                          padding: '20px 12px',
+                          textAlign: 'center',
+                          color: '#7689A3',
+                          fontSize: 13,
+                        }}
+                      >
                         Teams loading onto Summoner&apos;s Rift...
                       </div>
                     )}
@@ -623,32 +1086,83 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                       return (
                         <div
                           key={`${displayedGame.gameNumber}-${idx}`}
-                          className={`wm-pbp-event ${
-                            isA ? 'wm-pbp-event--a' : 'wm-pbp-event--b'
-                          }`}
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: 8,
+                            background: '#182232',
+                            border: '1px solid #1E2A3B',
+                          }}
                         >
-                          <div className="wm-pbp-event__meta">
-                            <span className="wm-pbp-event__min">
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              flexWrap: 'wrap',
+                              marginBottom: 5,
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontFamily: FONT_MONO,
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: '#97A9C2',
+                              }}
+                            >
                               {String(ev.minute).padStart(2, '0')}&apos;
                             </span>
-                            <span className="wm-pbp-event__phase">{ev.phase}</span>
                             <span
-                              className={`wm-pbp-event__side ${
-                                isA
-                                  ? 'wm-pbp-event__side--a'
-                                  : 'wm-pbp-event__side--b'
-                              }`}
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: '#7689A3',
+                              }}
+                            >
+                              {ev.phase}
+                            </span>
+                            <span
+                              style={{
+                                fontFamily: FONT_MONO,
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                                background: isA
+                                  ? 'rgba(29, 122, 252, 0.16)'
+                                  : 'rgba(229, 72, 77, 0.16)',
+                                color: isA ? '#4595FF' : '#FF6B70',
+                              }}
                             >
                               {isA ? teamA.tag : teamB.tag}
                             </span>
                             {ev.highlightPlayer && (
-                              <span className="wm-pbp-event__player">
-                                <Sparkles size={10} />
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  color: '#E5B95C',
+                                }}
+                              >
+                                <Sparkles size={11} strokeWidth={1.75} />
                                 {ev.highlightPlayer}
                               </span>
                             )}
                           </div>
-                          <p className="wm-pbp-event__text">{ev.text}</p>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontSize: 12.5,
+                              color: '#F1F5FA',
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            {ev.text}
+                          </p>
                         </div>
                       );
                     })}
@@ -657,89 +1171,239 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                   {/* Game X Winner Banner */}
                   {showDisplayedGameWinner && (
                     <div
-                      className={`wm-game-winner-banner ${
-                        displayedGame.winnerId === teamA.id
-                          ? 'wm-game-winner-banner--a'
-                          : 'wm-game-winner-banner--b'
-                      }`}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 8,
+                        background:
+                          displayedGame.winnerId === teamA.id
+                            ? 'rgba(29, 122, 252, 0.12)'
+                            : 'rgba(229, 72, 77, 0.12)',
+                        border:
+                          displayedGame.winnerId === teamA.id
+                            ? '1px solid rgba(29, 122, 252, 0.45)'
+                            : '1px solid rgba(229, 72, 77, 0.45)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
                     >
-                      <div className="wm-game-winner-banner__left">
-                        <span className="wm-game-winner-banner__eyebrow">
-                          GAME {displayedGame.gameNumber} WINNER
-                        </span>
-                        <strong className="wm-game-winner-banner__team">
-                          {displayedGame.winnerId === teamA.id
-                            ? teamA.name
-                            : teamB.name}
-                        </strong>
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            color:
+                              displayedGame.winnerId === teamA.id ? '#4595FF' : '#FF6B70',
+                          }}
+                        >
+                          Game {displayedGame.gameNumber} Winner
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 20,
+                            fontWeight: 800,
+                            color: '#F1F5FA',
+                            lineHeight: 1.1,
+                          }}
+                        >
+                          {displayedGame.winnerId === teamA.id ? teamA.name : teamB.name}
+                        </div>
                       </div>
 
-                      <div className="wm-game-winner-banner__stats">
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                          flexWrap: 'wrap',
+                          fontSize: 12,
+                          color: '#97A9C2',
+                        }}
+                      >
                         <span>
                           Kills{' '}
-                          <strong>
+                          <strong
+                            style={{
+                              fontFamily: FONT_MONO,
+                              fontVariantNumeric: 'tabular-nums',
+                              color: '#F1F5FA',
+                            }}
+                          >
                             {displayedGame.killsA} - {displayedGame.killsB}
                           </strong>
                         </span>
                         <span>
-                          Time <strong>{displayedGame.durationMins}m</strong>
+                          Time{' '}
+                          <strong
+                            style={{
+                              fontFamily: FONT_MONO,
+                              fontVariantNumeric: 'tabular-nums',
+                              color: '#F1F5FA',
+                            }}
+                          >
+                            {displayedGame.durationMins}m
+                          </strong>
                         </span>
-                        <span className="wm-game-winner-banner__mvp">
-                          <Award size={13} />
-                          MVP: <strong>{displayedGame.mvpIgn}</strong>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            color: '#E5B95C',
+                          }}
+                        >
+                          <Award size={13} strokeWidth={1.75} />
+                          MVP <strong style={{ color: '#F1F5FA' }}>{displayedGame.mvpIgn}</strong>
                         </span>
                       </div>
                     </div>
                   )}
                 </>
               ) : (
-                <div className="wm-pbp-waiting">
+                <div
+                  style={{
+                    padding: '20px 12px',
+                    textAlign: 'center',
+                    color: '#97A9C2',
+                    fontSize: 13,
+                  }}
+                >
                   Match simulation completed ({match.scoreA} - {match.scoreB}).
                 </div>
               )}
 
               {/* Final Series Winner & MVP Spotlight */}
               {isFinished && seriesWinner && (
-                <div className="wm-series-mvp-card">
-                  <div className="wm-series-mvp-card__top">
-                    <div className="wm-series-mvp-card__winner">
-                      <Trophy size={20} className="wm-gold-icon" />
+                <div
+                  style={{
+                    padding: 14,
+                    borderRadius: 9,
+                    background: '#182232',
+                    border: '1px solid rgba(200, 155, 60, 0.45)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Trophy size={20} strokeWidth={1.75} color="#C89B3C" />
                       <div>
-                        <span className="wm-series-mvp-card__eyebrow">
-                          SERIES VICTORY ({match.scoreA} – {match.scoreB})
-                        </span>
-                        <h4 className="wm-series-mvp-card__title">
-                          {seriesWinner.name} Wins!
+                        <div
+                          style={{
+                            fontFamily: FONT_MONO,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            fontVariantNumeric: 'tabular-nums',
+                            color: '#E5B95C',
+                          }}
+                        >
+                          Series Result ({match.scoreA} – {match.scoreB})
+                        </div>
+                        <h4
+                          style={{
+                            margin: 0,
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 22,
+                            fontWeight: 800,
+                            color: '#F1F5FA',
+                            lineHeight: 1.1,
+                          }}
+                        >
+                          {seriesWinner.name} Wins
                         </h4>
                       </div>
                     </div>
 
                     {(viewerIsA || viewerIsB) && (
                       <span
-                        className={`wm-result-pill ${
-                          viewerWon
-                            ? 'wm-result-pill--victory'
-                            : 'wm-result-pill--defeat'
-                        }`}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 6,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          background: viewerWon
+                            ? 'rgba(34, 197, 139, 0.16)'
+                            : 'rgba(229, 72, 77, 0.16)',
+                          border: viewerWon
+                            ? '1px solid rgba(34, 197, 139, 0.45)'
+                            : '1px solid rgba(229, 72, 77, 0.45)',
+                          color: viewerWon ? '#22C58B' : '#FF6B70',
+                        }}
                       >
-                        {viewerWon ? 'VICTORY' : 'DEFEAT'}
+                        {viewerWon ? 'Victory' : 'Defeat'}
                       </span>
                     )}
                   </div>
 
                   {match.mvpPlayer && (
-                    <div className="wm-series-mvp-card__player">
-                      <span className="wm-series-mvp-card__mvp-badge">
-                        <Award size={14} />
-                        SERIES MVP
-                      </span>
-                      <span className="wm-series-mvp-card__mvp-name">
-                        {match.mvpPlayer.ign}
-                      </span>
-                      <span className="wm-series-mvp-card__mvp-meta">
-                        &apos;{String(match.mvpPlayer.year).slice(-2)} ·{' '}
-                        {mvpTeam?.tag ?? ''} · {match.mvpPlayer.rating} OVR
-                      </span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        flexWrap: 'wrap',
+                        paddingTop: 10,
+                        borderTop: '1px solid #1E2A3B',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 5,
+                            background: 'rgba(200, 155, 60, 0.14)',
+                            color: '#E5B95C',
+                          }}
+                        >
+                          <Award size={12} strokeWidth={1.75} />
+                          Series MVP
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: FONT_DISPLAY,
+                            fontSize: 18,
+                            fontWeight: 800,
+                            color: '#F1F5FA',
+                          }}
+                        >
+                          {match.mvpPlayer.ign}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontFamily: FONT_MONO,
+                          fontSize: 12,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: '#97A9C2',
+                        }}
+                      >
+                        <span>&apos;{String(match.mvpPlayer.year).slice(-2)}</span>
+                        {mvpTeam?.tag && <span>{mvpTeam.tag}</span>}
+                        <span style={{ color: '#E5B95C', fontWeight: 700 }}>
+                          {match.mvpPlayer.rating} OVR
+                        </span>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -747,30 +1411,70 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
             </div>
 
             {/* Footer Controls */}
-            <div className="wm-match-footer">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 10,
+              }}
+            >
               {!isFinished ? (
                 <>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
                     onClick={() => setFastMode((f) => !f)}
+                    style={{
+                      padding: '9px 14px',
+                      borderRadius: 8,
+                      border: '1px solid #28374E',
+                      background: fastMode ? '#1F2D42' : '#182232',
+                      color: '#F1F5FA',
+                      fontFamily: FONT_MONO,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
                   >
-                    Speed: {fastMode ? '2x' : '1x'}
+                    Speed {fastMode ? '2x' : '1x'}
                   </button>
                   <button
                     type="button"
-                    className="btn btn-gold"
                     onClick={handleSkipToFinal}
+                    style={{
+                      padding: '9px 18px',
+                      borderRadius: 8,
+                      border: '1px solid #4595FF',
+                      background: '#1D7AFC',
+                      color: '#F1F5FA',
+                      fontFamily: FONT_BODY,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                    }}
                   >
-                    <FastForward size={15} />
+                    <FastForward size={14} strokeWidth={1.75} />
                     Skip to Final Result
                   </button>
                 </>
               ) : (
                 <button
                   type="button"
-                  className="btn btn-cyan"
                   onClick={onClose}
+                  style={{
+                    padding: '10px 24px',
+                    borderRadius: 8,
+                    border: '1px solid #4595FF',
+                    background: '#1D7AFC',
+                    color: '#F1F5FA',
+                    fontFamily: FONT_BODY,
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
                 >
                   Continue
                 </button>

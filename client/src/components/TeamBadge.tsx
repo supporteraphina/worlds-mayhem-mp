@@ -13,8 +13,8 @@ export const RoleIcon: React.FC<RoleIconProps> = ({
   size = 16,
   className = '',
 }) => {
-  const baseColor = '#c8aa6e';
-  const mutedColor = 'rgba(200, 170, 110, 0.32)';
+  const baseColor = '#C89B3C';
+  const mutedColor = 'rgba(200, 155, 60, 0.32)';
 
   return (
     <svg
@@ -279,7 +279,9 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
 }) => {
   const uid = useId().replace(/:/g, '');
   const [customImgFailed, setCustomImgFailed] = useState(false);
+  const [customImgLoaded, setCustomImgLoaded] = useState(false);
   const [officialImgFailed, setOfficialImgFailed] = useState(false);
+  const [officialImgLoaded, setOfficialImgLoaded] = useState(false);
 
   const customUrl = logo.customUrl?.trim() || undefined;
   const officialLogoUrl = useOfficialLogo
@@ -288,14 +290,18 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
 
   useEffect(() => {
     setCustomImgFailed(false);
+    setCustomImgLoaded(false);
   }, [customUrl]);
 
   useEffect(() => {
     setOfficialImgFailed(false);
+    setOfficialImgLoaded(false);
   }, [officialLogoUrl]);
 
   const useCustomImg = Boolean(customUrl && !customImgFailed);
   const useOfficialImg = Boolean(!useCustomImg && officialLogoUrl && !officialImgFailed);
+  const monogram = (tag || teamName || '?').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 3) || '?';
+  const monogramFontSize = Math.max(9, Math.round(size * (monogram.length <= 2 ? 0.38 : 0.31)));
   const gradId = `tb-bg-${uid}`;
   const sheenId = `tb-sheen-${uid}`;
   const clipId = `tb-clip-${uid}`;
@@ -305,23 +311,51 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
       <div
         className={`wm-team-badge wm-team-badge-img ${className}`.trim()}
         style={{
+          position: 'relative',
           width: size,
           height: size,
-          borderColor: logo.accentColor || '#c8aa6e',
-          background: logo.primaryColor || '#0e192d',
+          borderColor: logo.accentColor || '#28374E',
+          background: logo.primaryColor || '#182232',
         }}
         title={teamName || tag}
       >
+        {!customImgLoaded && (
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontFamily: "'Barlow Condensed', system-ui, sans-serif",
+              fontWeight: 700,
+              fontSize: monogramFontSize,
+              letterSpacing: '0.03em',
+              color: '#F1F5FA',
+              opacity: 0.85,
+              userSelect: 'none',
+              pointerEvents: 'none',
+            }}
+          >
+            {monogram}
+          </span>
+        )}
         <img
           src={customUrl}
           alt={teamName || tag}
           referrerPolicy="no-referrer"
+          onLoad={() => setCustomImgLoaded(true)}
           onError={() => setCustomImgFailed(true)}
           style={{
+            position: 'relative',
+            zIndex: 1,
             width: '100%',
             height: '100%',
             objectFit: 'cover',
             display: 'block',
+            opacity: customImgLoaded ? 1 : 0,
+            transition: 'opacity 0.16s ease',
           }}
         />
       </div>
@@ -335,28 +369,56 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
       <div
         className={`wm-team-badge wm-team-badge-img ${className}`.trim()}
         style={{
+          position: 'relative',
           width: size,
           height: size,
           borderRadius: radius,
-          border: `1.5px solid ${logo.accentColor || '#c8aa6e'}`,
-          background: `radial-gradient(circle at 30% 25%, ${logo.primaryColor || '#0e192d'}, #060d1b 85%)`,
+          border: `1.5px solid ${logo.accentColor || '#28374E'}`,
+          background: `radial-gradient(circle at 30% 25%, ${logo.primaryColor || '#182232'}, #0B1018 85%)`,
           padding: pad,
           boxSizing: 'border-box',
           boxShadow:
-            '0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
+            '0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
         }}
         title={teamName || tag}
       >
+        {!officialImgLoaded && (
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontFamily: "'Barlow Condensed', system-ui, sans-serif",
+              fontWeight: 700,
+              fontSize: monogramFontSize,
+              letterSpacing: '0.03em',
+              color: logo.accentColor || '#F1F5FA',
+              opacity: 0.88,
+              userSelect: 'none',
+              pointerEvents: 'none',
+            }}
+          >
+            {monogram}
+          </span>
+        )}
         <img
           src={officialLogoUrl}
           alt={teamName || tag}
           referrerPolicy="no-referrer"
+          onLoad={() => setOfficialImgLoaded(true)}
           onError={() => setOfficialImgFailed(true)}
           style={{
+            position: 'relative',
+            zIndex: 1,
             width: '100%',
             height: '100%',
             objectFit: 'contain',
             display: 'block',
+            opacity: officialImgLoaded ? 1 : 0,
+            transition: 'opacity 0.16s ease',
           }}
         />
       </div>
@@ -437,22 +499,28 @@ export const HistoricalTeamCrest: React.FC<HistoricalTeamCrestProps> = ({
   const gradId = `hc-grad-${uid}`;
   const officialLogoUrl = getTeamLogoUrl(teamName || shortName, shortName);
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
 
   useEffect(() => {
     setImgFailed(false);
+    setImgLoaded(false);
   }, [officialLogoUrl]);
+
+  const cleanShort = shortName.toUpperCase().slice(0, 4);
 
   if (officialLogoUrl && !imgFailed) {
     const radius = Math.max(7, Math.round(size * 0.2));
+    const monoFontSize = Math.max(10, Math.round(size * (cleanShort.length <= 2 ? 0.38 : 0.3)));
     return (
       <div
         className="wm-historical-crest"
         style={{
+          position: 'relative',
           width: size,
           height: size,
           borderRadius: radius,
           border: `1.5px solid ${accentColor}`,
-          background: `radial-gradient(circle at 30% 25%, ${primaryColor}, #060d1b 84%)`,
+          background: `radial-gradient(circle at 30% 25%, ${primaryColor}, #0B1018 84%)`,
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -460,27 +528,53 @@ export const HistoricalTeamCrest: React.FC<HistoricalTeamCrestProps> = ({
           boxSizing: 'border-box',
           flexShrink: 0,
           boxShadow:
-            '0 3px 10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
+            '0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
         }}
         title={teamName || shortName}
       >
+        {!imgLoaded && (
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontFamily: "'Barlow Condensed', system-ui, sans-serif",
+              fontWeight: 700,
+              fontSize: monoFontSize,
+              letterSpacing: '0.04em',
+              color: '#F1F5FA',
+              opacity: 0.88,
+              userSelect: 'none',
+              pointerEvents: 'none',
+            }}
+          >
+            {cleanShort.slice(0, 3)}
+          </span>
+        )}
         <img
           src={officialLogoUrl}
           alt={`${teamName || shortName} logo`}
           referrerPolicy="no-referrer"
+          onLoad={() => setImgLoaded(true)}
           onError={() => setImgFailed(true)}
           style={{
+            position: 'relative',
+            zIndex: 1,
             width: '78%',
             height: '78%',
             objectFit: 'contain',
             display: 'block',
+            opacity: imgLoaded ? 1 : 0,
+            transition: 'opacity 0.16s ease',
           }}
         />
       </div>
     );
   }
 
-  const cleanShort = shortName.toUpperCase().slice(0, 4);
   const fontSize = cleanShort.length <= 2 ? 23 : cleanShort.length === 3 ? 19 : 15;
 
   return (
@@ -524,7 +618,7 @@ export const HistoricalTeamCrest: React.FC<HistoricalTeamCrestProps> = ({
         y="38"
         textAnchor="middle"
         fill="#f8fafc"
-        fontFamily="'Bebas Neue', 'Inter', sans-serif"
+        fontFamily="'Barlow Condensed', system-ui, sans-serif"
         fontWeight="700"
         fontSize={fontSize}
         letterSpacing="1.2"

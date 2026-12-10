@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   CheckCircle2,
   Coins,
@@ -11,9 +10,10 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Trophy,
   Users,
 } from 'lucide-react';
-import { CompetitorTeam, ProPlayer, ROLE_LABELS, ROLES, RoomState } from '@shared/types';
+import { CompetitorTeam, ProPlayer, ROLE_LABELS, ROLES, Role, RoomState } from '@shared/types';
 import { getContractCost, getPlayerAnnualSalary } from '@shared/rating';
 import { getPlayerPhotoUrl } from '@shared/mediaMap';
 import { HistoricalTeamCrest, RoleIcon, TeamBadge } from '../components/TeamBadge';
@@ -28,67 +28,76 @@ export interface OffseasonViewProps {
   onAction: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
 }
 
-const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
-  border: '1px solid rgba(200, 170, 110, 0.34)',
-  borderRadius: 12,
-  boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+const FONT_DISPLAY = "'Barlow Condensed', system-ui, sans-serif";
+const FONT_BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
+const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
+
+const SURFACE_1: React.CSSProperties = {
+  background: '#111824',
+  border: '1px solid #1E2A3B',
+  borderRadius: 10,
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
 };
 
 const MiniPlayerAvatar: React.FC<{
   playerId: string;
   ign: string;
   borderColor: string;
+  bgTint?: string;
   textColor?: string;
   size?: number;
-}> = ({ playerId, ign, borderColor, textColor = '#f0e6d2', size = 28 }) => {
+}> = ({ playerId, ign, borderColor, bgTint = '#182232', textColor = '#F1F5FA', size = 28 }) => {
   const src = getPlayerPhotoUrl(playerId, ign);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const showImg = Boolean(src) && failedSrc !== src;
+  const isLoaded = Boolean(src) && loadedSrc === src;
   const initials = ign.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
-
-  if (showImg && src) {
-    return (
-      <img
-        src={src}
-        alt={ign}
-        referrerPolicy="no-referrer"
-        onError={() => setFailedSrc(src)}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: '50%',
-          objectFit: 'cover',
-          objectPosition: 'top center',
-          border: `1.5px solid ${borderColor}`,
-          background: '#07101f',
-          flexShrink: 0,
-          display: 'block',
-        }}
-      />
-    );
-  }
 
   return (
     <div
       style={{
+        position: 'relative',
         width: size,
         height: size,
         borderRadius: '50%',
         border: `1.5px solid ${borderColor}`,
-        background: 'rgba(12, 22, 40, 0.95)',
+        background: `radial-gradient(circle at 30% 25%, ${bgTint}, #0B1018 85%)`,
         color: textColor,
-        fontSize: Math.max(9, Math.round(size * 0.36)),
-        fontWeight: 800,
+        fontFamily: FONT_DISPLAY,
+        fontSize: Math.max(10, Math.round(size * 0.4)),
+        fontWeight: 700,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        letterSpacing: '0.02em',
         flexShrink: 0,
+        overflow: 'hidden',
         userSelect: 'none',
       }}
     >
-      {initials}
+      <span aria-hidden={isLoaded} style={{ lineHeight: 1 }}>
+        {initials}
+      </span>
+      {showImg && src && (
+        <img
+          src={src}
+          alt={ign}
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoadedSrc(src)}
+          onError={() => setFailedSrc(src)}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'top center',
+            display: 'block',
+            opacity: isLoaded ? 1 : 0,
+            transition: 'opacity 0.16s ease',
+          }}
+        />
+      )}
     </div>
   );
 };
@@ -101,7 +110,7 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
   onAction,
 }) => {
   const [keptIds, setKeptIds] = useState<string[]>([]);
-  const [browseAllTeams, setBrowseAllTeams] = useState<boolean>(false);
+  const [expandedPick, setExpandedPick] = useState<{ teamId: string; role: Role } | null>(null);
 
   const humanTeams = useMemo(
     () => room.humanTeamIds.map((id) => room.teams[id]).filter(Boolean),
@@ -129,22 +138,35 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
     if (offseason.keptPlayerIds.length > 0) {
       setKeptIds(offseason.keptPlayerIds);
     } else if (offseason.status === 'KEEPERS') {
-      // Pre-filter any stale IDs if roster changed
       const validIds = new Set(rosterPlayers.map((r) => r.player.id));
       setKeptIds((prev) => prev.filter((id) => validIds.has(id)));
     }
   }, [offseason?.status, room.seasonYear]);
 
+  // Auto-scroll to top on offseason.status changes
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setExpandedPick(null);
+  }, [offseason?.status]);
+
+  // Reset inline expanded pick when redraft offer changes
+  const offerKey = offseason?.currentOffer?.teams.map((t) => t.id).join(',') ?? '';
+  useEffect(() => {
+    setExpandedPick(null);
+  }, [offerKey]);
+
   if (!myTeam || !offseason) {
     return (
       <div
         style={{
-          maxWidth: 900,
-          margin: '48px auto',
-          padding: 28,
+          ...SURFACE_1,
+          maxWidth: 720,
+          margin: '36px auto',
+          padding: 24,
           textAlign: 'center',
-          color: '#94a3b8',
-          ...cardStyle,
+          color: '#97A9C2',
+          fontFamily: FONT_BODY,
+          fontSize: 14,
         }}
       >
         Spectating Year {room.seasonYear} Offseason...
@@ -175,46 +197,46 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
   };
 
   const handleSpin = async () => {
-    setBrowseAllTeams(false);
+    setExpandedPick(null);
     await onAction('offseason:spin', { code: room.code, playerId });
   };
 
   const handleReroll = async () => {
-    setBrowseAllTeams(false);
+    setExpandedPick(null);
     await onAction('offseason:reroll', { code: room.code, playerId });
   };
 
-  const handleSelectTeam = async (historicalTeamId: string) => {
-    setBrowseAllTeams(false);
-    await onAction('offseason:selectTeam', {
-      code: room.code,
-      playerId,
-      historicalTeamId,
-    });
-  };
+  const offer = offseason.currentOffer;
 
-  const handlePickPlayer = async (
-    role: (typeof ROLES)[number],
+  const handleInlinePick = async (
+    historicalTeamId: string,
+    role: Role,
     contractYears: 1 | 2 | 3
   ) => {
-    setBrowseAllTeams(false);
-    await onAction('offseason:pickPlayer', {
+    if (busy) return;
+    if (offer?.selectedTeamId !== historicalTeamId) {
+      const selected = await onAction('offseason:selectTeam', {
+        code: room.code,
+        playerId,
+        historicalTeamId,
+      });
+      if (!selected) return;
+    }
+    const picked = await onAction('offseason:pickPlayer', {
       code: room.code,
       playerId,
       role,
       contractYears,
     });
+    if (picked) {
+      setExpandedPick(null);
+    }
   };
-
-  const offer = offseason.currentOffer;
-  const effectiveSelectedTeamId = browseAllTeams ? null : offer?.selectedTeamId ?? null;
-  const selectedHistoricalTeam =
-    offer && effectiveSelectedTeamId
-      ? offer.teams.find((t) => t.id === effectiveSelectedTeamId) ?? null
-      : null;
 
   const filledRoles = new Set(ROLES.filter((r) => Boolean(myTeam.roster[r])));
   const openRoles = ROLES.filter((r) => !filledRoles.has(r));
+  const remainingOpenAfter = Math.max(0, openRoles.length - 1);
+  const minReserve = remainingOpenAfter * 0.8;
   const draftedIgns = new Set([
     ...ROLES.map((r) => myTeam.roster[r]?.ign.toLowerCase()).filter(Boolean),
     ...(myTeam.bench ?? []).map((b) => b.ign.toLowerCase()),
@@ -227,232 +249,195 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
   const hasProgressionBanner =
     offseason.retiredPlayers.length > 0 || offseason.progressionNotes.length > 0;
 
+  const stepLabel =
+    offseason.status === 'KEEPERS'
+      ? 'Keepers'
+      : offseason.status === 'REDRAFT'
+        ? 'Redraft'
+        : 'Ready';
+
+  const contractOptions: Array<1 | 2 | 3> = [1, 2, 3];
+
   return (
-    <div style={{ maxWidth: 1320, margin: '0 auto', padding: '16px 20px 64px' }}>
-      {/* Top Multiplayer Progress Pills */}
+    <div style={{ maxWidth: 1380, margin: '0 auto', padding: '12px 18px 48px', fontFamily: FONT_BODY }}>
+      {/* Single Compact Broadcast Header Bar */}
       <div
         style={{
+          ...SURFACE_1,
+          padding: '10px 16px',
+          marginBottom: 14,
           display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-          marginBottom: 18,
-          padding: '10px 14px',
-          borderRadius: 10,
-          background: 'rgba(8, 15, 28, 0.85)',
-          border: '1px solid rgba(200, 170, 110, 0.25)',
-        }}
-      >
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '0.1em',
-            textTransform: 'uppercase',
-            color: '#94a3b8',
-            marginRight: 4,
-          }}
-        >
-          <Users size={14} color="#c8aa6e" />
-          Offseason Progress:
-        </div>
-
-        {humanTeams.map((team) => {
-          const st = team.offseason?.status ?? 'KEEPERS';
-          const isMe = team.id === myTeam.id;
-          const label =
-            st === 'DONE'
-              ? 'Ready ✓'
-              : st === 'REDRAFT'
-                ? 'Redrafting'
-                : 'Picking Keepers';
-          return (
-            <div
-              key={team.id}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 9,
-                padding: '6px 12px',
-                borderRadius: 999,
-                border: isMe
-                  ? '1px solid rgba(10, 200, 185, 0.7)'
-                  : st === 'DONE'
-                    ? '1px solid rgba(52, 211, 153, 0.5)'
-                    : '1px solid rgba(200, 170, 110, 0.3)',
-                background: isMe
-                  ? 'rgba(10, 200, 185, 0.14)'
-                  : 'rgba(15, 27, 48, 0.85)',
-                color: '#f0e6d2',
-                fontSize: 12,
-              }}
-            >
-              <TeamBadge
-                logo={team.logo}
-                tag={team.tag}
-                teamName={team.name}
-                useOfficialLogo={!team.isHuman}
-                size={24}
-              />
-              <span style={{ fontWeight: 700 }}>{team.name}</span>
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  background:
-                    st === 'DONE'
-                      ? 'rgba(16, 185, 129, 0.2)'
-                      : st === 'REDRAFT'
-                        ? 'rgba(10, 200, 185, 0.18)'
-                        : 'rgba(200, 170, 110, 0.16)',
-                  color:
-                    st === 'DONE'
-                      ? '#6ee7b7'
-                      : st === 'REDRAFT'
-                        ? '#5eead4'
-                        : '#e6cb8e',
-                }}
-              >
-                {label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Hextech Header Band */}
-      <div
-        className="hex-card"
-        style={{
-          ...cardStyle,
-          padding: '16px 24px',
-          marginBottom: 20,
-          display: 'flex',
-          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
-          background:
-            'linear-gradient(90deg, rgba(16, 27, 46, 0.96) 0%, rgba(200, 170, 110, 0.14) 50%, rgba(16, 27, 46, 0.96) 100%)',
-          borderColor: 'rgba(200, 170, 110, 0.5)',
+          gap: 14,
+          flexWrap: 'wrap',
         }}
       >
-        <div>
-          <div
+        {/* Left: Year & Step */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span
             style={{
-              fontFamily: "'Cinzel', serif",
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              background: offseason.status === 'DONE' ? '#22C58B' : '#1D7AFC',
+              flexShrink: 0,
+            }}
+          />
+          <span
+            style={{
+              fontFamily: FONT_DISPLAY,
               fontSize: 20,
-              fontWeight: 800,
-              letterSpacing: '0.07em',
-              color: '#f0e6d2',
+              fontWeight: 700,
+              letterSpacing: '0.02em',
+              color: '#F1F5FA',
+              lineHeight: 1,
             }}
           >
-            YEAR {room.seasonYear} OFFSEASON · KEEPERS &amp; REDRAFT
-          </div>
-          <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
-            {offseason.status === 'KEEPERS'
-              ? `Protect up to ${offseason.maxKeepers} core franchise players before entering the Offseason Redraft.`
-              : offseason.status === 'REDRAFT'
-                ? `Fill your ${openRoles.length} remaining starting role${openRoles.length === 1 ? '' : 's'} from historical Worlds squads.`
-                : `Your Year ${room.seasonYear} championship roster is locked and ready!`}
-          </div>
-          {offseason.status === 'REDRAFT' && (
-            <div style={{ fontSize: 11, color: '#c8aa6e', marginTop: 3, fontWeight: 600 }}>
-              1Y = 1x (expires after Year 1) · 2Y = 1.5x · 3Y = 2x (locked 3 yrs)
-            </div>
-          )}
+            Year {room.seasonYear} Offseason
+          </span>
+          <span
+            style={{
+              fontFamily: FONT_MONO,
+              fontSize: 11,
+              fontWeight: 600,
+              padding: '2px 8px',
+              borderRadius: 5,
+              background: offseason.status === 'DONE' ? 'rgba(34, 197, 139, 0.14)' : 'rgba(29, 122, 252, 0.14)',
+              border: offseason.status === 'DONE' ? '1px solid rgba(34, 197, 139, 0.35)' : '1px solid rgba(29, 122, 252, 0.35)',
+              color: offseason.status === 'DONE' ? '#22C58B' : '#4595FF',
+            }}
+          >
+            {stepLabel}
+          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div
+        {/* Center: Managers Progress Strip */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            flexWrap: 'wrap',
+            flex: '1 1 auto',
+            justifyContent: 'center',
+          }}
+        >
+          <span
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 7,
-              padding: '7px 13px',
-              borderRadius: 8,
-              background: 'rgba(6, 13, 24, 0.85)',
-              border: '1px solid rgba(52, 211, 153, 0.45)',
+              gap: 5,
               fontSize: 12,
-              color: '#cbd5e1',
+              fontWeight: 600,
+              color: '#7689A3',
+              marginRight: 2,
             }}
           >
-            <Coins size={14} color="#facc15" />
-            Budget:{' '}
+            <Users size={13} strokeWidth={1.75} />
+            Managers
+          </span>
+
+          {humanTeams.map((team) => {
+            const st = team.offseason?.status ?? 'KEEPERS';
+            const isMe = team.id === myTeam.id;
+            const statusText =
+              st === 'DONE' ? 'Ready' : st === 'REDRAFT' ? 'Redraft' : 'Keepers';
+            return (
+              <div
+                key={team.id}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 9px',
+                  borderRadius: 7,
+                  border: isMe ? '1px solid #3B5070' : '1px solid #1E2A3B',
+                  background: isMe ? '#1F2D42' : '#182232',
+                  color: '#F1F5FA',
+                  fontSize: 12,
+                }}
+              >
+                <TeamBadge
+                  logo={team.logo}
+                  tag={team.tag}
+                  teamName={team.name}
+                  useOfficialLogo={!team.isHuman}
+                  size={18}
+                />
+                <span style={{ fontWeight: 600 }}>{team.name}</span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    fontFamily: FONT_MONO,
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    color:
+                      st === 'DONE'
+                        ? '#22C58B'
+                        : st === 'REDRAFT'
+                          ? '#4595FF'
+                          : '#97A9C2',
+                  }}
+                >
+                  {st === 'DONE' && <Check size={11} strokeWidth={2} />}
+                  {statusText}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Right: Rerolls & Budget */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          {offseason.status === 'REDRAFT' && (
+            <>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#97A9C2' }}>
+                <RefreshCw size={13} strokeWidth={1.75} color="#97A9C2" />
+                <span>Rerolls</span>
+                <strong
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: '#F1F5FA',
+                  }}
+                >
+                  {offseason.rerollsLeft}
+                </strong>
+              </div>
+              <span style={{ width: 1, height: 16, background: '#1E2A3B' }} />
+            </>
+          )}
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#97A9C2' }}>
+            <Coins size={13} strokeWidth={1.75} color="#22C58B" />
+            <span>Budget</span>
             <strong
               style={{
-                color: '#6ee7b7',
-                fontFamily: "'Bebas Neue', sans-serif",
-                fontSize: 17,
-                letterSpacing: '0.05em',
-                lineHeight: 1,
+                fontFamily: FONT_MONO,
+                fontSize: 13.5,
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
+                color: '#22C58B',
               }}
             >
               ${myTeam.budget.toFixed(1)}M
             </strong>
           </div>
-
-          {offseason.status === 'REDRAFT' && (
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '7px 13px',
-                borderRadius: 8,
-                background: 'rgba(6, 13, 24, 0.78)',
-                border: '1px solid rgba(10, 200, 185, 0.35)',
-                fontSize: 12,
-                color: '#cbd5e1',
-              }}
-            >
-              <RefreshCw size={14} color="#0ac8b9" />
-              Rerolls Left: <strong style={{ color: '#5eead4' }}>{offseason.rerollsLeft}</strong>
-            </div>
-          )}
-          <div
-            style={{
-              padding: '7px 14px',
-              borderRadius: 8,
-              background:
-                offseason.status === 'DONE'
-                  ? 'rgba(16, 185, 129, 0.2)'
-                  : 'rgba(200, 170, 110, 0.18)',
-              border:
-                offseason.status === 'DONE'
-                  ? '1px solid #34d399'
-                  : '1px solid rgba(200, 170, 110, 0.5)',
-              fontFamily: "'Bebas Neue', sans-serif",
-              fontSize: 18,
-              letterSpacing: '0.09em',
-              color: offseason.status === 'DONE' ? '#6ee7b7' : '#f5dfa4',
-            }}
-          >
-            {offseason.status === 'KEEPERS'
-              ? 'STEP 1 · KEEPERS'
-              : offseason.status === 'REDRAFT'
-                ? 'STEP 2 · REDRAFT'
-                : 'STEP 3 · READY'}
-          </div>
         </div>
       </div>
 
-      {/* Progression & Retirements Banner */}
+      {/* Progression & Hall of Fame Retirements Banner */}
       {hasProgressionBanner && (
         <div
-          className="hex-card"
           style={{
-            ...cardStyle,
-            padding: '16px 20px',
-            marginBottom: 22,
-            borderColor: 'rgba(200, 170, 110, 0.48)',
-            background:
-              'linear-gradient(135deg, rgba(200, 170, 110, 0.1) 0%, rgba(10, 19, 34, 0.96) 55%, rgba(10, 200, 185, 0.08) 100%)',
+            ...SURFACE_1,
+            padding: '14px 18px',
+            marginBottom: 16,
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
@@ -465,15 +450,14 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   gap: 7,
-                  fontSize: 11,
-                  fontWeight: 800,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  color: '#f5dfa4',
+                  fontFamily: FONT_DISPLAY,
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: '#C89B3C',
                   marginBottom: 8,
                 }}
               >
-                <Crown size={14} color="#f5dfa4" />
+                <Crown size={15} strokeWidth={1.75} color="#C89B3C" />
                 Retired Legends Enshrined in the Hall of Fame
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -485,29 +469,63 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                       alignItems: 'center',
                       gap: 10,
                       padding: '8px 12px',
-                      borderRadius: 9,
-                      background: 'rgba(5, 11, 20, 0.84)',
-                      border: '1px solid rgba(200, 170, 110, 0.45)',
+                      borderRadius: 8,
+                      background: '#182232',
+                      border: '1px solid rgba(200, 155, 60, 0.38)',
                     }}
                   >
                     <MiniPlayerAvatar
                       playerId={leg.playerId}
                       ign={leg.ign}
-                      borderColor="#f5dfa4"
-                      textColor="#f5dfa4"
+                      borderColor="#C89B3C"
+                      bgTint="#2B2313"
+                      textColor="#E5B95C"
                       size={32}
                     />
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: '#f0e6d2' }}>
-                        🏆 Retired Legend · {leg.ign}{' '}
-                        <span style={{ color: '#c8aa6e', fontWeight: 700 }}>
-                          ({leg.role} · {leg.peakOvr} Peak OVR)
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: 13.5,
+                          fontWeight: 700,
+                          color: '#F1F5FA',
+                        }}
+                      >
+                        <Trophy size={13} strokeWidth={1.75} color="#C89B3C" />
+                        <span style={{ fontFamily: FONT_DISPLAY, fontSize: 16 }}>{leg.ign}</span>
+                        <span
+                          style={{
+                            fontFamily: FONT_MONO,
+                            fontSize: 11,
+                            color: '#C89B3C',
+                            fontWeight: 600,
+                          }}
+                        >
+                          {leg.role} {leg.peakOvr} Peak
                         </span>
                       </div>
-                      <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                        {leg.seasonsPlayed} Season{leg.seasonsPlayed === 1 ? '' : 's'} ·{' '}
-                        {leg.titles} Title{leg.titles === 1 ? '' : 's'} · {leg.mvps} MVP
-                        {leg.mvps === 1 ? '' : 's'}
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          fontFamily: FONT_MONO,
+                          fontSize: 11,
+                          color: '#97A9C2',
+                          marginTop: 2,
+                        }}
+                      >
+                        <span>
+                          {leg.seasonsPlayed} Season{leg.seasonsPlayed === 1 ? '' : 's'}
+                        </span>
+                        <span>
+                          {leg.titles} Title{leg.titles === 1 ? '' : 's'}
+                        </span>
+                        <span>
+                          {leg.mvps} MVP{leg.mvps === 1 ? '' : 's'}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -517,41 +535,45 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
           )}
 
           {offseason.progressionNotes.length > 0 && (
-            <div>
+            <div
+              style={{
+                paddingTop: offseason.retiredPlayers.length > 0 ? 10 : 0,
+                borderTop: offseason.retiredPlayers.length > 0 ? '1px solid #1E2A3B' : 'none',
+              }}
+            >
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 7,
-                  fontSize: 11,
-                  fontWeight: 800,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  color: '#5eead4',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: '#97A9C2',
                   marginBottom: 8,
                 }}
               >
-                <TrendingUp size={14} color="#0ac8b9" />
+                <TrendingUp size={14} strokeWidth={1.75} color="#4595FF" />
                 Offseason Aging &amp; Breakout Report
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {offseason.progressionNotes.map((note, idx) => {
                   const isNeg = note.includes('-');
                   return (
                     <span
                       key={`${note}-${idx}`}
                       style={{
+                        fontFamily: FONT_MONO,
                         fontSize: 11,
-                        fontWeight: 700,
-                        padding: '4px 10px',
-                        borderRadius: 999,
+                        fontWeight: 600,
+                        padding: '3px 9px',
+                        borderRadius: 5,
                         background: isNeg
-                          ? 'rgba(239, 68, 68, 0.14)'
-                          : 'rgba(10, 200, 185, 0.14)',
+                          ? 'rgba(229, 72, 77, 0.14)'
+                          : 'rgba(34, 197, 139, 0.14)',
                         border: isNeg
-                          ? '1px solid rgba(248, 113, 113, 0.42)'
-                          : '1px solid rgba(10, 200, 185, 0.4)',
-                        color: isNeg ? '#fca5a5' : '#5eead4',
+                          ? '1px solid rgba(229, 72, 77, 0.35)'
+                          : '1px solid rgba(34, 197, 139, 0.35)',
+                        color: isNeg ? '#FF6B70' : '#22C58B',
                       }}
                     >
                       {note}
@@ -566,7 +588,7 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
 
       {/* STEP 1: KEEPERS SELECTION */}
       {offseason.status === 'KEEPERS' && (
-        <div className="hex-card" style={{ ...cardStyle, padding: 22 }}>
+        <div style={{ ...SURFACE_1, padding: 20 }}>
           <div
             style={{
               display: 'flex',
@@ -574,39 +596,43 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 12,
-              marginBottom: 18,
+              paddingBottom: 14,
+              marginBottom: 16,
+              borderBottom: '1px solid #1E2A3B',
             }}
           >
             <div>
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 18,
-                  color: '#f0e6d2',
-                  letterSpacing: '0.06em',
+                  fontFamily: FONT_DISPLAY,
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: '#F1F5FA',
                 }}
               >
-                SELECT YOUR CORE KEEPERS
+                Select Core Keepers
               </h2>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                Unselected players enter free agency. Players who want a trade may carry tension if
-                retained.
+              <div style={{ fontSize: 12.5, color: '#97A9C2', marginTop: 2 }}>
+                Protect up to {offseason.maxKeepers} franchise players before the redraft.
+                Unselected players enter free agency.
               </div>
             </div>
 
             <div
               style={{
-                padding: '7px 14px',
-                borderRadius: 999,
-                background: 'rgba(10, 200, 185, 0.14)',
-                border: '1px solid rgba(10, 200, 185, 0.45)',
-                color: '#5eead4',
-                fontSize: 13,
-                fontWeight: 800,
+                padding: '6px 12px',
+                borderRadius: 7,
+                background: 'rgba(29, 122, 252, 0.14)',
+                border: '1px solid rgba(29, 122, 252, 0.4)',
+                color: '#4595FF',
+                fontFamily: FONT_MONO,
+                fontSize: 12.5,
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
-              Selected {keptIds.length} / {offseason.maxKeepers} Core Keepers
+              {keptIds.length} / {offseason.maxKeepers} Selected
             </div>
           </div>
 
@@ -615,7 +641,7 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
               gap: 12,
-              marginBottom: 22,
+              marginBottom: 20,
             }}
           >
             {rosterPlayers.map(({ player, slot }) => {
@@ -629,20 +655,11 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                     if (!atLimit && !busy) toggleKeeper(player.id);
                   }}
                   style={{
-                    position: 'relative',
-                    padding: 10,
-                    borderRadius: 11,
-                    background: isKept
-                      ? 'rgba(10, 200, 185, 0.12)'
-                      : 'rgba(6, 13, 24, 0.7)',
-                    border: isKept
-                      ? '1.5px solid rgba(10, 200, 185, 0.7)'
-                      : '1px solid rgba(148, 163, 184, 0.2)',
-                    cursor: atLimit || busy ? 'not-allowed' : 'pointer',
-                    opacity: atLimit ? 0.55 : 1,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 8,
+                    gap: 6,
+                    cursor: atLimit || busy ? 'not-allowed' : 'pointer',
+                    opacity: atLimit ? 0.5 : 1,
                   }}
                 >
                   <div
@@ -651,37 +668,37 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 8,
+                      padding: '0 2px',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                       <div
                         style={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: 5,
+                          width: 18,
+                          height: 18,
+                          borderRadius: 4,
                           border: isKept
-                            ? '1.5px solid #0ac8b9'
-                            : '1.5px solid rgba(148, 163, 184, 0.45)',
-                          background: isKept ? '#0ac8b9' : 'rgba(5, 11, 20, 0.8)',
+                            ? '1.5px solid #1D7AFC'
+                            : '1.5px solid #3B5070',
+                          background: isKept ? '#1D7AFC' : '#182232',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: '#050b14',
+                          color: '#F1F5FA',
                           flexShrink: 0,
                         }}
                       >
-                        {isKept && <Check size={14} strokeWidth={3} />}
+                        {isKept && <Check size={12} strokeWidth={2.5} />}
                       </div>
                       <span
                         style={{
-                          fontSize: 10,
-                          fontWeight: 800,
-                          letterSpacing: '0.08em',
-                          textTransform: 'uppercase',
-                          color: slot === 'STARTER' ? '#c8aa6e' : '#38bdf8',
+                          fontFamily: FONT_MONO,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: slot === 'STARTER' ? '#F1F5FA' : '#97A9C2',
                         }}
                       >
-                        {slot === 'STARTER' ? `Starter · ${player.role}` : `Bench · ${player.role}`}
+                        {slot === 'STARTER' ? `Starter ${player.role}` : `Bench ${player.role}`}
                       </span>
                     </div>
 
@@ -689,34 +706,40 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                       {player.isProspect && (
                         <span
                           style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontFamily: FONT_MONO,
                             fontSize: 10,
-                            fontWeight: 800,
+                            fontWeight: 600,
                             padding: '2px 7px',
-                            borderRadius: 999,
-                            background: 'rgba(16, 185, 129, 0.18)',
-                            border: '1px solid rgba(52, 211, 153, 0.45)',
-                            color: '#6ee7b7',
+                            borderRadius: 4,
+                            background: 'rgba(34, 197, 139, 0.14)',
+                            border: '1px solid rgba(34, 197, 139, 0.35)',
+                            color: '#22C58B',
                           }}
                         >
-                          🌟 Prospect
+                          <Sparkles size={10} strokeWidth={1.75} />
+                          Prospect
                         </span>
                       )}
                       {player.wantsTrade && (
                         <span
                           style={{
-                            fontSize: 10,
-                            fontWeight: 800,
-                            padding: '2px 8px',
-                            borderRadius: 999,
-                            background: 'rgba(239, 68, 68, 0.18)',
-                            border: '1px solid rgba(248, 113, 113, 0.55)',
-                            color: '#fca5a5',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 4,
+                            fontFamily: FONT_MONO,
+                            fontSize: 10,
+                            fontWeight: 600,
+                            padding: '2px 7px',
+                            borderRadius: 4,
+                            background: 'rgba(229, 72, 77, 0.14)',
+                            border: '1px solid rgba(229, 72, 77, 0.4)',
+                            color: '#FF6B70',
                           }}
                         >
-                          <AlertTriangle size={11} />
+                          <AlertTriangle size={10} strokeWidth={1.75} />
                           Wants Trade
                         </span>
                       )}
@@ -739,95 +762,91 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
               disabled={busy}
               onClick={handleConfirmKeepers}
               style={{
-                padding: '14px 32px',
-                borderRadius: 10,
-                border: '1.5px solid #f5dfa4',
-                background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7a3c 100%)',
-                color: '#06111e',
-                fontFamily: "'Cinzel', serif",
-                fontWeight: 900,
-                fontSize: 15,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
+                padding: '12px 26px',
+                borderRadius: 8,
+                border: '1px solid #4595FF',
+                background: '#1D7AFC',
+                color: '#F1F5FA',
+                fontFamily: FONT_BODY,
+                fontWeight: 700,
+                fontSize: 14,
                 cursor: busy ? 'not-allowed' : 'pointer',
-                boxShadow: '0 0 26px rgba(200, 170, 110, 0.35)',
+                opacity: busy ? 0.65 : 1,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 9,
+                gap: 8,
+                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.2)',
               }}
             >
-              <ShieldCheck size={18} />
-              {busy ? 'Locking Keepers...' : 'Lock Keepers & Enter Offseason Redraft'}
+              <ShieldCheck size={17} strokeWidth={1.75} />
+              {busy ? 'Locking Keepers...' : 'Lock Keepers & Enter Redraft'}
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 2: REDRAFT (Split Layout matching DraftView) */}
+      {/* STEP 2: REDRAFT (3-Column Side-by-Side Broadcast Grid) */}
       {offseason.status === 'REDRAFT' && (
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1.38fr) minmax(320px, 1fr)',
-            gap: 24,
+            gridTemplateColumns: 'minmax(0, 1.85fr) minmax(300px, 0.92fr)',
+            gap: 16,
             alignItems: 'start',
           }}
         >
           {/* LEFT STAGE */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             {/* NEED TO SPIN */}
             {!offer && (
               <div
-                className="hex-card"
                 style={{
-                  ...cardStyle,
-                  padding: '50px 28px',
+                  ...SURFACE_1,
+                  padding: '38px 28px',
                   textAlign: 'center',
                   background:
-                    'radial-gradient(ellipse at center, rgba(10, 200, 185, 0.14) 0%, rgba(11, 20, 36, 0.96) 65%)',
-                  borderColor: 'rgba(200, 170, 110, 0.5)',
+                    'radial-gradient(ellipse at top, rgba(29, 122, 252, 0.12) 0%, #111824 68%)',
                 }}
               >
                 <div
                   style={{
-                    width: 68,
-                    height: 68,
-                    margin: '0 auto 16px',
-                    borderRadius: '50%',
-                    background:
-                      'linear-gradient(135deg, rgba(200, 170, 110, 0.2), rgba(10, 200, 185, 0.2))',
-                    border: '2px solid rgba(200, 170, 110, 0.6)',
+                    width: 52,
+                    height: 52,
+                    margin: '0 auto 14px',
+                    borderRadius: 12,
+                    background: '#182232',
+                    border: '1px solid #28374E',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#f5dfa4',
+                    color: '#4595FF',
                   }}
                 >
-                  <Dices size={32} />
+                  <Dices size={24} strokeWidth={1.75} />
                 </div>
 
                 <h2
                   style={{
                     margin: '0 0 8px',
-                    fontFamily: "'Cinzel', serif",
-                    fontSize: 23,
-                    color: '#f0e6d2',
-                    letterSpacing: '0.07em',
+                    fontFamily: FONT_DISPLAY,
+                    fontSize: 26,
+                    fontWeight: 700,
+                    color: '#F1F5FA',
                   }}
                 >
-                  YEAR {room.seasonYear} OFFSEASON REDRAFT SPIN
+                  Year {room.seasonYear} Offseason Redraft
                 </h2>
                 <p
                   style={{
-                    margin: '0 auto 24px',
-                    maxWidth: 440,
-                    fontSize: 13,
-                    color: '#94a3b8',
-                    lineHeight: 1.6,
+                    margin: '0 auto 22px',
+                    maxWidth: 460,
+                    fontSize: 13.5,
+                    color: '#97A9C2',
+                    lineHeight: 1.55,
                   }}
                 >
-                  Spin to reveal 3 historical Worlds teams. Select 1 squad and draft a starter into
-                  one of your {openRoles.length} open role{openRoles.length === 1 ? '' : 's'}.
+                  Spin 3 historical Worlds teams side by side and sign a starter for one of your{' '}
+                  {openRoles.length} open role{openRoles.length === 1 ? '' : 's'}.
                 </p>
 
                 <button
@@ -835,577 +854,548 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                   disabled={busy}
                   onClick={handleSpin}
                   style={{
-                    padding: '15px 44px',
-                    borderRadius: 10,
-                    border: '1.5px solid #f5dfa4',
-                    background: 'linear-gradient(135deg, #c8aa6e 0%, #0ac8b9 100%)',
-                    color: '#06111e',
-                    fontFamily: "'Cinzel', serif",
-                    fontWeight: 900,
-                    fontSize: 17,
-                    letterSpacing: '0.14em',
-                    textTransform: 'uppercase',
+                    padding: '12px 28px',
+                    borderRadius: 8,
+                    border: '1px solid #4595FF',
+                    background: '#1D7AFC',
+                    color: '#F1F5FA',
+                    fontFamily: FONT_BODY,
+                    fontWeight: 700,
+                    fontSize: 14,
                     cursor: busy ? 'not-allowed' : 'pointer',
-                    boxShadow:
-                      '0 0 30px rgba(10, 200, 185, 0.35), 0 0 18px rgba(200, 170, 110, 0.3)',
+                    opacity: busy ? 0.65 : 1,
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 10,
+                    gap: 8,
+                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.2)',
                   }}
                 >
-                  <Sparkles size={19} />
-                  {busy ? 'Spinning...' : 'SPIN'}
+                  <Dices size={17} strokeWidth={1.75} />
+                  {busy ? 'Spinning...' : 'Spin 3 Teams'}
                 </button>
               </div>
             )}
 
-            {/* CHOOSE 1 OF 3 HISTORICAL TEAMS */}
-            {offer && !selectedHistoricalTeam && (
+            {/* 3-COLUMN SIDE-BY-SIDE REDRAFT GRID WITH INLINE CONTRACT LOCK-IN */}
+            {offer && (
               <>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div
+                  className="wm-broadcast-grid-3"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                    gap: 12,
+                    alignItems: 'start',
+                  }}
+                >
                   {offer.teams.map((hTeam) => {
-                    const availableCount = ROLES.filter(
-                      (role) =>
-                        !filledRoles.has(role) &&
-                        !draftedIgns.has(hTeam.players[role].ign.toLowerCase())
-                    ).length;
+                    const hasExpandedInTeam = expandedPick?.teamId === hTeam.id;
+                    const isChampion = /champion|winner|1st/i.test(hTeam.worldsResult);
 
                     return (
                       <div
                         key={hTeam.id}
-                        className="hex-card"
-                        onClick={() => {
-                          if (!busy && availableCount > 0) void handleSelectTeam(hTeam.id);
-                        }}
                         style={{
-                          ...cardStyle,
-                          position: 'relative',
-                          padding: 18,
-                          cursor: busy || availableCount === 0 ? 'not-allowed' : 'pointer',
-                          borderColor: 'rgba(200, 170, 110, 0.45)',
-                          opacity: availableCount === 0 ? 0.55 : 1,
+                          ...SURFACE_1,
+                          borderColor: hasExpandedInTeam ? '#1D7AFC' : '#1E2A3B',
+                          overflow: 'hidden',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          transition: 'border-color 0.14s ease',
                         }}
                       >
+                        {/* Compact Broadcast Header */}
                         <div
                           style={{
+                            padding: '11px 12px',
+                            background: '#182232',
+                            borderBottom: '1px solid #1E2A3B',
                             display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 12,
-                            marginBottom: 14,
-                            flexWrap: 'wrap',
+                            gap: 10,
+                            minWidth: 0,
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                            <HistoricalTeamCrest
-                              teamName={hTeam.teamName}
-                              shortName={hTeam.shortName}
-                              primaryColor={hTeam.primaryColor}
-                              accentColor={hTeam.accentColor}
-                              size={44}
-                            />
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                <span
-                                  style={{
-                                    fontFamily: "'Cinzel', serif",
-                                    fontWeight: 800,
-                                    fontSize: 16,
-                                    color: '#f0e6d2',
-                                  }}
-                                >
-                                  {hTeam.teamName}
-                                </span>
-                                <span
-                                  style={{
-                                    fontFamily: "'Bebas Neue', sans-serif",
-                                    fontSize: 15,
-                                    letterSpacing: '0.08em',
-                                    color: '#0ac8b9',
-                                    background: 'rgba(10, 200, 185, 0.14)',
-                                    padding: '1px 8px',
-                                    borderRadius: 4,
-                                  }}
-                                >
-                                  {hTeam.year}
-                                </span>
-                                <span
-                                  style={{
-                                    fontSize: 10,
-                                    fontWeight: 800,
-                                    color: '#cbd5e1',
-                                    background: 'rgba(148, 163, 184, 0.16)',
-                                    padding: '2px 7px',
-                                    borderRadius: 4,
-                                  }}
-                                >
-                                  {hTeam.region}
-                                </span>
-                              </div>
-                              <div style={{ fontSize: 12, color: '#c8aa6e', marginTop: 2, fontWeight: 600 }}>
+                          <HistoricalTeamCrest
+                            teamName={hTeam.teamName}
+                            shortName={hTeam.shortName}
+                            primaryColor={hTeam.primaryColor}
+                            accentColor={hTeam.accentColor}
+                            size={36}
+                          />
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div
+                              style={{
+                                fontFamily: FONT_DISPLAY,
+                                fontWeight: 700,
+                                fontSize: 17,
+                                lineHeight: 1.15,
+                                color: '#F1F5FA',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                              title={hTeam.teamName}
+                            >
+                              {hTeam.teamName}
+                            </div>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                marginTop: 3,
+                                flexWrap: 'wrap',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontFamily: FONT_MONO,
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  fontVariantNumeric: 'tabular-nums',
+                                  color: '#F1F5FA',
+                                }}
+                              >
+                                {hTeam.year}
+                              </span>
+                              <span
+                                style={{
+                                  fontFamily: FONT_MONO,
+                                  fontSize: 10.5,
+                                  fontWeight: 600,
+                                  color: '#97A9C2',
+                                  padding: '1px 5px',
+                                  borderRadius: 4,
+                                  background: '#111824',
+                                  border: '1px solid #1E2A3B',
+                                }}
+                              >
+                                {hTeam.region}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  color: isChampion ? '#C89B3C' : '#7689A3',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                                title={hTeam.worldsResult}
+                              >
                                 {hTeam.worldsResult}
-                              </div>
+                              </span>
                             </div>
                           </div>
-
-                          <span
-                            style={{
-                              padding: '6px 12px',
-                              borderRadius: 6,
-                              background: 'rgba(200, 170, 110, 0.18)',
-                              border: '1px solid rgba(200, 170, 110, 0.5)',
-                              color: '#f5dfa4',
-                              fontSize: 11,
-                              fontWeight: 800,
-                              letterSpacing: '0.07em',
-                              textTransform: 'uppercase',
-                            }}
-                          >
-                            Select Team →
-                          </span>
                         </div>
 
-                        <div
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                            gap: 8,
-                          }}
-                        >
-                          {ROLES.map((role) => {
+                        {/* 5 Clean Vertical Role Rows (TOP -> SUP) */}
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          {ROLES.map((role, idx) => {
                             const p = hTeam.players[role];
                             const isFilled = filledRoles.has(role);
                             const isDupIgn = draftedIgns.has(p.ign.toLowerCase());
                             const dimmed = isFilled || isDupIgn;
                             const tier = getTierInfo(p.rating);
+                            const isExpanded =
+                              !dimmed &&
+                              expandedPick?.teamId === hTeam.id &&
+                              expandedPick?.role === role;
+                            const annualSalary = getPlayerAnnualSalary(p.rating);
 
                             return (
                               <div
                                 key={role}
                                 style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  gap: 6,
-                                  padding: '7px 9px',
-                                  borderRadius: 8,
-                                  background: dimmed
-                                    ? 'rgba(6, 12, 24, 0.4)'
-                                    : 'rgba(6, 13, 24, 0.85)',
-                                  border: dimmed
-                                    ? '1px solid rgba(148, 163, 184, 0.14)'
-                                    : `1px solid ${tier.border}`,
-                                  opacity: dimmed ? 0.42 : 1,
+                                  borderTop: idx > 0 ? '1px solid #1E2A3B' : 'none',
+                                  background: isExpanded ? '#1F2D42' : 'transparent',
+                                  transition: 'background 0.12s ease',
                                 }}
                               >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                                  <MiniPlayerAvatar
-                                    playerId={p.id}
-                                    ign={p.ign}
-                                    borderColor={tier.border}
-                                    textColor={tier.color}
-                                    size={26}
-                                  />
-                                  <RoleIcon role={role} size={13} />
-                                  <div style={{ minWidth: 0 }}>
-                                    <div
-                                      style={{
-                                        fontSize: 12,
-                                        fontWeight: 700,
-                                        color: '#f0e6d2',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        textDecoration: isFilled ? 'line-through' : 'none',
-                                      }}
-                                    >
-                                      {p.ign}
-                                    </div>
-                                    <div style={{ fontSize: 9, color: '#94a3b8' }}>
-                                      {isFilled
-                                        ? 'FILLED'
-                                        : isDupIgn
-                                          ? 'DUPLICATE'
-                                          : ROLE_LABELS[role]}
+                                <button
+                                  type="button"
+                                  disabled={busy || dimmed}
+                                  onClick={() => {
+                                    if (busy || dimmed) return;
+                                    setExpandedPick((prev) =>
+                                      prev && prev.teamId === hTeam.id && prev.role === role
+                                        ? null
+                                        : { teamId: hTeam.id, role }
+                                    );
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                    padding: '8px 11px',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    textAlign: 'left',
+                                    cursor: busy || dimmed ? 'not-allowed' : 'pointer',
+                                    opacity: dimmed ? 0.36 : 1,
+                                    fontFamily: FONT_BODY,
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                                    <MiniPlayerAvatar
+                                      playerId={p.id}
+                                      ign={p.ign}
+                                      borderColor={tier.border}
+                                      bgTint={hTeam.primaryColor}
+                                      textColor={tier.color}
+                                      size={28}
+                                    />
+                                    <RoleIcon role={role} size={13} />
+                                    <div style={{ minWidth: 0 }}>
+                                      <div
+                                        style={{
+                                          fontFamily: FONT_DISPLAY,
+                                          fontSize: 15.5,
+                                          fontWeight: 700,
+                                          lineHeight: 1.15,
+                                          color: '#F1F5FA',
+                                          whiteSpace: 'nowrap',
+                                          overflow: 'hidden',
+                                          textOverflow: 'ellipsis',
+                                          textDecoration: isFilled ? 'line-through' : 'none',
+                                        }}
+                                      >
+                                        {p.ign}
+                                      </div>
+                                      <div
+                                        style={{
+                                          fontSize: 10.5,
+                                          fontWeight: 500,
+                                          color: '#7689A3',
+                                          lineHeight: 1.2,
+                                        }}
+                                      >
+                                        {isFilled
+                                          ? 'Filled'
+                                          : isDupIgn
+                                            ? 'On roster'
+                                            : ROLE_LABELS[role]}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-                                  <span
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                                    <span
+                                      style={{
+                                        fontFamily: FONT_MONO,
+                                        fontSize: 11,
+                                        fontWeight: 600,
+                                        fontVariantNumeric: 'tabular-nums',
+                                        color: '#97A9C2',
+                                      }}
+                                      title="1-Year base salary"
+                                    >
+                                      ${annualSalary.toFixed(1)}M
+                                    </span>
+                                    <span
+                                      title={`${tier.label} Tier`}
+                                      style={{
+                                        fontFamily: FONT_MONO,
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        lineHeight: 1,
+                                        minWidth: 24,
+                                        textAlign: 'center',
+                                        padding: '4px 5px',
+                                        borderRadius: 4,
+                                        color: tier.color,
+                                        background: tier.bg,
+                                        border: `1px solid ${tier.border}`,
+                                      }}
+                                    >
+                                      {tier.shortLabel}
+                                    </span>
+                                  </div>
+                                </button>
+
+                                {/* Inline 3-Button Contract Bar */}
+                                {isExpanded && (
+                                  <div
                                     style={{
-                                      fontSize: 10,
-                                      fontWeight: 700,
-                                      color: '#94a3b8',
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                    title="Base 1-Year Annual Salary"
-                                  >
-                                    ${getPlayerAnnualSalary(p.rating).toFixed(1)}M
-                                  </span>
-                                  <span
-                                    title={`${tier.label} Tier`}
-                                    style={{
-                                      fontFamily: "'Bebas Neue', sans-serif",
-                                      fontSize: 13,
-                                      letterSpacing: '0.06em',
-                                      lineHeight: 1,
-                                      padding: '4px 7px',
-                                      borderRadius: 5,
-                                      color: tier.color,
-                                      background: tier.bg,
-                                      border: `1px solid ${tier.border}`,
-                                      flexShrink: 0,
+                                      padding: '7px 10px 9px',
+                                      background: '#182232',
+                                      borderTop: '1px solid #1E2A3B',
+                                      display: 'grid',
+                                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                                      gap: 6,
                                     }}
                                   >
-                                    {tier.shortLabel}
-                                  </span>
-                                </div>
+                                    {contractOptions.map((years) => {
+                                      const cost = getContractCost(p.rating, years);
+                                      const isEmergencyFallback = years === 1 && p.rating < 80;
+                                      const unaffordable =
+                                        !isEmergencyFallback &&
+                                        cost > myTeam.budget - minReserve + 0.001;
+                                      const btnDisabled = busy || unaffordable;
+
+                                      return (
+                                        <button
+                                          key={years}
+                                          type="button"
+                                          disabled={btnDisabled}
+                                          onClick={() => void handleInlinePick(hTeam.id, role, years)}
+                                          title={
+                                            unaffordable
+                                              ? `Costs $${cost.toFixed(1)}M (keep $${minReserve.toFixed(1)}M reserve for remaining ${remainingOpenAfter} slot${remainingOpenAfter === 1 ? '' : 's'})`
+                                              : `Sign ${p.ign} for ${years} year${years > 1 ? 's' : ''} ($${cost.toFixed(1)}M)`
+                                          }
+                                          style={{
+                                            padding: '6px 4px',
+                                            borderRadius: 6,
+                                            border: btnDisabled
+                                              ? '1px solid #1E2A3B'
+                                              : '1px solid rgba(29, 122, 252, 0.55)',
+                                            background: btnDisabled
+                                              ? '#111824'
+                                              : 'rgba(29, 122, 252, 0.16)',
+                                            color: btnDisabled ? '#7689A3' : '#F1F5FA',
+                                            fontFamily: FONT_MONO,
+                                            fontSize: 11,
+                                            fontWeight: 700,
+                                            fontVariantNumeric: 'tabular-nums',
+                                            cursor: btnDisabled ? 'not-allowed' : 'pointer',
+                                            opacity: btnDisabled ? 0.5 : 1,
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            gap: 1,
+                                            lineHeight: 1.2,
+                                          }}
+                                        >
+                                          <span>{years}Y</span>
+                                          <span
+                                            style={{
+                                              fontSize: 10,
+                                              fontWeight: 600,
+                                              color: btnDisabled ? '#7689A3' : '#4595FF',
+                                            }}
+                                          >
+                                            ${cost.toFixed(1)}M
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
-
-                          <div
-                            style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              justifyContent: 'center',
-                              alignItems: 'center',
-                              padding: '7px 9px',
-                              borderRadius: 8,
-                              background: 'rgba(10, 200, 185, 0.08)',
-                              border: '1px dashed rgba(10, 200, 185, 0.3)',
-                              fontSize: 11,
-                              color: '#5eead4',
-                              fontWeight: 700,
-                              textAlign: 'center',
-                            }}
-                          >
-                            <span>
-                              {availableCount} Open Slot{availableCount === 1 ? '' : 's'}
-                            </span>
-                            <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 500 }}>
-                              Click card to pick
-                            </span>
-                          </div>
                         </div>
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Reroll Button */}
-                <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
-                  <button
-                    type="button"
-                    disabled={busy || offseason.rerollsLeft <= 0}
-                    onClick={handleReroll}
-                    style={{
-                      padding: '12px 28px',
-                      borderRadius: 8,
-                      border:
-                        offseason.rerollsLeft > 0
-                          ? '1px solid rgba(10, 200, 185, 0.65)'
-                          : '1px solid rgba(148, 163, 184, 0.25)',
-                      background:
-                        offseason.rerollsLeft > 0
-                          ? 'rgba(10, 200, 185, 0.14)'
-                          : 'rgba(15, 23, 42, 0.6)',
-                      color: offseason.rerollsLeft > 0 ? '#5eead4' : '#64748b',
-                      fontWeight: 800,
-                      fontSize: 13,
-                      letterSpacing: '0.08em',
-                      textTransform: 'uppercase',
-                      cursor: busy || offseason.rerollsLeft <= 0 ? 'not-allowed' : 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
-                  >
-                    <RefreshCw size={15} />
-                    REROLL ({offseason.rerollsLeft} left)
-                  </button>
-                </div>
-              </>
-            )}
-
-            {/* PICK 1 OPEN STARTER ROLE FROM SELECTED TEAM */}
-            {offer && selectedHistoricalTeam && (
-              <div className="hex-card" style={{ ...cardStyle, padding: 20 }}>
+                {/* Compact Bottom Utility Bar */}
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 12,
-                    marginBottom: 16,
                     flexWrap: 'wrap',
+                    padding: '4px 2px',
                   }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setBrowseAllTeams(true)}
+                  <div
                     style={{
-                      padding: '7px 12px',
-                      borderRadius: 7,
-                      border: '1px solid rgba(200, 170, 110, 0.4)',
-                      background: 'rgba(6, 13, 24, 0.78)',
-                      color: '#e6cb8e',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
+                      display: 'flex',
                       alignItems: 'center',
-                      gap: 6,
+                      gap: 14,
+                      fontSize: 11.5,
+                      color: '#7689A3',
+                      flexWrap: 'wrap',
                     }}
                   >
-                    <ArrowLeft size={14} />
-                    Back to 3 Teams
-                  </button>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <HistoricalTeamCrest
-                      teamName={selectedHistoricalTeam.teamName}
-                      shortName={selectedHistoricalTeam.shortName}
-                      primaryColor={selectedHistoricalTeam.primaryColor}
-                      accentColor={selectedHistoricalTeam.accentColor}
-                      size={38}
-                    />
-                    <div>
-                      <div
-                        style={{
-                          fontFamily: "'Cinzel', serif",
-                          fontWeight: 800,
-                          fontSize: 16,
-                          color: '#f0e6d2',
-                        }}
-                      >
-                        {selectedHistoricalTeam.teamName} ({selectedHistoricalTeam.year})
-                      </div>
-                      <div style={{ fontSize: 11, color: '#c8aa6e' }}>
-                        {selectedHistoricalTeam.region} · {selectedHistoricalTeam.worldsResult}
-                      </div>
-                    </div>
+                    <span>Click any open player to lock in contract length</span>
+                    <span style={{ fontFamily: FONT_MONO, color: '#97A9C2' }}>1Y 1x</span>
+                    <span style={{ fontFamily: FONT_MONO, color: '#97A9C2' }}>2Y 1.5x</span>
+                    <span style={{ fontFamily: FONT_MONO, color: '#97A9C2' }}>3Y 2x</span>
                   </div>
+
+                  <button
+                    type="button"
+                    disabled={busy || offseason.rerollsLeft <= 0}
+                    onClick={handleReroll}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: 7,
+                      border:
+                        offseason.rerollsLeft > 0 ? '1px solid #28374E' : '1px solid #1E2A3B',
+                      background: offseason.rerollsLeft > 0 ? '#182232' : '#111824',
+                      color: offseason.rerollsLeft > 0 ? '#F1F5FA' : '#7689A3',
+                      fontFamily: FONT_BODY,
+                      fontWeight: 600,
+                      fontSize: 12.5,
+                      cursor: busy || offseason.rerollsLeft <= 0 ? 'not-allowed' : 'pointer',
+                      opacity: offseason.rerollsLeft > 0 ? 1 : 0.55,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                    }}
+                  >
+                    <RefreshCw size={13} strokeWidth={1.75} />
+                    <span>Reroll 3 Teams</span>
+                    <span
+                      style={{
+                        fontFamily: FONT_MONO,
+                        fontSize: 11.5,
+                        color: '#97A9C2',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      ({offseason.rerollsLeft})
+                    </span>
+                  </button>
                 </div>
-
-                <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
-                  Choose a contract length to draft into your Year {room.seasonYear} lineup (Budget:{' '}
-                  <strong style={{ color: '#6ee7b7' }}>${myTeam.budget.toFixed(1)}M</strong>):
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {(() => {
-                    const remainingOpenAfter = openRoles.length - 1;
-                    const minReserve = remainingOpenAfter * 0.8;
-                    const contractOptions: Array<1 | 2 | 3> = [1, 2, 3];
-
-                    return openRoles.map((role) => {
-                      const player = selectedHistoricalTeam.players[role];
-                      const isDuplicate = draftedIgns.has(player.ign.toLowerCase());
-                      return (
-                        <div
-                          key={role}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 8,
-                            padding: 10,
-                            borderRadius: 10,
-                            background: 'rgba(6, 13, 24, 0.65)',
-                            border: '1px solid rgba(200, 170, 110, 0.22)',
-                          }}
-                        >
-                          <PlayerCard
-                            player={player}
-                            hideRating
-                            disabled={busy || isDuplicate}
-                            subtitle={
-                              isDuplicate
-                                ? 'Already on your roster — duplicate disabled'
-                                : `${selectedHistoricalTeam.teamName} '${String(selectedHistoricalTeam.year).slice(-2)} · ${ROLE_LABELS[role]}`
-                            }
-                          />
-
-                          <div
-                            style={{
-                              display: 'grid',
-                              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                              gap: 8,
-                            }}
-                          >
-                            {contractOptions.map((years) => {
-                              const cost = getContractCost(player.rating, years);
-                              const isEmergencyFallback = years === 1 && player.rating < 80;
-                              const unaffordable =
-                                !isEmergencyFallback && cost > myTeam.budget - minReserve + 0.001;
-                              const btnDisabled = busy || isDuplicate || unaffordable;
-                              const isLongest = years === 3;
-                              const isMid = years === 2;
-
-                              return (
-                                <button
-                                  key={years}
-                                  type="button"
-                                  disabled={btnDisabled}
-                                  onClick={() => void handlePickPlayer(role, years)}
-                                  title={
-                                    isDuplicate
-                                      ? `${player.ign} is already on your roster`
-                                      : unaffordable
-                                        ? `Costs $${cost.toFixed(1)}M (must keep $${minReserve.toFixed(1)}M reserve for remaining ${remainingOpenAfter} slot${remainingOpenAfter === 1 ? '' : 's'})`
-                                        : years === 1
-                                          ? `Sign for 1 year ($${cost.toFixed(1)}M) — expires after Year 1`
-                                          : years === 2
-                                            ? `Sign for 2 years ($${cost.toFixed(1)}M) — locked for 2 seasons`
-                                            : `Sign for 3 years ($${cost.toFixed(1)}M) — locked for 3 seasons`
-                                  }
-                                  style={{
-                                    padding: '8px 10px',
-                                    borderRadius: 7,
-                                    border: btnDisabled
-                                      ? '1px solid rgba(148, 163, 184, 0.2)'
-                                      : isLongest
-                                        ? '1px solid rgba(10, 200, 185, 0.65)'
-                                        : isMid
-                                          ? '1px solid rgba(200, 170, 110, 0.6)'
-                                          : '1px solid rgba(148, 163, 184, 0.45)',
-                                    background: btnDisabled
-                                      ? 'rgba(15, 23, 42, 0.5)'
-                                      : isLongest
-                                        ? 'rgba(10, 200, 185, 0.16)'
-                                        : isMid
-                                          ? 'rgba(200, 170, 110, 0.16)'
-                                          : 'rgba(30, 41, 59, 0.72)',
-                                    color: btnDisabled
-                                      ? '#64748b'
-                                      : isLongest
-                                        ? '#5eead4'
-                                        : isMid
-                                          ? '#f5dfa4'
-                                          : '#e2e8f0',
-                                    fontWeight: 800,
-                                    fontSize: 12,
-                                    letterSpacing: '0.03em',
-                                    cursor: btnDisabled ? 'not-allowed' : 'pointer',
-                                    opacity: btnDisabled ? 0.55 : 1,
-                                    textAlign: 'center',
-                                  }}
-                                >
-                                  {years} Yr · ${cost.toFixed(1)}M
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    });
-                  })()}
-                </div>
-              </div>
+              </>
             )}
           </div>
 
-          {/* RIGHT PANEL: LIVE MINIMAP & OPEN ROLES CHECKLIST */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'sticky', top: 76 }}>
-            <div className="hex-card" style={{ ...cardStyle, padding: 16 }}>
+          {/* RIGHT RAIL: MINIMAP HERO + HAIRLINE ROLE CHECKLIST */}
+          <div style={{ position: 'sticky', top: 68 }}>
+            <div style={{ ...SURFACE_1, padding: 16 }}>
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: 10,
                   marginBottom: 12,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <TeamBadge
                     logo={myTeam.logo}
                     tag={myTeam.tag}
                     teamName={myTeam.name}
                     useOfficialLogo={!myTeam.isHuman}
-                    size={34}
+                    size={32}
                   />
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: 14, color: '#f0e6d2' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontFamily: FONT_DISPLAY,
+                        fontWeight: 700,
+                        fontSize: 17,
+                        lineHeight: 1.1,
+                        color: '#F1F5FA',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
                       {myTeam.name}
                     </div>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                      {filledRoles.size} / 5 Starters Filled
+                    <div
+                      style={{
+                        fontFamily: FONT_MONO,
+                        fontSize: 11,
+                        fontVariantNumeric: 'tabular-nums',
+                        color: '#7689A3',
+                        marginTop: 2,
+                      }}
+                    >
+                      {filledRoles.size}/5 Starters Filled
                     </div>
                   </div>
                 </div>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.07em',
-                    textTransform: 'uppercase',
-                    color: '#5eead4',
-                    padding: '3px 9px',
-                    borderRadius: 999,
-                    background: 'rgba(10, 200, 185, 0.14)',
-                    border: '1px solid rgba(10, 200, 185, 0.35)',
-                  }}
-                >
-                  Redrafting
-                </span>
               </div>
 
               <RiftMinimap allyTeam={myTeam} hideRatings />
-            </div>
 
-            {/* Open Roles Checklist */}
-            <div className="hex-card" style={{ ...cardStyle, padding: 16 }}>
+              {/* Open Roles Checklist separated by hairline (zero nested bordered boxes) */}
               <div
                 style={{
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  letterSpacing: '0.1em',
-                  color: '#c8aa6e',
-                  marginBottom: 10,
+                  marginTop: 14,
+                  paddingTop: 12,
+                  borderTop: '1px solid #1E2A3B',
                 }}
               >
-                ROSTER CHECKLIST
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {ROLES.map((role) => {
-                  const p = myTeam.roster[role];
-                  return (
-                    <div
-                      key={role}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '7px 10px',
-                        borderRadius: 8,
-                        background: p
-                          ? 'rgba(16, 185, 129, 0.1)'
-                          : 'rgba(6, 13, 24, 0.72)',
-                        border: p
-                          ? '1px solid rgba(52, 211, 153, 0.35)'
-                          : '1px dashed rgba(200, 170, 110, 0.35)',
-                        fontSize: 12,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <RoleIcon role={role} size={14} />
-                        <span style={{ fontWeight: 700, color: '#cbd5e1' }}>
-                          {ROLE_LABELS[role]}
-                        </span>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: '#97A9C2' }}>
+                    Lineup Slots
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: FONT_MONO,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      fontVariantNumeric: 'tabular-nums',
+                      color: '#4595FF',
+                    }}
+                  >
+                    {openRoles.length} open
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  {ROLES.map((role, idx) => {
+                    const p = myTeam.roster[role];
+                    return (
+                      <div
+                        key={role}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '6px 2px',
+                          borderTop: idx > 0 ? '1px solid #1E2A3B' : 'none',
+                          fontSize: 12.5,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                          <RoleIcon role={role} size={13} />
+                          <span style={{ fontWeight: 600, color: '#97A9C2' }}>
+                            {ROLE_LABELS[role]}
+                          </span>
+                        </div>
+                        {p ? (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              fontFamily: FONT_DISPLAY,
+                              fontSize: 14.5,
+                              fontWeight: 700,
+                              color: '#22C58B',
+                            }}
+                          >
+                            <Check size={12} strokeWidth={2.2} />
+                            {p.ign}
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              fontFamily: FONT_MONO,
+                              fontSize: 10.5,
+                              fontWeight: 600,
+                              color: '#7689A3',
+                            }}
+                          >
+                            Open
+                          </span>
+                        )}
                       </div>
-                      {p ? (
-                        <span style={{ color: '#6ee7b7', fontWeight: 700 }}>
-                          ✓ {p.ign}
-                        </span>
-                      ) : (
-                        <span style={{ color: '#f5dfa4', fontSize: 11, fontWeight: 700 }}>
-                          OPEN SLOT
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
@@ -1415,40 +1405,60 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
       {/* STEP 3: DONE */}
       {offseason.status === 'DONE' && (
         <div
-          className="hex-card"
           style={{
-            ...cardStyle,
-            maxWidth: 840,
+            ...SURFACE_1,
+            maxWidth: 820,
             margin: '0 auto',
-            padding: 26,
-            borderColor: 'rgba(52, 211, 153, 0.55)',
-            background:
-              'radial-gradient(circle at top, rgba(16, 185, 129, 0.14) 0%, rgba(10, 19, 34, 0.97) 65%)',
+            padding: 22,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18 }}>
-            <CheckCircle2 size={32} color="#34d399" />
-            <div>
-              <h2
-                style={{
-                  margin: 0,
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 22,
-                  color: '#f0e6d2',
-                }}
-              >
-                Year {room.seasonYear} Roster Ready!
-              </h2>
-              <div style={{ fontSize: 13, color: '#94a3b8', marginTop: 2 }}>
-                {myTeam.name} enters Year {room.seasonYear} at{' '}
-                <strong style={{ color: '#f5dfa4' }}>{myTeam.rating.totalOvr} Total OVR</strong>{' '}
-                (Base {myTeam.rating.baseAvg.toFixed(1)} + Synergy +
-                {myTeam.rating.synergyBonus.toFixed(1)})
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              paddingBottom: 14,
+              marginBottom: 14,
+              borderBottom: '1px solid #1E2A3B',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <CheckCircle2 size={24} strokeWidth={1.75} color="#22C58B" />
+              <div>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontFamily: FONT_DISPLAY,
+                    fontSize: 23,
+                    fontWeight: 700,
+                    color: '#F1F5FA',
+                    lineHeight: 1.1,
+                  }}
+                >
+                  Year {room.seasonYear} Roster Ready
+                </h2>
+                <div style={{ fontSize: 12.5, color: '#97A9C2', marginTop: 2 }}>
+                  {myTeam.name} is locked in for the upcoming season.
+                </div>
               </div>
+            </div>
+
+            <div
+              style={{
+                fontFamily: FONT_MONO,
+                fontSize: 13,
+                fontVariantNumeric: 'tabular-nums',
+                color: '#97A9C2',
+              }}
+            >
+              Base {myTeam.rating.baseAvg.toFixed(1)} + Synergy +{myTeam.rating.synergyBonus.toFixed(1)} ={' '}
+              <strong style={{ color: '#F1F5FA', fontSize: 15 }}>{myTeam.rating.totalOvr} OVR</strong>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
             {ROLES.map((role) => {
               const p = myTeam.roster[role];
               if (!p) return null;
@@ -1456,40 +1466,33 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
             })}
           </div>
 
-          {pendingFriends.length > 0 ? (
-            <div
-              style={{
-                padding: '12px 16px',
-                borderRadius: 10,
-                background: 'rgba(10, 200, 185, 0.1)',
-                border: '1px solid rgba(10, 200, 185, 0.35)',
-                color: '#99f6e4',
-                fontSize: 13,
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-              }}
-            >
-              <Sparkles size={16} />
-              Waiting for {pendingFriends.map((f) => f.name).join(', ')} to finish their Year{' '}
-              {room.seasonYear} offseason...
-            </div>
-          ) : (
-            <div
-              style={{
-                padding: '12px 16px',
-                borderRadius: 10,
-                background: 'rgba(200, 170, 110, 0.14)',
-                border: '1px solid rgba(200, 170, 110, 0.4)',
-                color: '#f5dfa4',
-                fontSize: 13,
-                fontWeight: 700,
-              }}
-            >
-              All managers ready! Launching Year {room.seasonYear}...
-            </div>
-          )}
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: 8,
+              background: pendingFriends.length > 0 ? '#182232' : 'rgba(34, 197, 139, 0.12)',
+              border: pendingFriends.length > 0 ? '1px solid #1E2A3B' : '1px solid rgba(34, 197, 139, 0.35)',
+              color: pendingFriends.length > 0 ? '#97A9C2' : '#22C58B',
+              fontSize: 13,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            {pendingFriends.length > 0 ? (
+              <>
+                <Sparkles size={15} strokeWidth={1.75} color="#4595FF" />
+                Waiting for {pendingFriends.map((f) => f.name).join(', ')} to finish their Year{' '}
+                {room.seasonYear} offseason...
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={15} strokeWidth={1.75} color="#22C58B" />
+                All managers ready. Launching Year {room.seasonYear}...
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -19,8 +19,8 @@ const SINGLE_POSITIONS: Record<Role, Coord> = {
   TOP: { x: 18, y: 18 },
   JGL: { x: 31, y: 41 },
   MID: { x: 50, y: 50 },
-  ADC: { x: 72, y: 83 },
-  SUP: { x: 85, y: 69 },
+  ADC: { x: 64, y: 86 },
+  SUP: { x: 86, y: 66 },
 };
 
 const MATCH_BLUE_POSITIONS: Record<Role, Coord> = {

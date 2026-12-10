@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  AiShopOffer,
   AllProAward,
   AuctionResultItem,
   CompetitorTeam,
@@ -24,6 +25,7 @@ import {
   RoomState,
   SplitState,
   TeamLogo,
+  TradeOffer,
   WorldsGroup,
   WorldsState,
 } from '../../shared/types.js';
@@ -103,7 +105,8 @@ function adjustPlayerRating(
     }
   }
 
-  const maxLifetime = player.isProspect ? 5 : 3;
+  const maxLifetime =
+    player.isProspect || player.benchTrait === 'PRODIGY' ? 8 : 3;
   const minLifetime = -3;
   const clampedDynamic = Math.max(
     minLifetime,
@@ -362,6 +365,10 @@ function createSplitState(
 
 export class RoomManager {
   private rooms = new Map<string, RoomState>();
+  private auctionBidYearsByRoom = new Map<
+    string,
+    Record<string, Record<string, 1 | 2 | 3>>
+  >();
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly persistPath =
     process.env.ROOMS_DATA_FILE ||
@@ -381,11 +388,13 @@ export class RoomManager {
     st.allProHistory = st.allProHistory ?? [];
     st.powerRankings = st.powerRankings ?? null;
     st.offerSheets = st.offerSheets ?? [];
+    st.tradeOffers = st.tradeOffers ?? [];
     st.h2hRecords = st.h2hRecords ?? [];
     st.chatLog = st.chatLog ?? [];
     for (const t of Object.values(st.teams ?? {})) {
       t.bench = t.bench ?? [];
       t.benchScoutOffer = t.benchScoutOffer ?? null;
+      t.activeShopOffer = t.activeShopOffer ?? null;
       t.coach = t.coach ?? null;
       t.sponsor = t.sponsor ?? null;
       t.budget = typeof t.budget === 'number' ? t.budget : STARTING_BUDGET_M;
@@ -509,6 +518,36 @@ export class RoomManager {
         `🧠 Coach ${team.coach!.name} Synergy (+0.5)`,
       ];
     }
+
+    // Scrim Depth passive: +0.2 per bench player with rating >= 82 (max +0.4)
+    const qualifyingBench = (team.bench ?? []).filter(
+      (p) => p && p.rating >= 82
+    ).length;
+    if (qualifyingBench > 0 && rating.baseAvg > 0) {
+      const scrimBonus = Math.min(
+        0.4,
+        Math.round(qualifyingBench * 0.2 * 10) / 10
+      );
+      const nextSynergy =
+        Math.round((rating.synergyBonus + scrimBonus) * 10) / 10;
+      const nextTotal = Math.min(
+        99.0,
+        Math.round(
+          (rating.baseAvg +
+            nextSynergy +
+            (rating.formBonus ?? 0) +
+            (rating.cohesionBonus ?? 0)) *
+            10
+        ) / 10
+      );
+      rating.synergyBonus = nextSynergy;
+      rating.totalOvr = nextTotal;
+      rating.synergyNotes = [
+        ...rating.synergyNotes,
+        `Scrim Depth (+${scrimBonus.toFixed(1)})`,
+      ];
+    }
+
     team.rating = rating;
   }
 
@@ -1364,6 +1403,7 @@ export class RoomManager {
       roster: {},
       bench: [],
       benchScoutOffer: null,
+      activeShopOffer: null,
       coach: null,
       sponsor: null,
       budget: STARTING_BUDGET_M,
@@ -1422,6 +1462,7 @@ export class RoomManager {
       allProHistory: [],
       powerRankings: null,
       offerSheets: [],
+      tradeOffers: [],
       chatLog: [],
     };
 
@@ -1498,6 +1539,7 @@ export class RoomManager {
       roster: {},
       bench: [],
       benchScoutOffer: null,
+      activeShopOffer: null,
       coach: null,
       sponsor: null,
       budget: STARTING_BUDGET_M,
@@ -1678,6 +1720,7 @@ export class RoomManager {
       team.roster = {};
       team.bench = [];
       team.benchScoutOffer = null;
+      team.activeShopOffer = null;
       team.coach = null;
       team.sponsor = null;
       team.budget = STARTING_BUDGET_M;
@@ -1715,6 +1758,8 @@ export class RoomManager {
     room.allProHistory = [];
     room.powerRankings = null;
     room.offerSheets = [];
+    room.tradeOffers = [];
+    this.auctionBidYearsByRoom.delete(room.code);
     room.seasonAwards = undefined;
     room.phase = 'DRAFT';
 
@@ -2045,6 +2090,7 @@ export class RoomManager {
       isHuman: false,
       roster,
       bench: [],
+      activeShopOffer: null,
       coach: null,
       sponsor: null,
       budget: 10.0,
@@ -2135,8 +2181,8 @@ export class RoomManager {
           );
           const benchPool = ALL_PLAYERS.filter(
             (p) =>
-              p.rating >= 75 &&
-              p.rating <= 81 &&
+              p.rating >= 82 &&
+              p.rating <= 85 &&
               !usedPlayerIds.has(p.id) &&
               !ownIgns.has(p.ign.toLowerCase())
           );
@@ -2148,10 +2194,13 @@ export class RoomManager {
             const picked = clonePlayer(
               pool[Math.floor(Math.random() * pool.length)]
             );
-            picked.contractYearsLeft = 2;
-            picked.annualSalary = getPlayerAnnualSalary(picked.rating);
+            picked.isProspect = true;
+            picked.benchTrait = 'PRODIGY';
+            picked.contractYearsLeft = 3;
+            picked.annualSalary = 2.0;
             human.bench.push(picked);
             usedPlayerIds.add(picked.id);
+            this.recalcTeamRating(human);
           }
         }
       }
@@ -2731,6 +2780,43 @@ export class RoomManager {
         }
       }
     }
+
+    // Clear one-series freshSubBoost on starters who just played and rest fatigued bench players
+    for (const tid of [match.teamAId, match.teamBId]) {
+      const t = room.teams[tid];
+      if (!t) continue;
+      for (const r of ROLES) {
+        const sp = t.roster[r];
+        if (sp && sp.freshSubBoost) {
+          sp.freshSubBoost = false;
+        }
+      }
+      for (const bp of t.bench ?? []) {
+        if (bp.fatigued) {
+          bp.fatigued = false;
+        }
+      }
+    }
+  }
+
+  private applyMidSplitFatigue(room: RoomState): void {
+    for (const hid of room.humanTeamIds) {
+      const team = room.teams[hid];
+      if (!team) continue;
+      if (Math.random() >= 0.45) continue;
+      const starters = ROLES.map((r) => team.roster[r]).filter(
+        (p): p is ProPlayer => Boolean(p)
+      );
+      if (starters.length === 0) continue;
+      const freshStarters = starters.filter((p) => !p.fatigued);
+      const pool = freshStarters.length > 0 ? freshStarters : starters;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      picked.fatigued = true;
+      this.addSystemMessage(
+        room,
+        `😓 ${team.name}'s ${picked.ign} (${picked.role}) is fatigued (-2 OVR until rested on the bench)!`
+      );
+    }
   }
 
   private isHumanVsHuman(room: RoomState, match: MatchSeries): boolean {
@@ -2773,6 +2859,9 @@ export class RoomManager {
               const ht = room.teams[hid];
               if (ht) this.maybeTriggerDilemma(room, ht, 'SPRING_MID');
             }
+          }
+          if (r === 4 && sp.schedule[4].every((m) => m.status === 'COMPLETED')) {
+            this.applyMidSplitFatigue(room);
           }
           this.syncSplitCurrentRound(sp);
           return { match: completed, wasAlreadyCompleted: false };
@@ -2819,6 +2908,9 @@ export class RoomManager {
               const ht = room.teams[hid];
               if (ht) this.maybeTriggerDilemma(room, ht, 'SUMMER_MID');
             }
+          }
+          if (r === 4 && su.schedule[4].every((m) => m.status === 'COMPLETED')) {
+            this.applyMidSplitFatigue(room);
           }
           this.syncSplitCurrentRound(su);
           return { match: completed, wasAlreadyCompleted: false };
@@ -3211,6 +3303,7 @@ export class RoomManager {
         'AWARD',
         `[CHAMPION] ${champTeam.name} conquers MSI (${msi.finals.scoreA}-${msi.finals.scoreB})!`
       );
+      this.applyMidSplitFatigue(room);
       return { match: msi.finals, wasAlreadyCompleted: false };
     }
 
@@ -4020,6 +4113,7 @@ export class RoomManager {
         }
 
         const candidates = this.buildPreSummerAuctionCandidates(room);
+        this.auctionBidYearsByRoom.delete(room.code);
         room.auction = {
           candidates,
           bidsByTeam: {},
@@ -4461,6 +4555,7 @@ export class RoomManager {
         roster: {},
         bench: [],
         benchScoutOffer: null,
+        activeShopOffer: null,
         coach: null,
         sponsor: null,
         budget: STARTING_BUDGET_M,
@@ -4500,6 +4595,8 @@ export class RoomManager {
     room.allProHistory = [];
     room.powerRankings = null;
     room.offerSheets = [];
+    room.tradeOffers = [];
+    this.auctionBidYearsByRoom.delete(room.code);
     room.seasonAwards = undefined;
     room.phase = 'LOBBY';
 
@@ -4542,8 +4639,12 @@ export class RoomManager {
     }
 
     const oldStarter = team.roster[benchPlayer.role];
+    benchPlayer.freshSubBoost = true;
+    benchPlayer.fatigued = false;
     team.roster[benchPlayer.role] = benchPlayer;
     if (oldStarter) {
+      oldStarter.fatigued = false;
+      oldStarter.freshSubBoost = false;
       team.bench[benchIdx] = oldStarter;
     } else {
       team.bench.splice(benchIdx, 1);
@@ -4553,8 +4654,8 @@ export class RoomManager {
     this.refreshPendingMatchesAndStandings(room);
     this.addSystemMessage(
       room,
-      `🔄 ${team.name} subbed in ${benchPlayer.ign} (${benchPlayer.role}, ${benchPlayer.rating} OVR)${
-        oldStarter ? ` for ${oldStarter.ign}` : ''
+      `🔄 ${team.name} subbed in ${benchPlayer.ign} (${benchPlayer.role}, ${benchPlayer.rating} OVR, ⚡ Fresh Sub +2)${
+        oldStarter ? ` for ${oldStarter.ign} (resting on bench)` : ''
       }.`
     );
 
@@ -4574,6 +4675,8 @@ export class RoomManager {
     }
 
     const [removed] = team.bench.splice(benchIdx, 1);
+    this.recalcTeamRating(team);
+    this.refreshPendingMatchesAndStandings(room);
     this.addSystemMessage(
       room,
       `${team.name} released ${removed.ign} from the bench.`
@@ -4599,38 +4702,80 @@ export class RoomManager {
       ...team.bench.map((b) => b.ign.toLowerCase()),
     ]);
 
-    const primaryPool = shuffle(
-      ALL_PLAYERS.filter(
-        (p) =>
-          p.rating >= 75 &&
-          p.rating <= 87 &&
-          !usedIds.has(p.id) &&
-          !ownIgns.has(p.ign.toLowerCase())
-      )
-    );
-    const fallbackPool = shuffle(
-      ALL_PLAYERS.filter(
-        (p) => !usedIds.has(p.id) && !ownIgns.has(p.ign.toLowerCase())
-      )
-    );
-
     const offer: ProPlayer[] = [];
     const offerIgns = new Set<string>();
     const offerIds = new Set<string>();
 
-    for (const pool of [primaryPool, fallbackPool]) {
-      for (const cand of pool) {
-        if (offer.length >= 3) break;
-        if (offerIds.has(cand.id) || offerIgns.has(cand.ign.toLowerCase())) {
-          continue;
-        }
-        const cloned = clonePlayer(cand);
-        cloned.annualSalary = getPlayerAnnualSalary(cloned.rating);
-        offer.push(cloned);
-        offerIds.add(cloned.id);
-        offerIgns.add(cloned.ign.toLowerCase());
-      }
-      if (offer.length >= 3) break;
+    const pickUnused = (
+      predicate: (p: ProPlayer) => boolean
+    ): ProPlayer | null => {
+      const pool = shuffle(
+        ALL_PLAYERS.filter(
+          (p) =>
+            !usedIds.has(p.id) &&
+            !ownIgns.has(p.ign.toLowerCase()) &&
+            !offerIds.has(p.id) &&
+            !offerIgns.has(p.ign.toLowerCase()) &&
+            predicate(p)
+        )
+      );
+      if (pool.length === 0) return null;
+      return pool[0];
+    };
+
+    // 1. 6th-Man Clutch Sub: 87-93 OVR
+    const clutchPick =
+      pickUnused((p) => p.rating >= 87 && p.rating <= 93) ??
+      pickUnused((p) => p.rating >= 84) ??
+      pickUnused(() => true);
+    if (clutchPick) {
+      const cloned = clonePlayer(clutchPick);
+      cloned.benchTrait = 'CLUTCH_SUB';
+      cloned.contractYearsLeft = 2;
+      cloned.annualSalary = 2.5;
+      offer.push(cloned);
+      offerIds.add(cloned.id);
+      offerIgns.add(cloned.ign.toLowerCase());
+    }
+
+    // 2. Wonderkid Prodigy: 82-86 OVR
+    const prodigyPick =
+      pickUnused((p) => p.rating >= 82 && p.rating <= 86) ??
+      pickUnused((p) => p.rating >= 78 && p.rating <= 88) ??
+      pickUnused(() => true);
+    if (prodigyPick) {
+      const cloned = clonePlayer(prodigyPick);
+      cloned.isProspect = true;
+      cloned.benchTrait = 'PRODIGY';
+      cloned.contractYearsLeft = 3;
+      cloned.annualSalary = 2.0;
+      offer.push(cloned);
+      offerIds.add(cloned.id);
+      offerIgns.add(cloned.ign.toLowerCase());
+    }
+
+    // 3. Meta Specialist: 85-90 OVR (prefer featuredRoles in activeMeta)
+    const featuredRoles = room.activeMeta?.featuredRoles ?? [];
+    const metaPick =
+      (featuredRoles.length > 0
+        ? pickUnused(
+            (p) =>
+              p.rating >= 85 &&
+              p.rating <= 90 &&
+              featuredRoles.includes(p.role)
+          )
+        : null) ??
+      pickUnused((p) => p.rating >= 85 && p.rating <= 90) ??
+      pickUnused((p) => p.rating >= 82) ??
+      pickUnused(() => true);
+    if (metaPick) {
+      const cloned = clonePlayer(metaPick);
+      cloned.benchTrait = 'META_SPECIALIST';
+      cloned.contractYearsLeft = 2;
+      cloned.annualSalary = 2.0;
+      offer.push(cloned);
+      offerIds.add(cloned.id);
+      offerIgns.add(cloned.ign.toLowerCase());
     }
 
     if (offer.length === 0) {
@@ -4663,7 +4808,7 @@ export class RoomManager {
       throw new Error('Chosen player is not in your current bench scout offer.');
     }
 
-    const fee = Math.min(3.0, getPlayerAnnualSalary(chosen.rating));
+    const fee = Math.round((chosen.annualSalary ?? 2.0) * 10) / 10;
     if (team.budget < fee - 0.001) {
       throw new Error(
         `Not enough budget to sign ${chosen.ign} ($${fee.toFixed(1)}M required, you have $${team.budget.toFixed(1)}M).`
@@ -4672,14 +4817,21 @@ export class RoomManager {
 
     this.awardBudget(team, -fee);
     const signed = clonePlayer(chosen);
-    signed.contractYearsLeft = 1;
-    signed.annualSalary = getPlayerAnnualSalary(signed.rating);
+    signed.benchTrait = chosen.benchTrait;
+    signed.isProspect = chosen.isProspect;
+    signed.contractYearsLeft = chosen.contractYearsLeft ?? 2;
+    signed.annualSalary = fee;
     team.bench.push(signed);
     team.benchScoutOffer = null;
 
+    this.recalcTeamRating(team);
+    this.refreshPendingMatchesAndStandings(room);
+
     this.addSystemMessage(
       room,
-      `📋 ${team.name} signed ${signed.ign} (${signed.role}, ${signed.rating} OVR) to the Bench for $${fee.toFixed(1)}M!`
+      `📋 ${team.name} signed ${signed.ign} (${signed.role}, ${signed.rating} OVR${
+        signed.benchTrait ? `, ${signed.benchTrait}` : ''
+      }, ${signed.contractYearsLeft}Y) to the Bench for $${fee.toFixed(1)}M!`
     );
     return room;
   }
@@ -4738,7 +4890,8 @@ export class RoomManager {
   public submitAuctionBids(
     code: string,
     playerId: string,
-    bids: Record<string, number>
+    bids: Record<string, number>,
+    bidYears?: Record<string, 1 | 2 | 3>
   ): RoomState {
     const room = this.requireRoom(code);
     if (
@@ -4755,6 +4908,7 @@ export class RoomManager {
     const auction = room.auction;
 
     const sanitized: Record<string, number> = {};
+    const sanitizedYears: Record<string, 1 | 2 | 3> = {};
     let totalBid = 0;
     for (const cand of auction.candidates) {
       const raw = Number(bids?.[cand.id] ?? 0);
@@ -4763,6 +4917,8 @@ export class RoomManager {
       }
       const clean = Math.round(raw * 10) / 10;
       sanitized[cand.id] = clean;
+      const rawYear = Number(bidYears?.[cand.id] ?? 1);
+      sanitizedYears[cand.id] = rawYear === 3 ? 3 : rawYear === 2 ? 2 : 1;
       totalBid += clean;
     }
     totalBid = Math.round(totalBid * 10) / 10;
@@ -4774,6 +4930,9 @@ export class RoomManager {
     }
 
     auction.bidsByTeam[team.id] = sanitized;
+    const roomBidYears = this.auctionBidYearsByRoom.get(room.code) ?? {};
+    roomBidYears[team.id] = sanitizedYears;
+    this.auctionBidYearsByRoom.set(room.code, roomBidYears);
     if (!auction.lockedTeamIds.includes(team.id)) {
       auction.lockedTeamIds.push(team.id);
     }
@@ -4786,24 +4945,38 @@ export class RoomManager {
       const results: AuctionResultItem[] = [];
 
       for (const cand of auction.candidates) {
-        const allBids: Array<{
+        const detailedBids: Array<{
           teamId: string;
           teamName: string;
           amount: number;
+          years: 1 | 2 | 3;
         }> = [];
         for (const hid of room.humanTeamIds) {
           const amt = auction.bidsByTeam[hid]?.[cand.id] ?? 0;
           if (amt > 0) {
-            allBids.push({
+            const yr = roomBidYears[hid]?.[cand.id] ?? 1;
+            detailedBids.push({
               teamId: hid,
               teamName: room.teams[hid]?.name ?? hid,
               amount: amt,
+              years: yr,
             });
           }
         }
-        allBids.sort((a, b) => b.amount - a.amount);
+        detailedBids.sort((a, b) => {
+          if (Math.abs(b.amount - a.amount) >= 0.001) {
+            return b.amount - a.amount;
+          }
+          return b.years - a.years;
+        });
 
-        if (allBids.length === 0) {
+        const allBids = detailedBids.map(({ teamId, teamName, amount }) => ({
+          teamId,
+          teamName,
+          amount,
+        }));
+
+        if (detailedBids.length === 0) {
           results.push({
             player: cand,
             winnerTeamId: null,
@@ -4813,10 +4986,12 @@ export class RoomManager {
           continue;
         }
 
-        const topAmount = allBids[0].amount;
-        const tiedTop = allBids.filter(
+        const topAmount = detailedBids[0].amount;
+        const tiedAmount = detailedBids.filter(
           (b) => Math.abs(b.amount - topAmount) < 0.001
         );
+        const maxYears = Math.max(...tiedAmount.map((b) => b.years));
+        const tiedTop = tiedAmount.filter((b) => b.years === maxYears);
         const winningBidEntry =
           tiedTop[Math.floor(Math.random() * tiedTop.length)];
         const winnerTeam = room.teams[winningBidEntry.teamId];
@@ -4826,8 +5001,7 @@ export class RoomManager {
           const wonPlayer = clonePlayer(cand);
           const annualSal = getPlayerAnnualSalary(wonPlayer.rating);
           wonPlayer.annualSalary = annualSal;
-          wonPlayer.contractYearsLeft =
-            winningBidEntry.amount >= annualSal * 1.5 ? 2 : 1;
+          wonPlayer.contractYearsLeft = winningBidEntry.years;
           const currentStarter = winnerTeam.roster[wonPlayer.role];
           const dupInOtherRole = ROLES.filter((r) => r !== wonPlayer.role).some(
             (r) =>
@@ -4891,6 +5065,7 @@ export class RoomManager {
 
       auction.results = results;
       auction.resolved = true;
+      this.auctionBidYearsByRoom.delete(room.code);
       this.refreshPendingMatchesAndStandings(room);
     }
 
@@ -5187,12 +5362,12 @@ export class RoomManager {
         p.seasonsPlayed = (p.seasonsPlayed ?? 0) + 1;
 
         const hasProspectDev = hasCoachPerk(team.coach, 'PROSPECT_DEV');
-        if (p.isProspect) {
-          const growth = hasProspectDev ? 3 : 2;
+        if (p.isProspect || p.benchTrait === 'PRODIGY') {
+          const growth = hasProspectDev ? 4 : Math.random() < 0.5 ? 3 : 4;
           const actual = adjustPlayerRating(p, growth, true);
           if (actual > 0) {
             progressionNotes.push(
-              `🌟 ${p.ign} (Prospect${hasProspectDev ? ` · ${team.coach!.name}` : ''}) developed +${actual} OVR → ${p.rating} OVR!`
+              `🌟 ${p.ign} (Prodigy${hasProspectDev ? ` · ${team.coach!.name}` : ''}) exploded +${actual} OVR → ${p.rating} OVR!`
             );
           }
         } else if (
@@ -5298,6 +5473,7 @@ export class RoomManager {
       team.formNotes = [];
       team.activeDilemma = null;
       team.benchScoutOffer = null;
+      team.activeShopOffer = null;
       this.recalcTeamRating(team);
 
       team.offseason = {
@@ -5375,6 +5551,7 @@ export class RoomManager {
     room.seasonAwards = undefined;
     room.activeMatchId = null;
     room.activeMatchRevealStep = 0;
+    this.auctionBidYearsByRoom.delete(room.code);
     room.auction = {
       isOffseason: true,
       candidates,
@@ -5673,6 +5850,7 @@ export class RoomManager {
       team.mvpPoints = {};
       team.activeDilemma = null;
       team.benchScoutOffer = null;
+      team.activeShopOffer = null;
       team.sponsor = null;
       team.offseason = undefined;
       for (const r of ROLES) {
@@ -6093,6 +6271,614 @@ export class RoomManager {
     this.addSystemMessage(
       room,
       `💥 ${fromTeam.name} poached ${player.ign} from ${targetTeam.name} on an unmatched $${sheet.offerAmountM.toFixed(1)}M (${sheet.contractYears}Y) offer sheet!`
+    );
+    return room;
+  }
+
+  // ==================== TRADE BLOCK (AI UNLOAD/SWAP & FRIEND-TO-FRIEND) ====================
+
+  private createAcademyCallup(team: CompetitorTeam, role: Role): ProPlayer {
+    return {
+      id: uid(`acad-${role.toLowerCase()}`),
+      ign: `${team.tag} Academy ${role}`,
+      role,
+      year: 2025,
+      teamId: `${team.id}-acad`,
+      teamName: `${team.name} Academy`,
+      teamShort: team.tag,
+      region: team.region,
+      rating: 76,
+      baseRating: 76,
+      dynamicDelta: 0,
+      seasonsPlayed: 0,
+      isProspect: true,
+      careerTitles: 0,
+      careerMvps: 0,
+      contractYearsLeft: 1,
+      annualSalary: getPlayerAnnualSalary(76),
+      seasonGrowthApplied: 0,
+      primaryColor: team.logo.primaryColor,
+      accentColor: team.logo.accentColor,
+    };
+  }
+
+  private findTeamPlayer(
+    team: CompetitorTeam,
+    targetPlayerId: string
+  ):
+    | { player: ProPlayer; location: 'STARTER'; role: Role }
+    | { player: ProPlayer; location: 'BENCH'; benchIdx: number }
+    | null {
+    for (const r of ROLES) {
+      const sp = team.roster[r];
+      if (sp && sp.id === targetPlayerId) {
+        return { player: sp, location: 'STARTER', role: r };
+      }
+    }
+    const benchIdx = team.bench.findIndex((b) => b.id === targetPlayerId);
+    if (benchIdx !== -1) {
+      return { player: team.bench[benchIdx], location: 'BENCH', benchIdx };
+    }
+    return null;
+  }
+
+  private promoteBenchOrAcademy(team: CompetitorTeam, role: Role): ProPlayer {
+    let bestBenchIdx = -1;
+    for (let i = 0; i < team.bench.length; i++) {
+      if (team.bench[i].role === role) {
+        if (
+          bestBenchIdx === -1 ||
+          team.bench[i].rating > team.bench[bestBenchIdx].rating
+        ) {
+          bestBenchIdx = i;
+        }
+      }
+    }
+    if (bestBenchIdx !== -1) {
+      const [promoted] = team.bench.splice(bestBenchIdx, 1);
+      team.roster[role] = promoted;
+      return promoted;
+    }
+    const callup = this.createAcademyCallup(team, role);
+    team.roster[role] = callup;
+    return callup;
+  }
+
+  private placeIncomingPlayer(team: CompetitorTeam, incoming: ProPlayer): void {
+    const existingStarter = team.roster[incoming.role];
+    const dupInOtherRole = ROLES.filter((r) => r !== incoming.role).some(
+      (r) => team.roster[r]?.ign.toLowerCase() === incoming.ign.toLowerCase()
+    );
+
+    if (!dupInOtherRole && !existingStarter) {
+      team.roster[incoming.role] = incoming;
+    } else if (
+      !dupInOtherRole &&
+      existingStarter &&
+      incoming.rating > existingStarter.rating
+    ) {
+      team.roster[incoming.role] = incoming;
+      this.addToBenchIfRoom(team, existingStarter);
+    } else if (team.bench.length < 2) {
+      this.addToBenchIfRoom(team, incoming);
+    } else if (!dupInOtherRole) {
+      // Bench full (2/2): either place as starter if existing starter is moved or replace lowest bench
+      if (!existingStarter) {
+        team.roster[incoming.role] = incoming;
+      } else {
+        let lowestIdx = 0;
+        for (let i = 1; i < team.bench.length; i++) {
+          if (team.bench[i].rating < team.bench[lowestIdx].rating) {
+            lowestIdx = i;
+          }
+        }
+        team.bench[lowestIdx] = incoming;
+      }
+    }
+  }
+
+  public shopPlayer(
+    code: string,
+    playerId: string,
+    targetPlayerId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase === 'LOBBY' || room.phase === 'DRAFT') {
+      throw new Error('Cannot shop players during Lobby or Draft.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    const found = this.findTeamPlayer(team, targetPlayerId);
+    if (!found) {
+      throw new Error('Player not found on your roster or bench.');
+    }
+
+    const target = found.player;
+    const marketValue =
+      getPlayerAnnualSalary(target.rating) *
+      ((target.contractYearsLeft ?? 1) >= 2 ? 1.15 : 0.85);
+    const buyoutFactor = 0.65 + Math.random() * 0.2; // 65% - 85%
+    const cashBuyoutM = Math.max(
+      0.8,
+      Math.round(marketValue * buyoutFactor * 10) / 10
+    );
+
+    const ownOtherIgns = new Set<string>([
+      ...Object.values(team.roster)
+        .filter((p): p is ProPlayer => Boolean(p && p.id !== target.id))
+        .map((p) => p.ign.toLowerCase()),
+      ...team.bench
+        .filter((b) => b.id !== target.id)
+        .map((b) => b.ign.toLowerCase()),
+    ]);
+
+    const aiHomeTeams = shuffle(
+      room.homeLeagueTeamIds
+        .map((id) => room.teams[id])
+        .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman))
+    );
+
+    const swapCandidates: Array<{
+      aiTeam: CompetitorTeam;
+      aiPlayer: ProPlayer;
+    }> = [];
+
+    for (const aiTeam of aiHomeTeams) {
+      const aiOtherHasTargetIgn = ROLES.filter((r) => r !== target.role).some(
+        (r) => aiTeam.roster[r]?.ign.toLowerCase() === target.ign.toLowerCase()
+      );
+      if (aiOtherHasTargetIgn) continue;
+
+      for (const r of ROLES) {
+        const aiPlayer = aiTeam.roster[r];
+        if (!aiPlayer) continue;
+        if (aiPlayer.id === target.id) continue;
+        if (Math.abs(aiPlayer.rating - target.rating) > 6) continue;
+        if (ownOtherIgns.has(aiPlayer.ign.toLowerCase())) continue;
+        swapCandidates.push({ aiTeam, aiPlayer });
+      }
+    }
+
+    let swapOffer: AiShopOffer['swapOffer'] | undefined;
+    if (swapCandidates.length > 0) {
+      const diffRole = swapCandidates.filter(
+        (c) => c.aiPlayer.role !== target.role
+      );
+      const pool = diffRole.length > 0 ? diffRole : swapCandidates;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      const incomingPlayer = clonePlayer(picked.aiPlayer);
+      incomingPlayer.contractYearsLeft = incomingPlayer.contractYearsLeft ?? 1;
+      incomingPlayer.annualSalary = getPlayerAnnualSalary(incomingPlayer.rating);
+      const ratingDiff = target.rating - incomingPlayer.rating;
+      const cashBonusM =
+        ratingDiff > 0
+          ? Math.round(Math.min(3.0, Math.max(0.4, ratingDiff * 0.4)) * 10) / 10
+          : 0;
+      swapOffer = {
+        aiTeamId: picked.aiTeam.id,
+        aiTeamName: picked.aiTeam.name,
+        incomingPlayer,
+        cashBonusM,
+      };
+    }
+
+    team.activeShopOffer = {
+      playerId: target.id,
+      cashBuyoutM,
+      ...(swapOffer ? { swapOffer } : {}),
+    };
+
+    return room;
+  }
+
+  public acceptAiBuyout(
+    code: string,
+    playerId: string,
+    targetPlayerId?: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.activeMatchId !== null) {
+      throw new Error('Cannot complete trades while a live match is playing.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    const resolvedTargetId = targetPlayerId || team.activeShopOffer?.playerId;
+    if (!team.activeShopOffer || !resolvedTargetId || team.activeShopOffer.playerId !== resolvedTargetId) {
+      throw new Error('No active buyout offer for this player. Shop them first.');
+    }
+
+    const found = this.findTeamPlayer(team, resolvedTargetId);
+    if (!found) {
+      team.activeShopOffer = null;
+      throw new Error('Player is no longer on your roster or bench.');
+    }
+
+    const { cashBuyoutM } = team.activeShopOffer;
+    const unloaded = found.player;
+
+    if (found.location === 'BENCH') {
+      team.bench.splice(found.benchIdx, 1);
+    } else {
+      delete team.roster[found.role];
+      this.promoteBenchOrAcademy(team, found.role);
+    }
+
+    this.awardBudget(team, cashBuyoutM);
+    team.activeShopOffer = null;
+    this.recalcTeamRating(team);
+    this.refreshPendingMatchesAndStandings(room);
+
+    this.pushNews(
+      room,
+      'TRANSFER',
+      `[SOURCES] ${team.name} unloads ${unloaded.ign} for $${cashBuyoutM.toFixed(1)}M cash!`
+    );
+    this.addSystemMessage(
+      room,
+      `💸 ${team.name} sold ${unloaded.ign} (${unloaded.role}, ${unloaded.rating} OVR) for $${cashBuyoutM.toFixed(1)}M cash!`
+    );
+    return room;
+  }
+
+  public acceptAiSwap(
+    code: string,
+    playerId: string,
+    targetPlayerId?: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.activeMatchId !== null) {
+      throw new Error('Cannot complete trades while a live match is playing.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    const resolvedTargetId = targetPlayerId || team.activeShopOffer?.playerId;
+    if (
+      !team.activeShopOffer ||
+      !resolvedTargetId ||
+      team.activeShopOffer.playerId !== resolvedTargetId ||
+      !team.activeShopOffer.swapOffer
+    ) {
+      throw new Error('No active AI swap offer for this player.');
+    }
+
+    const found = this.findTeamPlayer(team, resolvedTargetId);
+    if (!found) {
+      team.activeShopOffer = null;
+      throw new Error('Player is no longer on your roster or bench.');
+    }
+
+    const swap = team.activeShopOffer.swapOffer;
+    const outgoing = found.player;
+    const incoming = clonePlayer(swap.incomingPlayer);
+    incoming.contractYearsLeft = incoming.contractYearsLeft ?? 1;
+    incoming.annualSalary = getPlayerAnnualSalary(incoming.rating);
+    incoming.wantsTrade = false;
+    incoming.fatigued = false;
+
+    if (found.location === 'BENCH') {
+      team.bench[found.benchIdx] = incoming;
+    } else if (incoming.role === found.role) {
+      team.roster[found.role] = incoming;
+    } else {
+      delete team.roster[found.role];
+      this.promoteBenchOrAcademy(team, found.role);
+      if (team.bench.length < 2) {
+        team.bench.push(incoming);
+      } else {
+        let lowestIdx = 0;
+        for (let i = 1; i < team.bench.length; i++) {
+          if (team.bench[i].rating < team.bench[lowestIdx].rating) {
+            lowestIdx = i;
+          }
+        }
+        team.bench[lowestIdx] = incoming;
+      }
+    }
+
+    if (swap.cashBonusM > 0) {
+      this.awardBudget(team, swap.cashBonusM);
+    }
+
+    // Update AI team roster & rating
+    const aiTeam = room.teams[swap.aiTeamId];
+    if (aiTeam) {
+      const movedOut = clonePlayer(outgoing);
+      movedOut.fatigued = false;
+      movedOut.freshSubBoost = false;
+      aiTeam.roster[movedOut.role] = movedOut;
+
+      if (
+        incoming.role !== movedOut.role &&
+        aiTeam.roster[incoming.role]?.id === incoming.id
+      ) {
+        const usedIds = this.getUsedPlayerIds(room);
+        const aiIgns = new Set(
+          ROLES.filter((r) => r !== incoming.role)
+            .map((r) => aiTeam.roster[r]?.ign.toLowerCase())
+            .filter((x): x is string => Boolean(x))
+        );
+        const replacementPool = PLAYERS_BY_ROLE[incoming.role].filter(
+          (p) =>
+            !usedIds.has(p.id) &&
+            !aiIgns.has(p.ign.toLowerCase()) &&
+            Math.abs(p.rating - incoming.rating) <= 6
+        );
+        const fallbackPool = PLAYERS_BY_ROLE[incoming.role].filter(
+          (p) => !aiIgns.has(p.ign.toLowerCase())
+        );
+        const pool = replacementPool.length > 0 ? replacementPool : fallbackPool;
+        aiTeam.roster[incoming.role] =
+          pool.length > 0
+            ? clonePlayer(pool[Math.floor(Math.random() * pool.length)])
+            : this.createAcademyCallup(aiTeam, incoming.role);
+      }
+      this.recalcTeamRating(aiTeam);
+    }
+
+    team.activeShopOffer = null;
+    this.recalcTeamRating(team);
+    this.refreshPendingMatchesAndStandings(room);
+
+    this.pushNews(
+      room,
+      'TRANSFER',
+      `[SOURCES] TRADE! ${team.name} deals ${outgoing.ign} to ${swap.aiTeamName} for ${incoming.ign} (${incoming.rating} OVR)${
+        swap.cashBonusM > 0 ? ` + $${swap.cashBonusM.toFixed(1)}M` : ''
+      }!`
+    );
+    this.addSystemMessage(
+      room,
+      `🔁 ${team.name} swapped ${outgoing.ign} to ${swap.aiTeamName} for ${incoming.ign} (${incoming.role}, ${incoming.rating} OVR)${
+        swap.cashBonusM > 0 ? ` + $${swap.cashBonusM.toFixed(1)}M` : ''
+      }!`
+    );
+    return room;
+  }
+
+  public proposeTrade(
+    code: string,
+    playerId: string,
+    toTeamId: string,
+    offeredPlayerId: string,
+    requestedPlayerId: string | null,
+    requestedCashM: number
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase === 'LOBBY' || room.phase === 'DRAFT') {
+      throw new Error('Cannot propose trades during Lobby or Draft.');
+    }
+
+    const myTeam = this.requireHumanTeam(room, playerId);
+    if (toTeamId === myTeam.id) {
+      throw new Error('You cannot propose a trade with your own team.');
+    }
+    if (!room.humanTeamIds.includes(toTeamId)) {
+      throw new Error('Direct trade offers can only be sent to other human teams.');
+    }
+    const toTeam = room.teams[toTeamId];
+    if (!toTeam) {
+      throw new Error('Target team not found.');
+    }
+
+    const offeredFound = this.findTeamPlayer(myTeam, offeredPlayerId);
+    if (!offeredFound) {
+      throw new Error('Offered player not found on your roster or bench.');
+    }
+
+    let requestedPlayer: ProPlayer | null = null;
+    if (requestedPlayerId) {
+      const reqFound = this.findTeamPlayer(toTeam, requestedPlayerId);
+      if (!reqFound) {
+        throw new Error('Requested player not found on target team.');
+      }
+      requestedPlayer = reqFound.player;
+    }
+
+    const cleanCash = Math.round(Number(requestedCashM ?? 0) * 10) / 10;
+    if (!Number.isFinite(cleanCash) || cleanCash < 0) {
+      throw new Error('Requested cash must be $0.0M or greater.');
+    }
+
+    const offer: TradeOffer = {
+      id: uid('trd'),
+      fromTeamId: myTeam.id,
+      fromTeamName: myTeam.name,
+      toTeamId: toTeam.id,
+      toTeamName: toTeam.name,
+      offeredPlayer: clonePlayer(offeredFound.player),
+      requestedPlayerId: requestedPlayer ? requestedPlayer.id : null,
+      requestedPlayer: requestedPlayer ? clonePlayer(requestedPlayer) : null,
+      requestedCashM: cleanCash,
+      status: 'PENDING',
+    };
+
+    room.tradeOffers = room.tradeOffers ?? [];
+    room.tradeOffers.unshift(offer);
+
+    const askSummary = [
+      requestedPlayer ? `${requestedPlayer.ign} (${requestedPlayer.rating})` : null,
+      cleanCash > 0 ? `$${cleanCash.toFixed(1)}M` : null,
+    ]
+      .filter(Boolean)
+      .join(' + ');
+
+    this.pushNews(
+      room,
+      'TRANSFER',
+      `[RUMOR] ${myTeam.name} offers ${offeredFound.player.ign} (${offeredFound.player.rating} OVR) to ${toTeam.name}${
+        askSummary ? ` for ${askSummary}` : ''
+      }!`
+    );
+    this.addSystemMessage(
+      room,
+      `🤝 ${myTeam.name} proposed a trade to ${toTeam.name}: ${offeredFound.player.ign} for ${
+        askSummary || 'future considerations'
+      }.`
+    );
+    return room;
+  }
+
+  public respondTrade(
+    code: string,
+    playerId: string,
+    tradeOfferId: string,
+    decision: 'ACCEPT' | 'DECLINE'
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const toTeam = this.requireHumanTeam(room, playerId);
+
+    if (decision !== 'ACCEPT' && decision !== 'DECLINE') {
+      throw new Error('Decision must be "ACCEPT" or "DECLINE".');
+    }
+
+    room.tradeOffers = room.tradeOffers ?? [];
+    const offer = room.tradeOffers.find((o) => o.id === tradeOfferId);
+    if (!offer || offer.status !== 'PENDING') {
+      throw new Error('Pending trade offer not found.');
+    }
+    if (offer.toTeamId !== toTeam.id) {
+      throw new Error('Only the receiving team owner can respond to this trade.');
+    }
+
+    if (decision === 'DECLINE') {
+      offer.status = 'DECLINED';
+      this.addSystemMessage(
+        room,
+        `❌ ${toTeam.name} declined ${offer.fromTeamName}'s trade offer for ${offer.offeredPlayer.ign}.`
+      );
+      return room;
+    }
+
+    if (room.activeMatchId !== null) {
+      throw new Error('Cannot accept a trade while a live match is playing.');
+    }
+
+    const fromTeam = room.teams[offer.fromTeamId];
+    if (!fromTeam) {
+      offer.status = 'DECLINED';
+      throw new Error('Offering team no longer exists.');
+    }
+
+    if (toTeam.budget < offer.requestedCashM - 0.001) {
+      throw new Error(
+        `Not enough budget to accept this trade ($${offer.requestedCashM.toFixed(1)}M required, you have $${toTeam.budget.toFixed(1)}M).`
+      );
+    }
+
+    const offeredFound = this.findTeamPlayer(fromTeam, offer.offeredPlayer.id);
+    if (!offeredFound) {
+      offer.status = 'DECLINED';
+      throw new Error(
+        `${offer.offeredPlayer.ign} is no longer on ${fromTeam.name}'s roster.`
+      );
+    }
+
+    let requestedFound:
+      | { player: ProPlayer; location: 'STARTER'; role: Role }
+      | { player: ProPlayer; location: 'BENCH'; benchIdx: number }
+      | null = null;
+    if (offer.requestedPlayerId) {
+      requestedFound = this.findTeamPlayer(toTeam, offer.requestedPlayerId);
+      if (!requestedFound) {
+        offer.status = 'DECLINED';
+        throw new Error(
+          `${offer.requestedPlayer?.ign ?? 'Requested player'} is no longer on your roster.`
+        );
+      }
+    }
+
+    // Transfer cash (toTeam -> fromTeam)
+    if (offer.requestedCashM > 0) {
+      this.awardBudget(toTeam, -offer.requestedCashM);
+      this.awardBudget(fromTeam, offer.requestedCashM);
+    }
+
+    // Remove offeredPlayer from fromTeam
+    const movedOffered = offeredFound.player;
+    movedOffered.wantsTrade = false;
+    if (offeredFound.location === 'BENCH') {
+      fromTeam.bench.splice(offeredFound.benchIdx, 1);
+    } else {
+      delete fromTeam.roster[offeredFound.role];
+    }
+
+    // Remove requestedPlayer (if any) from toTeam
+    let movedRequested: ProPlayer | null = null;
+    if (requestedFound) {
+      movedRequested = requestedFound.player;
+      movedRequested.wantsTrade = false;
+      if (requestedFound.location === 'BENCH') {
+        toTeam.bench.splice(requestedFound.benchIdx, 1);
+      } else {
+        delete toTeam.roster[requestedFound.role];
+      }
+    }
+
+    // Place moved players onto their new teams
+    this.placeIncomingPlayer(toTeam, movedOffered);
+    if (movedRequested) {
+      this.placeIncomingPlayer(fromTeam, movedRequested);
+    }
+
+    // Ensure all 5 starter slots remain filled on both teams (bench promotion or 76-OVR academy call-up)
+    for (const t of [fromTeam, toTeam]) {
+      for (const r of ROLES) {
+        if (!t.roster[r]) {
+          this.promoteBenchOrAcademy(t, r);
+        }
+      }
+    }
+
+    // Clear stale shop offers if they targeted traded players
+    if (
+      fromTeam.activeShopOffer?.playerId === movedOffered.id ||
+      (movedRequested && fromTeam.activeShopOffer?.playerId === movedRequested.id)
+    ) {
+      fromTeam.activeShopOffer = null;
+    }
+    if (
+      toTeam.activeShopOffer?.playerId === movedOffered.id ||
+      (movedRequested && toTeam.activeShopOffer?.playerId === movedRequested.id)
+    ) {
+      toTeam.activeShopOffer = null;
+    }
+
+    offer.status = 'ACCEPTED';
+
+    // Decline any other pending offers involving the moved player IDs
+    const tradedIds = new Set<string>([movedOffered.id]);
+    if (movedRequested) tradedIds.add(movedRequested.id);
+    for (const other of room.tradeOffers) {
+      if (other.id !== offer.id && other.status === 'PENDING') {
+        if (
+          tradedIds.has(other.offeredPlayer.id) ||
+          (other.requestedPlayerId && tradedIds.has(other.requestedPlayerId))
+        ) {
+          other.status = 'DECLINED';
+        }
+      }
+    }
+
+    this.recalcTeamRating(fromTeam);
+    this.recalcTeamRating(toTeam);
+    this.refreshPendingMatchesAndStandings(room);
+
+    const returnSummary = [
+      movedRequested ? `${movedRequested.ign} (${movedRequested.rating})` : null,
+      offer.requestedCashM > 0 ? `$${offer.requestedCashM.toFixed(1)}M` : null,
+    ]
+      .filter(Boolean)
+      .join(' + ');
+
+    this.pushNews(
+      room,
+      'TRANSFER',
+      `[BREAKING] BLOCKBUSTER TRADE! ${fromTeam.name} sends ${movedOffered.ign} (${movedOffered.rating} OVR) to ${toTeam.name}${
+        returnSummary ? ` for ${returnSummary}` : ''
+      }!`
+    );
+    this.addSystemMessage(
+      room,
+      `✅ TRADE COMPLETE: ${toTeam.name} acquired ${movedOffered.ign} from ${fromTeam.name}${
+        returnSummary ? ` for ${returnSummary}` : ''
+      }!`
     );
     return room;
   }

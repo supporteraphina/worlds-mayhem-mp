@@ -31,26 +31,25 @@ interface LobbyViewProps {
 }
 
 const REGION_META: Record<HomeLeague, { full: string; color: string; desc: string }> = {
-  LEC: { full: 'EMEA Championship', color: '#0ac8b9', desc: 'Europe & EMEA — Default' },
-  LCK: { full: 'League Champions Korea', color: '#60a5fa', desc: 'Korean powerhouse circuit' },
+  LEC: { full: 'EMEA Championship', color: '#38bdf8', desc: 'Europe & EMEA — Default' },
+  LCK: { full: 'League Champions Korea', color: '#818cf8', desc: 'Korean powerhouse circuit' },
   LPL: { full: 'League Pro League', color: '#f87171', desc: 'Chinese aggressive meta' },
-  LCS: { full: 'League Championship Series', color: '#facc15', desc: 'North American stage' },
+  LCS: { full: 'League Championship Series', color: '#fbbf24', desc: 'North American stage' },
 };
 
 const cardStyle: React.CSSProperties = {
-  background: 'linear-gradient(165deg, rgba(16, 27, 46, 0.94) 0%, rgba(8, 15, 28, 0.97) 100%)',
-  border: '1px solid rgba(200, 170, 110, 0.32)',
+  background: '#111114',
+  border: '1px solid rgba(255, 255, 255, 0.09)',
   borderRadius: 12,
-  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.45)',
 };
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '11px 14px',
+  padding: '10px 13px',
   borderRadius: 8,
-  border: '1px solid rgba(200, 170, 110, 0.35)',
-  background: 'rgba(6, 12, 24, 0.88)',
-  color: '#f0e6d2',
+  border: '1px solid rgba(255, 255, 255, 0.1)',
+  background: '#09090b',
+  color: '#fafafa',
   fontSize: 14,
   outline: 'none',
   boxSizing: 'border-box',
@@ -59,10 +58,10 @@ const inputStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = {
   display: 'block',
   fontSize: 11,
-  fontWeight: 700,
-  letterSpacing: '0.1em',
+  fontWeight: 600,
+  letterSpacing: '0.08em',
   textTransform: 'uppercase',
-  color: '#a09b8c',
+  color: '#a1a1aa',
   marginBottom: 6,
 };
 
@@ -274,69 +273,64 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   if (!room) {
     return (
       <div style={{ maxWidth: 1120, margin: '0 auto', padding: '28px 20px 60px' }}>
-        {/* Epic Hextech Hero Banner */}
+        {/* Broadcast Hero Banner */}
         <div
-          className="hex-card"
           style={{
             ...cardStyle,
             position: 'relative',
             overflow: 'hidden',
-            padding: '40px 32px 36px',
-            marginBottom: 28,
+            padding: '40px 32px 34px',
+            marginBottom: 24,
             textAlign: 'center',
-            background:
-              'radial-gradient(ellipse at top, rgba(10, 200, 185, 0.16) 0%, rgba(16, 27, 46, 0.96) 55%, rgba(6, 12, 24, 0.99) 100%)',
-            border: '1px solid rgba(200, 170, 110, 0.5)',
           }}
         >
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 8,
-              padding: '5px 14px',
-              borderRadius: 999,
-              border: '1px solid rgba(10, 200, 185, 0.45)',
-              background: 'rgba(10, 200, 185, 0.12)',
-              color: '#5eead4',
+              gap: 7,
+              padding: '5px 12px',
+              borderRadius: 6,
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: '#16161a',
+              color: '#a1a1aa',
+              fontFamily: "'JetBrains Mono', monospace",
               fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.14em',
+              fontWeight: 600,
+              letterSpacing: '0.1em',
               textTransform: 'uppercase',
-              marginBottom: 16,
+              marginBottom: 18,
             }}
           >
-            <Sparkles size={13} />
-            2013–2025 All-Time Worlds Roster Pool · 1–4 Friends
+            <Sparkles size={12} color="#fafafa" />
+            2013–2025 All-Time Worlds Pool · 1–4 Managers
           </div>
 
           <h1
             style={{
               margin: '0 0 12px',
-              fontFamily: "'Cinzel', serif",
-              fontSize: 'clamp(28px, 4.4vw, 48px)',
-              fontWeight: 800,
-              letterSpacing: '0.07em',
-              background: 'linear-gradient(180deg, #fff5dc 0%, #c8aa6e 65%, #9a783a 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              lineHeight: 1.12,
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontSize: 'clamp(30px, 4.4vw, 48px)',
+              fontWeight: 700,
+              letterSpacing: '-0.025em',
+              color: '#fafafa',
+              lineHeight: 1.08,
             }}
           >
-            WORLDS MAYHEM · MULTIPLAYER SEASON
+            WORLDS MAYHEM
           </h1>
 
           <p
             style={{
-              margin: '0 auto 26px',
-              maxWidth: 740,
+              margin: '0 auto 28px',
+              maxWidth: 680,
               fontSize: 15,
-              lineHeight: 1.65,
-              color: '#cbd5e1',
+              lineHeight: 1.6,
+              color: '#a1a1aa',
             }}
           >
-            Draft all-time Worlds legends (2013–2025) with year-specific ratings → Make 5-option
-            transfers → Battle 1–4 friends across Spring, MSI, Summer &amp; Worlds!
+            Draft all-time Worlds legends (2013–2025) with year-specific ratings, execute 5-option
+            transfers, and compete with 1–4 managers across Spring, MSI, Summer &amp; Worlds.
           </p>
 
           {/* 4-Step Flow Strip */}
@@ -345,39 +339,39 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
               gap: 12,
-              maxWidth: 920,
+              maxWidth: 940,
               margin: '0 auto',
             }}
           >
             {[
               {
-                icon: <Flame size={16} color="#f59e0b" />,
-                title: '1. All-Time Draft',
-                text: 'Spin 3 historical Worlds teams per round & build synergy.',
+                icon: <Flame size={15} color="#e4e4e7" />,
+                title: '01 · All-Time Draft',
+                text: 'Spin 3 historical Worlds teams per round & build roster synergy.',
               },
               {
-                icon: <RefreshCw size={16} color="#0ac8b9" />,
-                title: '2. 5-Option Transfers',
+                icon: <RefreshCw size={15} color="#e4e4e7" />,
+                title: '02 · 5-Option Transfers',
                 text: 'Scout 5 league players pre-Spring & spin 5 Worlds teams pre-Summer.',
               },
               {
-                icon: <Swords size={16} color="#60a5fa" />,
-                title: '3. Spring, MSI & Summer',
-                text: 'Climb your domestic league & watch live Bo5 series with friends.',
+                icon: <Swords size={15} color="#e4e4e7" />,
+                title: '03 · Spring, MSI & Summer',
+                text: 'Climb your domestic league & watch live Bo5 series together.',
               },
               {
-                icon: <Trophy size={16} color="#facc15" />,
-                title: '4. Worlds & Golden Road',
-                text: '16-team Worlds Groups & Knockouts plus Friend H2H rivalries.',
+                icon: <Trophy size={15} color="#e4e4e7" />,
+                title: '04 · Worlds & Golden Road',
+                text: '16-team Worlds Groups & Knockouts plus head-to-head rivalries.',
               },
             ].map((step) => (
               <div
                 key={step.title}
                 style={{
-                  padding: '12px 14px',
-                  borderRadius: 10,
-                  background: 'rgba(6, 13, 24, 0.72)',
-                  border: '1px solid rgba(200, 170, 110, 0.2)',
+                  padding: '13px 14px',
+                  borderRadius: 9,
+                  background: '#16161a',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
                   textAlign: 'left',
                 }}
               >
@@ -386,16 +380,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     gap: 8,
-                    fontSize: 12,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontSize: 12.5,
                     fontWeight: 700,
-                    color: '#f0e6d2',
-                    marginBottom: 4,
+                    color: '#fafafa',
+                    marginBottom: 5,
                   }}
                 >
                   {step.icon}
                   {step.title}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.45 }}>{step.text}</div>
+                <div style={{ fontSize: 12, color: '#a1a1aa', lineHeight: 1.45 }}>{step.text}</div>
               </div>
             ))}
           </div>
@@ -406,51 +401,50 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: 24,
+            gap: 20,
           }}
         >
           {/* Create Multiplayer Room Card */}
           <form
             onSubmit={handleCreateRoom}
-            className="hex-card"
             style={{
               ...cardStyle,
               padding: 26,
               display: 'flex',
               flexDirection: 'column',
               gap: 16,
-              borderColor: 'rgba(200, 170, 110, 0.45)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 10,
+                  borderRadius: 9,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: 'rgba(200, 170, 110, 0.14)',
-                  border: '1px solid rgba(200, 170, 110, 0.45)',
-                  color: '#c8aa6e',
+                  background: '#18181b',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#fafafa',
                 }}
               >
-                <Plus size={20} />
+                <Plus size={18} />
               </div>
               <div>
                 <h2
                   style={{
                     margin: 0,
-                    fontFamily: "'Cinzel', serif",
-                    fontSize: 18,
-                    color: '#f0e6d2',
-                    letterSpacing: '0.05em',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontSize: 17,
+                    fontWeight: 700,
+                    color: '#fafafa',
+                    letterSpacing: '-0.01em',
                   }}
                 >
-                  HOST A NEW SEASON
+                  Host a New Season
                 </h2>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                <div style={{ fontSize: 12, color: '#a1a1aa' }}>
                   Play solo or invite up to 3 friends with a room link
                 </div>
               </div>
@@ -484,15 +478,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               disabled={busy}
               style={{
                 marginTop: 'auto',
-                padding: '13px 18px',
+                padding: '12px 18px',
                 borderRadius: 8,
-                border: '1px solid #e6cb8e',
-                background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
-                color: '#09111f',
-                fontWeight: 800,
+                border: '1px solid #fafafa',
+                background: '#fafafa',
+                color: '#09090b',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 700,
                 fontSize: 14,
-                letterSpacing: '0.07em',
-                textTransform: 'uppercase',
+                letterSpacing: '0.02em',
                 cursor: busy ? 'not-allowed' : 'pointer',
                 opacity: busy ? 0.65 : 1,
                 display: 'flex',
@@ -501,53 +495,52 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 gap: 8,
               }}
             >
-              <Crown size={16} />
-              {busy ? 'Creating Room...' : 'Create Multiplayer Room'}
+              <Crown size={15} />
+              {busy ? 'Creating Room...' : 'Create Room'}
             </button>
           </form>
 
           {/* Join Existing Room Card */}
           <form
             onSubmit={handleJoinRoom}
-            className="hex-card"
             style={{
               ...cardStyle,
               padding: 26,
               display: 'flex',
               flexDirection: 'column',
               gap: 16,
-              borderColor: 'rgba(10, 200, 185, 0.42)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 10,
+                  borderRadius: 9,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: 'rgba(10, 200, 185, 0.14)',
-                  border: '1px solid rgba(10, 200, 185, 0.45)',
-                  color: '#0ac8b9',
+                  background: '#18181b',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#fafafa',
                 }}
               >
-                <Users size={20} />
+                <Users size={18} />
               </div>
               <div>
                 <h2
                   style={{
                     margin: 0,
-                    fontFamily: "'Cinzel', serif",
-                    fontSize: 18,
-                    color: '#f0e6d2',
-                    letterSpacing: '0.05em',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontSize: 17,
+                    fontWeight: 700,
+                    color: '#fafafa',
+                    letterSpacing: '-0.01em',
                   }}
                 >
-                  JOIN FRIEND&apos;S ROOM
+                  Join Friend&apos;s Room
                 </h2>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                <div style={{ fontSize: 12, color: '#a1a1aa' }}>
                   Enter a 5-letter room code or open an invite link
                 </div>
               </div>
@@ -570,8 +563,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <input
                 style={{
                   ...inputStyle,
-                  fontFamily: "'Bebas Neue', monospace",
-                  fontSize: 22,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 20,
+                  fontWeight: 700,
                   letterSpacing: '0.24em',
                   textTransform: 'uppercase',
                   textAlign: 'center',
@@ -589,24 +583,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               disabled={busy || joinCode.trim().length < 4}
               style={{
                 marginTop: 'auto',
-                padding: '13px 18px',
+                padding: '12px 18px',
                 borderRadius: 8,
-                border: '1px solid #38bdf8',
-                background: 'linear-gradient(135deg, #0ac8b9 0%, #0284c7 100%)',
-                color: '#04121e',
-                fontWeight: 800,
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                background: '#18181b',
+                color: '#fafafa',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 700,
                 fontSize: 14,
-                letterSpacing: '0.07em',
-                textTransform: 'uppercase',
+                letterSpacing: '0.02em',
                 cursor: busy || joinCode.trim().length < 4 ? 'not-allowed' : 'pointer',
-                opacity: busy || joinCode.trim().length < 4 ? 0.55 : 1,
+                opacity: busy || joinCode.trim().length < 4 ? 0.45 : 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
               }}
             >
-              <Play size={16} />
+              <Play size={15} />
               {busy ? 'Joining Room...' : 'Join Room'}
             </button>
           </form>
@@ -614,14 +608,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
         {/* Resume Saved Dynasty Snapshot Card */}
         <div
-          className="hex-card"
           style={{
             ...cardStyle,
-            marginTop: 22,
+            marginTop: 20,
             padding: '20px 26px',
-            borderColor: 'rgba(52, 211, 153, 0.42)',
-            background:
-              'linear-gradient(100deg, rgba(16, 27, 46, 0.95) 0%, rgba(16, 185, 129, 0.1) 55%, rgba(8, 15, 28, 0.98) 100%)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -632,38 +622,42 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 240, flex: 1 }}>
             <div
               style={{
-                width: 42,
-                height: 42,
-                borderRadius: 10,
+                width: 40,
+                height: 40,
+                borderRadius: 9,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(16, 185, 129, 0.16)',
-                border: '1px solid rgba(52, 211, 153, 0.5)',
-                color: '#6ee7b7',
+                background: '#18181b',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                color: '#fafafa',
                 flexShrink: 0,
               }}
             >
-              <Upload size={20} />
+              <Upload size={18} />
             </div>
             <div>
               <h2
                 style={{
                   margin: 0,
-                  fontFamily: "'Cinzel', serif",
-                  fontSize: 17,
-                  color: '#f0e6d2',
-                  letterSpacing: '0.05em',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontSize: 16,
+                  fontWeight: 700,
+                  color: '#fafafa',
+                  letterSpacing: '-0.01em',
                 }}
               >
-                RESUME SAVED DYNASTY
+                Resume Saved Dynasty
               </h2>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
-                Import an exported <code style={{ color: '#6ee7b7' }}>.json</code> Dynasty snapshot
-                to restore your exact multi-year room, rosters, and history immediately.
+              <div style={{ fontSize: 12.5, color: '#a1a1aa', marginTop: 2 }}>
+                Import an exported{' '}
+                <code style={{ fontFamily: "'JetBrains Mono', monospace", color: '#e4e4e7' }}>
+                  .json
+                </code>{' '}
+                Dynasty snapshot to restore your exact multi-year room, rosters, and history.
               </div>
               {snapshotError && (
-                <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 6, fontWeight: 600 }}>
+                <div style={{ fontSize: 12, color: '#f87171', marginTop: 6, fontWeight: 600 }}>
                   {snapshotError}
                 </div>
               )}
@@ -672,15 +666,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
           <label
             style={{
-              padding: '11px 20px',
+              padding: '10px 18px',
               borderRadius: 8,
-              border: '1px solid rgba(52, 211, 153, 0.7)',
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.24) 0%, rgba(10, 200, 185, 0.18) 100%)',
-              color: '#6ee7b7',
-              fontWeight: 800,
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              background: '#18181b',
+              color: '#fafafa',
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontWeight: 700,
               fontSize: 13,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
               cursor: busy ? 'not-allowed' : 'pointer',
               opacity: busy ? 0.6 : 1,
               display: 'inline-flex',
@@ -689,7 +682,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            <Upload size={15} />
+            <Upload size={14} />
             {busy ? 'Restoring...' : 'Load Dynasty .JSON'}
             <input
               type="file"
@@ -718,7 +711,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     <div style={{ maxWidth: 1240, margin: '0 auto', padding: '20px 20px 60px' }}>
       {/* Room Code Header Banner */}
       <div
-        className="hex-card"
         style={{
           ...cardStyle,
           padding: '18px 24px',
@@ -728,32 +720,31 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 16,
-          borderColor: 'rgba(200, 170, 110, 0.5)',
-          background:
-            'linear-gradient(90deg, rgba(16, 27, 46, 0.98) 0%, rgba(11, 24, 42, 0.98) 65%, rgba(10, 200, 185, 0.12) 100%)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
           <div>
             <div
               style={{
+                fontFamily: "'JetBrains Mono', monospace",
                 fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: '0.16em',
+                fontWeight: 600,
+                letterSpacing: '0.14em',
                 textTransform: 'uppercase',
-                color: '#a09b8c',
+                color: '#71717a',
+                marginBottom: 2,
               }}
             >
               MULTIPLAYER ROOM CODE
             </div>
             <div
               style={{
-                fontFamily: "'Bebas Neue', monospace",
-                fontSize: 38,
-                lineHeight: 1,
-                letterSpacing: '0.18em',
-                color: '#f0e6d2',
-                textShadow: '0 0 18px rgba(200, 170, 110, 0.35)',
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: 32,
+                fontWeight: 700,
+                lineHeight: 1.05,
+                letterSpacing: '0.16em',
+                color: '#fafafa',
               }}
             >
               {room.code}
@@ -764,16 +755,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             type="button"
             onClick={handleCopyInvite}
             style={{
-              padding: '10px 16px',
+              padding: '9px 15px',
               borderRadius: 8,
               border: copiedInvite
-                ? '1px solid #34d399'
-                : '1px solid rgba(10, 200, 185, 0.6)',
-              background: copiedInvite
-                ? 'rgba(16, 185, 129, 0.18)'
-                : 'rgba(10, 200, 185, 0.14)',
-              color: copiedInvite ? '#6ee7b7' : '#5eead4',
-              fontWeight: 700,
+                ? '1px solid rgba(52, 211, 153, 0.5)'
+                : '1px solid rgba(255, 255, 255, 0.14)',
+              background: copiedInvite ? 'rgba(16, 185, 129, 0.14)' : '#18181b',
+              color: copiedInvite ? '#6ee7b7' : '#fafafa',
+              fontWeight: 600,
               fontSize: 13,
               cursor: 'pointer',
               display: 'inline-flex',
@@ -781,7 +770,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               gap: 8,
             }}
           >
-            {copiedInvite ? <Check size={15} /> : <Copy size={15} />}
+            {copiedInvite ? <Check size={14} /> : <Copy size={14} color="#a1a1aa" />}
             {copiedInvite ? 'Copied!' : 'Copy Invite Link'}
           </button>
         </div>
@@ -791,14 +780,30 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             style={{
               padding: '8px 14px',
               borderRadius: 8,
-              background: 'rgba(6, 13, 24, 0.78)',
-              border: '1px solid rgba(200, 170, 110, 0.28)',
+              background: '#16161a',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               fontSize: 12,
-              color: '#cbd5e1',
+              color: '#a1a1aa',
             }}
           >
-            <strong style={{ color: '#c8aa6e' }}>{humanTeams.length} / 4</strong> Managers Joined ·{' '}
-            <strong style={{ color: '#0ac8b9' }}>{room.settings.homeLeague}</strong> Home League
+            <strong
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                color: '#fafafa',
+              }}
+            >
+              {humanTeams.length}/4
+            </strong>{' '}
+            Managers Joined ·{' '}
+            <strong
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                color: '#fafafa',
+              }}
+            >
+              {room.settings.homeLeague}
+            </strong>{' '}
+            Home League
           </div>
           {isHost && (
             <button
@@ -806,24 +811,23 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               disabled={busy}
               onClick={handleStartDraft}
               style={{
-                padding: '11px 22px',
+                padding: '10px 20px',
                 borderRadius: 8,
-                border: '1px solid #f5dfa4',
-                background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
-                color: '#09111f',
-                fontWeight: 800,
-                fontSize: 14,
-                letterSpacing: '0.07em',
-                textTransform: 'uppercase',
+                border: '1px solid #fafafa',
+                background: '#fafafa',
+                color: '#09090b',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 700,
+                fontSize: 13.5,
+                letterSpacing: '0.02em',
                 cursor: busy ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                boxShadow: '0 0 22px rgba(200, 170, 110, 0.3)',
               }}
             >
-              <Play size={16} />
-              Start All-Time Draft
+              <Play size={15} />
+              Start Draft
             </button>
           )}
         </div>
@@ -837,20 +841,23 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             marginBottom: 10,
+            flexWrap: 'wrap',
+            gap: 8,
           }}
         >
           <span
             style={{
-              fontFamily: "'Cinzel', serif",
-              fontSize: 14,
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontSize: 13,
               fontWeight: 700,
-              letterSpacing: '0.1em',
-              color: '#c8aa6e',
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: '#a1a1aa',
             }}
           >
-            COMPETITOR SEATS ({humanTeams.length}/4)
+            Competitor Seats ({humanTeams.length}/4)
           </span>
-          <span style={{ fontSize: 12, color: '#94a3b8' }}>
+          <span style={{ fontSize: 12, color: '#71717a' }}>
             Remaining league slots auto-fill with RNG-drafted {room.settings.homeLeague} rivals
           </span>
         </div>
@@ -869,19 +876,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             return (
               <div
                 key={team.id}
-                className="hex-card"
                 style={{
                   ...cardStyle,
                   padding: 16,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 14,
+                  background: isMe ? '#16161a' : '#111114',
                   borderColor: isMe
-                    ? 'rgba(10, 200, 185, 0.65)'
-                    : 'rgba(200, 170, 110, 0.35)',
-                  background: isMe
-                    ? 'linear-gradient(145deg, rgba(10, 200, 185, 0.12) 0%, rgba(11, 20, 36, 0.96) 100%)'
-                    : cardStyle.background,
+                    ? 'rgba(255, 255, 255, 0.28)'
+                    : 'rgba(255, 255, 255, 0.09)',
                 }}
               >
                 <TeamBadge logo={team.logo} tag={team.tag} size={50} />
@@ -889,9 +893,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span
                       style={{
-                        fontWeight: 800,
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: 700,
                         fontSize: 15,
-                        color: '#f0e6d2',
+                        color: '#fafafa',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -901,15 +906,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     </span>
                     <span
                       style={{
+                        fontFamily: "'JetBrains Mono', monospace",
                         fontSize: 11,
-                        fontWeight: 700,
-                        color: '#c8aa6e',
-                        background: 'rgba(200, 170, 110, 0.14)',
+                        fontWeight: 600,
+                        color: '#a1a1aa',
+                        background: '#18181b',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
                         padding: '1px 6px',
                         borderRadius: 4,
                       }}
                     >
-                      [{team.tag}]
+                      {team.tag}
                     </span>
                   </div>
                   <div
@@ -919,17 +926,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       gap: 7,
                       marginTop: 5,
                       fontSize: 12,
-                      color: '#94a3b8',
+                      color: '#a1a1aa',
                     }}
                   >
                     <span
                       title={isOnline ? 'Online' : 'Offline'}
                       style={{
-                        width: 8,
-                        height: 8,
+                        width: 7,
+                        height: 7,
                         borderRadius: '50%',
                         background: isOnline ? '#22c55e' : '#ef4444',
-                        boxShadow: isOnline ? '0 0 8px #22c55e' : 'none',
                         display: 'inline-block',
                       }}
                     />
@@ -941,22 +947,23 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 3,
-                          color: '#facc15',
-                          fontWeight: 700,
+                          color: '#e4e4e7',
+                          fontWeight: 600,
                           fontSize: 11,
                         }}
                       >
-                        <Crown size={12} /> Host
+                        <Crown size={11} /> Host
                       </span>
                     )}
                     {isMe && (
                       <span
                         style={{
+                          fontFamily: "'JetBrains Mono', monospace",
                           fontSize: 10,
-                          fontWeight: 800,
-                          color: '#04121e',
-                          background: '#0ac8b9',
-                          padding: '1px 6px',
+                          fontWeight: 700,
+                          color: '#09090b',
+                          background: '#fafafa',
+                          padding: '1px 5px',
                           borderRadius: 4,
                         }}
                       >
@@ -975,12 +982,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               style={{
                 padding: 16,
                 borderRadius: 12,
-                border: '1px dashed rgba(148, 163, 184, 0.25)',
-                background: 'rgba(8, 15, 28, 0.45)',
+                border: '1px dashed rgba(255, 255, 255, 0.12)',
+                background: '#0c0c0f',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 14,
-                color: '#64748b',
+                color: '#71717a',
               }}
             >
               <div
@@ -988,19 +995,19 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   width: 50,
                   height: 50,
                   borderRadius: '50%',
-                  border: '1px dashed rgba(148, 163, 184, 0.3)',
+                  border: '1px dashed rgba(255, 255, 255, 0.14)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Users size={20} />
+                <Users size={18} />
               </div>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#a1a1aa' }}>
                   Waiting for friend...
                 </div>
-                <div style={{ fontSize: 11, color: '#64748b' }}>
+                <div style={{ fontSize: 11, color: '#71717a' }}>
                   Share invite link or start solo anytime
                 </div>
               </div>
@@ -1014,7 +1021,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-          gap: 22,
+          gap: 20,
           alignItems: 'start',
         }}
       >
@@ -1022,25 +1029,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         {myTeam && (
           <form
             onSubmit={handleSaveIdentityForm}
-            className="hex-card"
             style={{ ...cardStyle, padding: 22, display: 'flex', flexDirection: 'column', gap: 18 }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Shield size={18} color="#c8aa6e" />
+                <Shield size={17} color="#a1a1aa" />
                 <h3
                   style={{
                     margin: 0,
-                    fontFamily: "'Cinzel', serif",
+                    fontFamily: "'Space Grotesk', sans-serif",
                     fontSize: 16,
-                    color: '#f0e6d2',
-                    letterSpacing: '0.06em',
+                    fontWeight: 700,
+                    color: '#fafafa',
                   }}
                 >
-                  CUSTOMIZE YOUR TEAM
+                  Customize Your Team
                 </h3>
               </div>
-              <span style={{ fontSize: 11, color: '#94a3b8' }}>Live synced to lobby</span>
+              <span style={{ fontSize: 11, color: '#71717a' }}>Live synced to lobby</span>
             </div>
 
             {/* Live Badge Preview + Name/Tag Inputs */}
@@ -1051,8 +1057,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 gap: 18,
                 padding: 14,
                 borderRadius: 10,
-                background: 'rgba(6, 12, 24, 0.78)',
-                border: '1px solid rgba(200, 170, 110, 0.22)',
+                background: '#16161a',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
                 flexWrap: 'wrap',
               }}
             >
@@ -1077,7 +1083,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <div>
                   <label style={labelStyle}>Tag (2–4)</label>
                   <input
-                    style={{ ...inputStyle, textTransform: 'uppercase', fontWeight: 800, textAlign: 'center' }}
+                    style={{
+                      ...inputStyle,
+                      fontFamily: "'JetBrains Mono', monospace",
+                      textTransform: 'uppercase',
+                      fontWeight: 700,
+                      textAlign: 'center',
+                    }}
                     value={teamTag}
                     onChange={(e) => {
                       setTagTouched(true);
@@ -1125,17 +1137,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         padding: '8px 4px',
                         borderRadius: 8,
                         border: active
-                          ? '1.5px solid #0ac8b9'
-                          : '1px solid rgba(200, 170, 110, 0.2)',
-                        background: active
-                          ? 'rgba(10, 200, 185, 0.16)'
-                          : 'rgba(6, 12, 24, 0.65)',
+                          ? '1.5px solid #fafafa'
+                          : '1px solid rgba(255, 255, 255, 0.08)',
+                        background: active ? '#27272a' : '#16161a',
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         gap: 5,
-                        color: active ? '#f0e6d2' : '#94a3b8',
+                        color: active ? '#fafafa' : '#a1a1aa',
                       }}
                     >
                       <TeamBadge
@@ -1189,26 +1199,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         borderRadius: 8,
                         border: active
                           ? `1.5px solid ${pal.accentColor}`
-                          : '1px solid rgba(200, 170, 110, 0.2)',
-                        background: active
-                          ? 'rgba(200, 170, 110, 0.14)'
-                          : 'rgba(6, 12, 24, 0.65)',
+                          : '1px solid rgba(255, 255, 255, 0.08)',
+                        background: active ? '#27272a' : '#16161a',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         gap: 8,
-                        color: active ? '#f0e6d2' : '#cbd5e1',
+                        color: active ? '#fafafa' : '#a1a1aa',
                         fontSize: 11,
                         fontWeight: active ? 700 : 500,
                       }}
                     >
                       <span
                         style={{
-                          width: 20,
-                          height: 20,
+                          width: 18,
+                          height: 18,
                           borderRadius: '50%',
                           background: `linear-gradient(135deg, ${pal.primaryColor} 50%, ${pal.accentColor} 50%)`,
-                          border: '1px solid rgba(255,255,255,0.28)',
+                          border: '1px solid rgba(255,255,255,0.22)',
                           flexShrink: 0,
                         }}
                       />
@@ -1253,11 +1261,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     style={{
                       padding: '0 12px',
                       borderRadius: 8,
-                      border: '1px solid rgba(248, 113, 113, 0.4)',
-                      background: 'rgba(239, 68, 68, 0.12)',
+                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                      background: 'rgba(239, 68, 68, 0.1)',
                       color: '#fca5a5',
                       fontSize: 12,
-                      fontWeight: 700,
+                      fontWeight: 600,
                       cursor: 'pointer',
                     }}
                   >
@@ -1274,16 +1282,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 padding: '11px 16px',
                 borderRadius: 8,
                 border: savedIdentity
-                  ? '1px solid #34d399'
-                  : '1px solid rgba(200, 170, 110, 0.6)',
-                background: savedIdentity
-                  ? 'rgba(16, 185, 129, 0.18)'
-                  : 'rgba(200, 170, 110, 0.16)',
-                color: savedIdentity ? '#6ee7b7' : '#f0e6d2',
+                  ? '1px solid rgba(52, 211, 153, 0.5)'
+                  : '1px solid rgba(255, 255, 255, 0.14)',
+                background: savedIdentity ? 'rgba(16, 185, 129, 0.14)' : '#18181b',
+                color: savedIdentity ? '#6ee7b7' : '#fafafa',
+                fontFamily: "'Space Grotesk', sans-serif",
                 fontWeight: 700,
                 fontSize: 13,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
                 cursor: busy ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -1292,42 +1297,43 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               }}
             >
               {savedIdentity ? <Check size={15} /> : <Save size={15} />}
-              {savedIdentity ? 'Team Identity Saved!' : 'Save Team Identity'}
+              {savedIdentity ? 'Team Identity Saved' : 'Save Team Identity'}
             </button>
           </form>
         )}
 
         {/* Season Settings Panel */}
         <div
-          className="hex-card"
           style={{ ...cardStyle, padding: 22, display: 'flex', flexDirection: 'column', gap: 20 }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Globe size={18} color="#0ac8b9" />
+              <Globe size={17} color="#a1a1aa" />
               <h3
                 style={{
                   margin: 0,
-                  fontFamily: "'Cinzel', serif",
+                  fontFamily: "'Space Grotesk', sans-serif",
                   fontSize: 16,
-                  color: '#f0e6d2',
-                  letterSpacing: '0.06em',
+                  fontWeight: 700,
+                  color: '#fafafa',
                 }}
               >
-                SEASON SETTINGS
+                Season Settings
               </h3>
             </div>
             <span
               style={{
+                fontFamily: "'JetBrains Mono', monospace",
                 fontSize: 11,
-                fontWeight: 700,
+                fontWeight: 600,
                 padding: '3px 9px',
-                borderRadius: 999,
-                background: isHost ? 'rgba(250, 204, 21, 0.14)' : 'rgba(148, 163, 184, 0.14)',
-                color: isHost ? '#facc15' : '#94a3b8',
+                borderRadius: 6,
+                background: '#18181b',
+                border: '1px solid rgba(255, 255, 255, 0.09)',
+                color: isHost ? '#fafafa' : '#71717a',
               }}
             >
-              {isHost ? 'Host Controls' : 'Host Managed'}
+              {isHost ? 'HOST CONTROLS' : 'HOST MANAGED'}
             </span>
           </div>
 
@@ -1346,16 +1352,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onClick={() => handleUpdateSettings({ homeLeague: league })}
                     style={{
                       padding: '12px 14px',
-                      borderRadius: 10,
+                      borderRadius: 9,
                       border: active
                         ? `1.5px solid ${meta.color}`
-                        : '1px solid rgba(200, 170, 110, 0.2)',
-                      background: active
-                        ? 'rgba(10, 200, 185, 0.14)'
-                        : 'rgba(6, 12, 24, 0.65)',
+                        : '1px solid rgba(255, 255, 255, 0.09)',
+                      background: active ? '#18181b' : '#16161a',
                       textAlign: 'left',
                       cursor: isHost ? 'pointer' : 'default',
-                      opacity: !isHost && !active ? 0.65 : 1,
+                      opacity: !isHost && !active ? 0.55 : 1,
                     }}
                   >
                     <div
@@ -1368,10 +1372,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     >
                       <span
                         style={{
-                          fontFamily: "'Cinzel', serif",
-                          fontSize: 16,
-                          fontWeight: 800,
-                          color: active ? meta.color : '#f0e6d2',
+                          fontFamily: "'Space Grotesk', sans-serif",
+                          fontSize: 15,
+                          fontWeight: 700,
+                          color: active ? '#fafafa' : '#e4e4e7',
                         }}
                       >
                         {league}
@@ -1379,9 +1383,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       {active && (
                         <span
                           style={{
-                            fontSize: 10,
-                            fontWeight: 800,
-                            color: '#04121e',
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: 9.5,
+                            fontWeight: 700,
+                            color: '#09090b',
                             background: meta.color,
                             padding: '1px 6px',
                             borderRadius: 4,
@@ -1391,7 +1396,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>{meta.desc}</div>
+                    <div style={{ fontSize: 11, color: '#a1a1aa' }}>{meta.desc}</div>
                   </button>
                 );
               })}
@@ -1412,23 +1417,30 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onClick={() => handleUpdateSettings({ rerollsPerPlayer: count })}
                     style={{
                       padding: '12px 10px',
-                      borderRadius: 10,
+                      borderRadius: 9,
                       border: active
-                        ? '1.5px solid #c8aa6e'
-                        : '1px solid rgba(200, 170, 110, 0.2)',
-                      background: active
-                        ? 'rgba(200, 170, 110, 0.18)'
-                        : 'rgba(6, 12, 24, 0.65)',
-                      color: active ? '#f0e6d2' : '#94a3b8',
-                      fontWeight: 800,
-                      fontSize: 15,
+                        ? '1.5px solid #fafafa'
+                        : '1px solid rgba(255, 255, 255, 0.09)',
+                      background: active ? '#18181b' : '#16161a',
+                      color: active ? '#fafafa' : '#a1a1aa',
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontWeight: 700,
+                      fontSize: 14,
                       cursor: isHost ? 'pointer' : 'default',
-                      opacity: !isHost && !active ? 0.65 : 1,
+                      opacity: !isHost && !active ? 0.55 : 1,
                     }}
                   >
                     {count} Rerolls
                     {count === 3 && (
-                      <div style={{ fontSize: 10, fontWeight: 600, color: '#c8aa6e', marginTop: 2 }}>
+                      <div
+                        style={{
+                          fontFamily: "'Inter', sans-serif",
+                          fontSize: 10,
+                          fontWeight: 500,
+                          color: '#a1a1aa',
+                          marginTop: 2,
+                        }}
+                      >
                         Recommended
                       </div>
                     )}
@@ -1442,15 +1454,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           <div
             style={{
               padding: 14,
-              borderRadius: 10,
-              background: 'rgba(6, 12, 24, 0.72)',
-              border: '1px solid rgba(200, 170, 110, 0.2)',
+              borderRadius: 9,
+              background: '#16161a',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               fontSize: 12,
-              color: '#cbd5e1',
-              lineHeight: 1.6,
+              color: '#a1a1aa',
+              lineHeight: 1.65,
             }}
           >
-            <div style={{ fontWeight: 700, color: '#c8aa6e', marginBottom: 6 }}>
+            <div
+              style={{
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 700,
+                fontSize: 12,
+                letterSpacing: '0.06em',
+                color: '#fafafa',
+                marginBottom: 6,
+              }}
+            >
               FULL SEASON STRUCTURE
             </div>
             <div>• 5-Round Simultaneous All-Time Worlds Draft (2013–2025)</div>
@@ -1468,34 +1489,35 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               disabled={busy}
               onClick={handleStartDraft}
               style={{
-                padding: '15px 20px',
-                borderRadius: 10,
-                border: '1px solid #f5dfa4',
-                background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
-                color: '#09111f',
-                fontWeight: 900,
+                padding: '14px 20px',
+                borderRadius: 9,
+                border: '1px solid #fafafa',
+                background: '#fafafa',
+                color: '#09090b',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 700,
                 fontSize: 15,
-                letterSpacing: '0.09em',
-                textTransform: 'uppercase',
+                letterSpacing: '0.02em',
                 cursor: busy ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 10,
-                boxShadow: '0 0 28px rgba(200, 170, 110, 0.35)',
+                gap: 9,
               }}
             >
-              <Play size={18} />
-              {busy ? 'Starting Draft...' : `Start All-Time Draft (${humanTeams.length} Player${humanTeams.length > 1 ? 's' : ''})`}
+              <Play size={16} />
+              {busy
+                ? 'Starting Draft...'
+                : `Start Draft (${humanTeams.length} Player${humanTeams.length > 1 ? 's' : ''})`}
             </button>
           ) : (
             <div
               style={{
-                padding: '14px 16px',
-                borderRadius: 10,
-                border: '1px solid rgba(10, 200, 185, 0.3)',
-                background: 'rgba(10, 200, 185, 0.08)',
-                color: '#99f6e4',
+                padding: '13px 16px',
+                borderRadius: 9,
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: '#16161a',
+                color: '#a1a1aa',
                 fontSize: 13,
                 fontWeight: 600,
                 textAlign: 'center',

@@ -78,6 +78,9 @@ export interface ProPlayer {
   contractYearsLeft?: number; // 1..3 when locked; 0 = expiring free agent
   annualSalary?: number; // tier-based salary in $M
   seasonGrowthApplied?: number; // caps dynamic change to +/-1 per season
+  benchTrait?: 'CLUTCH_SUB' | 'META_SPECIALIST' | 'PRODIGY' | 'FRESH_SUB';
+  fatigued?: boolean; // -2 OVR temporary until rested on bench
+  freshSubBoost?: boolean; // +2 OVR temporary when subbed in off bench
   primaryColor: string;
   accentColor: string;
   accolade?: string; // e.g. "Worlds Champion", "Worlds MVP", "Finalist"
@@ -307,6 +310,30 @@ export interface OfferSheet {
   status: 'PENDING' | 'MATCHED' | 'POACHED' | 'EXPIRED';
 }
 
+export interface TradeOffer {
+  id: string;
+  fromTeamId: string;
+  fromTeamName: string;
+  toTeamId: string;
+  toTeamName: string;
+  offeredPlayer: ProPlayer;
+  requestedPlayerId?: string | null;
+  requestedPlayer?: ProPlayer | null;
+  requestedCashM: number; // cash asked from recipient (positive = recipient pays sender)
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+}
+
+export interface AiShopOffer {
+  playerId: string;
+  cashBuyoutM: number;
+  swapOffer?: {
+    aiTeamId: string;
+    aiTeamName: string;
+    incomingPlayer: ProPlayer;
+    cashBonusM: number;
+  };
+}
+
 export interface CompetitorTeam {
   id: string;
   name: string;
@@ -319,7 +346,8 @@ export interface CompetitorTeam {
   connected?: boolean;
   roster: Partial<Record<Role, ProPlayer>>;
   bench: ProPlayer[]; // up to 2 bench players
-  benchScoutOffer?: ProPlayer[] | null; // 3 free agents scouted for bench signing
+  benchScoutOffer?: ProPlayer[] | null; // 3 high-upside bench specialists/prodigies
+  activeShopOffer?: AiShopOffer | null; // instant AI buyout & swap offers for a shopped player
   coach: HeadCoach | null;
   sponsor: SponsorContract | null;
   budget: number; // in $M (starts equal at $25.0M)
@@ -514,6 +542,7 @@ export interface RoomState {
     groupOfDeath?: 'A' | 'B' | 'C' | 'D';
   } | null;
   offerSheets: OfferSheet[];
+  tradeOffers: TradeOffer[];
   seasonAwards?: {
     springChampId: string | null;
     msiChampId: string | null;

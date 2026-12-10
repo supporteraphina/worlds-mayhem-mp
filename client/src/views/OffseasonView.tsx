@@ -213,12 +213,28 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
       ? offer.teams.find((t) => t.id === effectiveSelectedTeamId) ?? null
       : null;
 
+  const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
   const filledRoles = new Set(ROLES.filter((r) => Boolean(myTeam.roster[r])));
   const openRoles = ROLES.filter((r) => !filledRoles.has(r));
   const draftedIgns = new Set([
     ...ROLES.map((r) => myTeam.roster[r]?.ign.toLowerCase()).filter(Boolean),
     ...(myTeam.bench ?? []).map((b) => b.ign.toLowerCase()),
   ] as string[]);
+  const takenByOtherManagers = new Set<string>();
+  if (isFranchise) {
+    for (const hid of room.humanTeamIds) {
+      if (hid === myTeam.id) continue;
+      const other = room.teams[hid];
+      if (!other) continue;
+      for (const r of ROLES) {
+        const p = other.roster[r];
+        if (p) takenByOtherManagers.add(p.ign.toLowerCase());
+      }
+      for (const b of other.bench ?? []) {
+        takenByOtherManagers.add(b.ign.toLowerCase());
+      }
+    }
+  }
 
   const pendingFriends = humanTeams.filter(
     (t) => t.id !== myTeam.id && t.offseason?.status !== 'DONE'
@@ -864,11 +880,14 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {offer.teams.map((hTeam) => {
-                    const availableCount = ROLES.filter(
-                      (role) =>
+                    const availableCount = ROLES.filter((role) => {
+                      const ign = hTeam.players[role].ign.toLowerCase();
+                      return (
                         !filledRoles.has(role) &&
-                        !draftedIgns.has(hTeam.players[role].ign.toLowerCase())
-                    ).length;
+                        !draftedIgns.has(ign) &&
+                        !takenByOtherManagers.has(ign)
+                      );
+                    }).length;
 
                     return (
                       <div
@@ -976,7 +995,8 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                             const p = hTeam.players[role];
                             const isFilled = filledRoles.has(role);
                             const isDupIgn = draftedIgns.has(p.ign.toLowerCase());
-                            const dimmed = isFilled || isDupIgn;
+                            const isTakenByOther = takenByOtherManagers.has(p.ign.toLowerCase());
+                            const dimmed = isFilled || isDupIgn || isTakenByOther;
                             const tier = getTierInfo(p.rating);
 
                             return (
@@ -1016,17 +1036,26 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                                         whiteSpace: 'nowrap',
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
-                                        textDecoration: isFilled ? 'line-through' : 'none',
+                                        textDecoration:
+                                          isFilled || isTakenByOther ? 'line-through' : 'none',
                                       }}
                                     >
                                       {p.ign}
                                     </div>
-                                    <div style={{ fontSize: 9, color: '#94a3b8' }}>
+                                    <div
+                                      style={{
+                                        fontSize: 9,
+                                        color: isTakenByOther ? '#f87171' : '#94a3b8',
+                                        fontWeight: isTakenByOther ? 800 : 400,
+                                      }}
+                                    >
                                       {isFilled
                                         ? 'FILLED'
-                                        : isDupIgn
-                                          ? 'DUPLICATE'
-                                          : ROLE_LABELS[role]}
+                                        : isTakenByOther
+                                          ? 'TAKEN'
+                                          : isDupIgn
+                                            ? 'DUPLICATE'
+                                            : ROLE_LABELS[role]}
                                     </div>
                                   </div>
                                 </div>
@@ -1202,6 +1231,8 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                     return openRoles.map((role) => {
                       const player = selectedHistoricalTeam.players[role];
                       const isDuplicate = draftedIgns.has(player.ign.toLowerCase());
+                      const isTakenByOther = takenByOtherManagers.has(player.ign.toLowerCase());
+                      const isBlocked = isDuplicate || isTakenByOther;
                       return (
                         <div
                           key={role}
@@ -1218,11 +1249,13 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                           <PlayerCard
                             player={player}
                             hideRating
-                            disabled={busy || isDuplicate}
+                            disabled={busy || isBlocked}
                             subtitle={
-                              isDuplicate
-                                ? 'Already on your roster — duplicate disabled'
-                                : `${selectedHistoricalTeam.teamName} '${String(selectedHistoricalTeam.year).slice(-2)} · ${ROLE_LABELS[role]}`
+                              isTakenByOther
+                                ? 'Already signed by another manager — unavailable'
+                                : isDuplicate
+                                  ? 'Already on your roster — duplicate disabled'
+                                  : `${selectedHistoricalTeam.teamName} '${String(selectedHistoricalTeam.year).slice(-2)} · ${ROLE_LABELS[role]}`
                             }
                           />
 
@@ -1238,7 +1271,7 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                               const isEmergencyFallback = years === 1 && player.rating < 80;
                               const unaffordable =
                                 !isEmergencyFallback && cost > myTeam.budget - minReserve + 0.001;
-                              const btnDisabled = busy || isDuplicate || unaffordable;
+                              const btnDisabled = busy || isBlocked || unaffordable;
                               const isLongest = years === 3;
                               const isMid = years === 2;
 
@@ -1249,8 +1282,10 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                                   disabled={btnDisabled}
                                   onClick={() => void handlePickPlayer(role, years)}
                                   title={
-                                    isDuplicate
-                                      ? `${player.ign} is already on your roster`
+                                    isTakenByOther
+                                      ? `${player.ign} is already signed by another manager`
+                                      : isDuplicate
+                                        ? `${player.ign} is already on your roster`
                                       : unaffordable
                                         ? `Costs $${cost.toFixed(1)}M (must keep $${minReserve.toFixed(1)}M reserve for remaining ${remainingOpenAfter} slot${remainingOpenAfter === 1 ? '' : 's'})`
                                         : years === 1

@@ -117,6 +117,23 @@ export const TransferView: React.FC<TransferViewProps> = ({
 
   const pendingFriends = humanTeams.filter((t) => !isTeamDone(t) && t.id !== myTeam.id);
 
+  const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+  const takenByOtherManagers = new Set<string>();
+  if (isFranchise) {
+    for (const hid of room.humanTeamIds) {
+      if (hid === myTeam.id) continue;
+      const other = room.teams[hid];
+      if (!other) continue;
+      for (const r of ROLES) {
+        const p = other.roster[r];
+        if (p) takenByOtherManagers.add(p.ign.toLowerCase());
+      }
+      for (const b of other.bench ?? []) {
+        takenByOtherManagers.add(b.ign.toLowerCase());
+      }
+    }
+  }
+
   // Check if a candidate IGN already exists on my roster in a DIFFERENT role
   const isDuplicateInOtherRole = (ign: string, targetRole: Role): boolean => {
     const lower = ign.toLowerCase();
@@ -1121,20 +1138,24 @@ export const TransferView: React.FC<TransferViewProps> = ({
                   const p = selectedPreSummerTeam.players[role];
                   const current = myTeam.roster[role];
                   const dup = isDuplicateInOtherRole(p.ign, role);
+                  const takenByOther = takenByOtherManagers.has(p.ign.toLowerCase());
+                  const blocked = dup || takenByOther;
                   return (
                     <PlayerCard
                       key={role}
                       player={p}
                       hideRating
-                      disabled={busy || dup}
+                      disabled={busy || blocked}
                       subtitle={
-                        dup
-                          ? 'Already on your roster in another role'
-                          : current
-                            ? `Replaces ${current.ign} ('${String(current.year).slice(-2)}, ${current.rating} OVR)`
-                            : `Sign as ${ROLE_LABELS[role]}`
+                        takenByOther
+                          ? 'Already signed by another manager'
+                          : dup
+                            ? 'Already on your roster in another role'
+                            : current
+                              ? `Replaces ${current.ign} ('${String(current.year).slice(-2)}, ${current.rating} OVR)`
+                              : `Sign as ${ROLE_LABELS[role]}`
                       }
-                      onClick={busy || dup ? undefined : () => handlePreSummerPickTeamPlayer(role)}
+                      onClick={busy || blocked ? undefined : () => handlePreSummerPickTeamPlayer(role)}
                     />
                   );
                 })}

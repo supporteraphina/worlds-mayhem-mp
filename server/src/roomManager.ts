@@ -1914,6 +1914,27 @@ export class RoomManager {
     }
   }
 
+  private getTakenIgns(
+    room: RoomState,
+    excludeTeamId?: string,
+    includeAi = false
+  ): Set<string> {
+    const taken = new Set<string>();
+    const teamIds = includeAi ? Object.keys(room.teams) : room.humanTeamIds;
+    for (const tid of teamIds) {
+      if (excludeTeamId && tid === excludeTeamId) continue;
+      const t = room.teams[tid];
+      if (!t) continue;
+      for (const p of Object.values(t.roster)) {
+        if (p) taken.add(p.ign.toLowerCase());
+      }
+      for (const b of t.bench ?? []) {
+        if (b) taken.add(b.ign.toLowerCase());
+      }
+    }
+    return taken;
+  }
+
   private pickValidHistoricalTeamsForDraft(
     room: RoomState,
     team: CompetitorTeam,
@@ -1923,13 +1944,17 @@ export class RoomManager {
     const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
     const homeLeague = room.settings.homeLeague;
     const unfilledRoles = ROLES.filter((r) => !team.roster[r]);
-    const ownIgns = new Set(
-      Object.values(team.roster)
+    const ownIgns = new Set([
+      ...Object.values(team.roster)
         .filter((p): p is ProPlayer => Boolean(p))
-        .map((p) => p.ign.toLowerCase())
-    );
+        .map((p) => p.ign.toLowerCase()),
+      ...(team.bench ?? []).map((b) => b.ign.toLowerCase()),
+    ]);
 
     const otherHumanPlayerIds = new Set<string>();
+    const otherHumanIgns = isFranchise
+      ? this.getTakenIgns(room, team.id, false)
+      : new Set<string>();
     for (const hid of room.humanTeamIds) {
       if (hid === team.id) continue;
       const other = room.teams[hid];
@@ -1945,14 +1970,20 @@ export class RoomManager {
     const sourcePool = basePool.length > 0 ? basePool : HISTORICAL_TEAMS;
 
     const isValidTeam = (ht: HistoricalTeam): boolean =>
-      unfilledRoles.some((role) => !ownIgns.has(ht.players[role].ign.toLowerCase()));
+      unfilledRoles.some((role) => {
+        const ign = ht.players[role].ign.toLowerCase();
+        return !ownIgns.has(ign) && (!isFranchise || !otherHumanIgns.has(ign));
+      });
 
     const hasUnclaimedOption = (ht: HistoricalTeam): boolean =>
-      unfilledRoles.some(
-        (role) =>
-          !ownIgns.has(ht.players[role].ign.toLowerCase()) &&
-          !otherHumanPlayerIds.has(ht.players[role].id)
-      );
+      unfilledRoles.some((role) => {
+        const ign = ht.players[role].ign.toLowerCase();
+        return (
+          !ownIgns.has(ign) &&
+          !otherHumanPlayerIds.has(ht.players[role].id) &&
+          (!isFranchise || !otherHumanIgns.has(ign))
+        );
+      });
 
     const targetHistoricalCount = isFranchise && count >= 3 ? count - 1 : count;
 
@@ -2011,7 +2042,7 @@ export class RoomManager {
       });
 
       if (count >= 3) {
-        const usedIgns = new Set<string>(ownIgns);
+        const usedIgns = new Set<string>([...ownIgns, ...otherHumanIgns]);
         for (const ht of enrichedPicked) {
           for (const r of ROLES) {
             usedIgns.add(ht.players[r].ign.toLowerCase());
@@ -2175,6 +2206,12 @@ export class RoomManager {
     if (duplicateIgn) {
       throw new Error(`${player.ign} is already on your roster!`);
     }
+    if (
+      room.settings.gameMode === 'FRANCHISE_MANAGER' &&
+      this.getTakenIgns(room, team.id, false).has(player.ign.toLowerCase())
+    ) {
+      throw new Error(`${player.ign} has already been drafted by another manager!`);
+    }
 
     this.applyDraftContract(team, player, role, contractYears);
 
@@ -2211,44 +2248,65 @@ export class RoomManager {
     usedPlayerIds: Set<string>,
     targetOvr: number,
     preferredRegion?: Region,
-    franchiseOpts?: { homeLeague: HomeLeague; seasonYear: number }
+    franchiseOpts?: {
+      homeLeague: HomeLeague;
+      seasonYear: number;
+      excludedIgns?: Set<string>;
+    }
   ): Partial<Record<Role, ProPlayer>> {
     const roster: Partial<Record<Role, ProPlayer>> = {};
     const teamIgns = new Set<string>();
+    const excludedIgns = franchiseOpts?.excludedIgns;
 
     for (const role of ROLES) {
       if (franchiseOpts && Math.random() < 0.35) {
+        const regenUsedIgns = new Set<string>([
+          ...teamIgns,
+          ...(excludedIgns ?? []),
+        ]);
         const regen = generateRegionalRegen({
           region: franchiseOpts.homeLeague,
           role,
           year: 2025 + franchiseOpts.seasonYear,
           academyLevel: 2,
-          usedIgns: teamIgns,
+          usedIgns: regenUsedIgns,
         });
         roster[role] = regen;
         teamIgns.add(regen.ign.toLowerCase());
+        excludedIgns?.add(regen.ign.toLowerCase());
         usedPlayerIds.add(regen.id);
         continue;
       }
 
       const pool = PLAYERS_BY_ROLE[role].filter(
-        (p) => !usedPlayerIds.has(p.id) && !teamIgns.has(p.ign.toLowerCase())
+        (p) =>
+          !usedPlayerIds.has(p.id) &&
+          !teamIgns.has(p.ign.toLowerCase()) &&
+          (!excludedIgns || !excludedIgns.has(p.ign.toLowerCase()))
       );
       const effectivePool =
         pool.length > 0
           ? pool
+          : PLAYERS_BY_ROLE[role].filter(
+              (p) =>
+                !teamIgns.has(p.ign.toLowerCase()) &&
+                (!excludedIgns || !excludedIgns.has(p.ign.toLowerCase()))
+            );
+      const safePool =
+        effectivePool.length > 0
+          ? effectivePool
           : PLAYERS_BY_ROLE[role].filter(
               (p) => !teamIgns.has(p.ign.toLowerCase())
             );
 
       // In Franchise Manager, AI Home League teams strongly prefer homeLeague players
       const regionScopedPool = franchiseOpts
-        ? effectivePool.filter((p) => p.region === franchiseOpts.homeLeague)
+        ? safePool.filter((p) => p.region === franchiseOpts.homeLeague)
         : [];
       const activePool =
         franchiseOpts && regionScopedPool.length > 0 && Math.random() < 0.85
           ? regionScopedPool
-          : effectivePool;
+          : safePool;
 
       // Score candidates by closeness to targetOvr with jitter so rosters feel authentic
       const bandCandidates = activePool.filter(
@@ -2277,6 +2335,7 @@ export class RoomManager {
         ? enrichFranchisePlayer(chosen)
         : clonePlayer(chosen);
       teamIgns.add(chosen.ign.toLowerCase());
+      excludedIgns?.add(chosen.ign.toLowerCase());
       usedPlayerIds.add(chosen.id);
     }
 
@@ -2288,7 +2347,11 @@ export class RoomManager {
     usedPlayerIds: Set<string>,
     targetOvr: number,
     idPrefix: string,
-    franchiseOpts?: { homeLeague: HomeLeague; seasonYear: number }
+    franchiseOpts?: {
+      homeLeague: HomeLeague;
+      seasonYear: number;
+      excludedIgns?: Set<string>;
+    }
   ): CompetitorTeam {
     const roster = this.generateAiRoster(
       usedPlayerIds,
@@ -2376,8 +2439,15 @@ export class RoomManager {
     );
 
     const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+    const franchiseExcludedIgns = isFranchise
+      ? this.getTakenIgns(room, undefined, false)
+      : undefined;
     const franchiseOpts = isFranchise
-      ? { homeLeague, seasonYear: room.seasonYear }
+      ? {
+          homeLeague,
+          seasonYear: room.seasonYear,
+          excludedIgns: franchiseExcludedIgns,
+        }
       : undefined;
 
     const aiTeamIds: string[] = [];
@@ -2701,6 +2771,10 @@ export class RoomManager {
     }
 
     if (mode === 'WORLDS_SPIN') {
+      const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+      const otherHumanIgns = isFranchise
+        ? this.getTakenIgns(room, team.id, false)
+        : new Set<string>();
       // Spin 5 distinct random HistoricalTeams (5 options instead of 3!)
       const valid = shuffle(
         HISTORICAL_TEAMS.filter((ht) =>
@@ -2711,7 +2785,8 @@ export class RoomManager {
               .filter(Boolean);
             return (
               p.id !== team.roster[role]?.id &&
-              !otherIgns.includes(p.ign.toLowerCase())
+              !otherIgns.includes(p.ign.toLowerCase()) &&
+              (!isFranchise || !otherHumanIgns.has(p.ign.toLowerCase()))
             );
           })
         )
@@ -2810,6 +2885,12 @@ export class RoomManager {
     );
     if (duplicateInOtherRole) {
       throw new Error(`${incoming.ign} is already playing another role on your roster!`);
+    }
+    if (
+      room.settings.gameMode === 'FRANCHISE_MANAGER' &&
+      this.getTakenIgns(room, team.id, false).has(incoming.ign.toLowerCase())
+    ) {
+      throw new Error(`${incoming.ign} is already signed by another manager!`);
     }
 
     const swappedOut = team.roster[role];
@@ -4958,11 +5039,13 @@ export class RoomManager {
     }
 
     const usedIds = this.getUsedPlayerIds(room);
+    const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
     const ownIgns = new Set<string>([
       ...Object.values(team.roster)
         .filter((p): p is ProPlayer => Boolean(p))
         .map((p) => p.ign.toLowerCase()),
       ...team.bench.map((b) => b.ign.toLowerCase()),
+      ...(isFranchise ? this.getTakenIgns(room, team.id, false) : []),
     ]);
 
     const offer: ProPlayer[] = [];
@@ -6071,6 +6154,12 @@ export class RoomManager {
     );
     if (duplicateIgn) {
       throw new Error(`${player.ign} is already on your roster!`);
+    }
+    if (
+      room.settings.gameMode === 'FRANCHISE_MANAGER' &&
+      this.getTakenIgns(room, team.id, false).has(player.ign.toLowerCase())
+    ) {
+      throw new Error(`${player.ign} has already been signed by another manager!`);
     }
 
     this.applyDraftContract(team, player, role, contractYears);

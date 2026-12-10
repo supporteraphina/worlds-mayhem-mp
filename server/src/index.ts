@@ -7,7 +7,12 @@ import { Server, Socket } from 'socket.io';
 import { HomeLeague, Role, RoomState, TeamLogo } from '../../shared/types.js';
 import { RoomManager } from './roomManager.js';
 
-type AckFn = (res: { ok: boolean; room?: RoomState; error?: string }) => void;
+type AckFn = (res: {
+  ok: boolean;
+  room?: RoomState;
+  error?: string;
+  errorCode?: string;
+}) => void;
 
 const app = express();
 app.use(cors());
@@ -19,6 +24,8 @@ const io = new Server(httpServer, {
     origin: '*',
     methods: ['GET', 'POST'],
   },
+  pingInterval: 15000,
+  pingTimeout: 30000,
 });
 
 const roomManager = new RoomManager();
@@ -65,6 +72,7 @@ function handleAction(
 ): void {
   try {
     const room = fn();
+    roomManager.schedulePersist();
     if (playerId) {
       attachSocketToRoom(socket, code ?? room.code, playerId);
     }
@@ -72,7 +80,12 @@ function handleAction(
     ack?.({ ok: true, room });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected server error';
-    ack?.({ ok: false, error: message });
+    const isNotFound = /^Room ".*" not found\.$/i.test(message);
+    ack?.({
+      ok: false,
+      error: message,
+      ...(isNotFound ? { errorCode: 'ROOM_NOT_FOUND' } : {}),
+    });
   }
 }
 

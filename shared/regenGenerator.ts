@@ -1,5 +1,6 @@
 import { HomeLeague, ProPlayer, Region, Role, ROLES } from './types.js';
 import { getPlayerAnnualSalary } from './rating.js';
+import { assignPlayerTrait } from './realism.js';
 
 const REGIONAL_NAMES: Record<HomeLeague, { igns: string[]; countries: string[]; orgs: Array<{ name: string; short: string; color: string; accent: string }> }> = {
   LEC: {
@@ -159,6 +160,7 @@ export function generateRegionalRegen(params: {
     scoutGrade: getScoutGrade(potential),
     nationality: country,
     trainingFocus: 'MECHANICS',
+    trait: assignPlayerTrait({ ign, role: params.role, age, rating, isRegen: true }),
     benchTrait: 'PRODIGY',
     contractYearsLeft: 3,
     annualSalary: getPlayerAnnualSalary(rating),

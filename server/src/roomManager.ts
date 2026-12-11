@@ -30,11 +30,18 @@ import {
   RoomState,
   SplitState,
   TeamLogo,
+  TeamPlaystyle,
   TradeOffer,
   TrainingProgramId,
   WorldsGroup,
   WorldsState,
 } from '../../shared/types.js';
+import {
+  ALL_PLAYSTYLES,
+  TEAM_PLAYSTYLES,
+  assignPlayerTrait,
+  getDefaultPlaystyleForRegion,
+} from '../../shared/realism.js';
 import {
   generateRegionalRegen,
   generateRegionalRegenRoster,
@@ -208,6 +215,7 @@ function clonePlayer(p: ProPlayer): ProPlayer {
     careerMvps: p.careerMvps ?? 0,
     seasonGrowthApplied: p.seasonGrowthApplied ?? 0,
     annualSalary: p.annualSalary ?? getPlayerAnnualSalary(p.rating),
+    trait: p.trait ?? assignPlayerTrait(p),
   };
 }
 
@@ -1615,32 +1623,59 @@ export class RoomManager {
 
     const buildAcademyProspect = (): GmDilemma => {
       const role = ROLES[Math.floor(Math.random() * ROLES.length)];
-      const candidates = PLAYERS_BY_ROLE[role].filter(
-        (p) => !usedIds.has(p.id) && !teamIgns.has(p.ign.toLowerCase())
-      );
-      const base =
-        candidates.length > 0
-          ? candidates[Math.floor(Math.random() * candidates.length)]
-          : PLAYERS_BY_ROLE[role][
-              Math.floor(Math.random() * PLAYERS_BY_ROLE[role].length)
-            ];
-      const prospectRating = 81 + Math.floor(Math.random() * 4); // 81-84
-      const prospect: ProPlayer = {
-        ...clonePlayer(base),
-        id: `prospect-${uid('p')}`,
-        rating: prospectRating,
-        baseRating: prospectRating,
-        dynamicDelta: 0,
-        seasonsPlayed: 0,
-        isProspect: true,
-        accolade: 'Academy Wonderkid',
-      };
+      const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+      const teamBaseAvg = Math.round(team.rating.baseAvg || 60);
+      let prospect: ProPlayer;
+
+      if (isFranchise) {
+        const capOvr =
+          team.leagueTier === 2
+            ? Math.min(72, teamBaseAvg + 5)
+            : Math.min(88, teamBaseAvg + 5);
+        const minOvr = Math.max(50, Math.min(capOvr - 2, teamBaseAvg));
+        prospect = generateRegionalRegen({
+          region: room.settings.homeLeague,
+          role,
+          year: 2025 + room.seasonYear,
+          academyLevel: team.facilities?.academy ?? 1,
+          usedIgns: teamIgns,
+          minOvr,
+          maxOvr: capOvr,
+        });
+        prospect.age = randInt(17, 19);
+        prospect.potential = Math.max(prospect.rating + 12, randInt(90, 96));
+        prospect.scoutGrade = getScoutGrade(prospect.potential);
+        prospect.scouted = true;
+        prospect.isProspect = true;
+        prospect.accolade = `${room.settings.homeLeague} Academy Wonderkid`;
+      } else {
+        const candidates = PLAYERS_BY_ROLE[role].filter(
+          (p) => !usedIds.has(p.id) && !teamIgns.has(p.ign.toLowerCase())
+        );
+        const base =
+          candidates.length > 0
+            ? candidates[Math.floor(Math.random() * candidates.length)]
+            : PLAYERS_BY_ROLE[role][
+                Math.floor(Math.random() * PLAYERS_BY_ROLE[role].length)
+              ];
+        const prospectRating = 81 + Math.floor(Math.random() * 4); // 81-84
+        prospect = {
+          ...clonePlayer(base),
+          id: `prospect-${uid('p')}`,
+          rating: prospectRating,
+          baseRating: prospectRating,
+          dynamicDelta: 0,
+          seasonsPlayed: 0,
+          isProspect: true,
+          accolade: 'Academy Wonderkid',
+        };
+      }
 
       return {
         id: uid('dil'),
         type: 'ACADEMY_PROSPECT',
         title: `Academy Wonderkid: ${prospect.ign}`,
-        description: `Your scouts uncovered a generational ${prospect.role} prospect (${prospect.ign}, ${prospect.rating} OVR) who grows +2 to +3 OVR every Dynasty year!`,
+        description: `Your scouts uncovered a generational ${prospect.role} prospect (${prospect.ign}, ${prospect.rating} OVR${prospect.potential ? `, ${prospect.potential} POT` : ''}) who grows fast every Dynasty year!`,
         playerId: prospect.id,
         playerIgn: prospect.ign,
         prospectPlayer: prospect,
@@ -1657,9 +1692,48 @@ export class RoomManager {
       };
     };
 
+    const buildTier1Buyout = (): GmDilemma | null => {
+      if (team.leagueTier !== 2) return null;
+      const star = highestStarter;
+      if (!star || star.rating < 66) return null;
+      const t1Orgs = room.homeLeagueTeamIds
+        .map((id) => room.teams[id])
+        .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman));
+      const buyer =
+        t1Orgs.length > 0
+          ? t1Orgs[Math.floor(Math.random() * t1Orgs.length)]
+          : null;
+      const buyerName = buyer?.name ?? `a Tier 1 ${room.settings.homeLeague} org`;
+      const buyoutM =
+        Math.round(Math.min(9.5, Math.max(4.5, (star.rating - 56) * 0.45)) * 2) / 2;
+
+      return {
+        id: uid('dil'),
+        type: 'TIER1_BUYOUT',
+        title: `Tier 1 Buyout Offer: ${buyerName} Wants ${star.ign}`,
+        description: `${buyerName} (${room.settings.homeLeague}) is impressed by ${star.ign}'s breakout Academy split (${star.rating} OVR) and tabled an official $${buyoutM.toFixed(1)}M buyout offer.`,
+        playerId: star.id,
+        playerIgn: star.ign,
+        buyoutOfferM: buyoutM,
+        buyerTeamName: buyerName,
+        choiceA: {
+          label: `Accept $${buyoutM.toFixed(1)}M Buyout`,
+          detail: `Sell ${star.ign} to ${buyerName} for +$${buyoutM.toFixed(1)}M cash and promote an Academy replacement`,
+          cost: 0,
+        },
+        choiceB: {
+          label: 'Reject & Push for Promotion',
+          detail: `Keep ${star.ign} for your Promotion Gauntlet run (+0.2 Team Cohesion)`,
+          cost: 0,
+        },
+      };
+    };
+
     let dilemma: GmDilemma | null = null;
     const roll = Math.random();
-    if (canTradeRequest && roll < 0.55) {
+    if (team.leagueTier === 2 && highestStarter && highestStarter.rating >= 66 && roll < 0.5) {
+      dilemma = buildTier1Buyout();
+    } else if (canTradeRequest && roll < 0.55) {
       dilemma = buildTradeRequest();
     } else if (canEgoClash && roll < 0.45) {
       dilemma = buildEgoClash();
@@ -1670,6 +1744,9 @@ export class RoomManager {
         buildBootcamp,
         buildAcademyProspect,
       ];
+      if (team.leagueTier === 2 && highestStarter && highestStarter.rating >= 66) {
+        options.push(buildTier1Buyout);
+      }
       if (canTradeRequest) options.push(buildTradeRequest);
       if (canEgoClash) options.push(buildEgoClash);
       dilemma = options[Math.floor(Math.random() * options.length)]();
@@ -1711,6 +1788,7 @@ export class RoomManager {
       tag: deriveTeamTag(cleanTeamName),
       logo: { ...DEFAULT_HUMAN_LOGOS[0] },
       region: 'LEC',
+      playstyle: 'OBJECTIVE_CONTROL',
       isHuman: true,
       ownerPlayerId: playerId,
       ownerName: cleanPlayer,
@@ -2048,6 +2126,25 @@ export class RoomManager {
       }
     }
 
+    return room;
+  }
+
+  public setTeamPlaystyle(
+    code: string,
+    playerId: string,
+    playstyle: TeamPlaystyle
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const team = this.requireHumanTeam(room, playerId);
+    if (!ALL_PLAYSTYLES.includes(playstyle)) {
+      throw new Error('Invalid team playstyle.');
+    }
+    team.playstyle = playstyle;
+    const meta = TEAM_PLAYSTYLES[playstyle];
+    this.addSystemMessage(
+      room,
+      `${meta.emoji} ${team.name} shifted their gameplan to ${meta.label} (${meta.shortLabel}).`
+    );
     return room;
   }
 
@@ -2716,6 +2813,10 @@ export class RoomManager {
       tag: org.tag,
       logo: { ...org.logo },
       region: org.region,
+      playstyle: getDefaultPlaystyleForRegion(
+        org.region,
+        Math.floor(Math.random() * 100)
+      ),
       isHuman: false,
       roster,
       bench: [],
@@ -2898,6 +2999,10 @@ export class RoomManager {
           logo: { ...org.logo },
           region: org.region,
           leagueTier: 2,
+          playstyle: getDefaultPlaystyleForRegion(
+            org.region,
+            Math.floor(Math.random() * 100)
+          ),
           isHuman: false,
           roster,
           bench: [],
@@ -3093,26 +3198,58 @@ export class RoomManager {
       });
     }
 
-    // Fill remaining slots up to 5 from unused Free Agents in PLAYERS_BY_ROLE[role]
+    // Fill remaining slots up to 5 from tier-appropriate Free Agents
     if (options.length < 5) {
-      const usedIds = this.getUsedPlayerIds(room);
-      const freeAgents = shuffle(
-        PLAYERS_BY_ROLE[role].filter(
-          (p) =>
-            !usedIds.has(p.id) &&
-            !chosenIds.has(p.id) &&
-            !otherRoleIgns.has(p.ign.toLowerCase())
-        )
-      );
+      const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+      const teamBaseAvg = Math.round(humanTeam.rating.baseAvg || 60);
+      const capOvr =
+        humanTeam.leagueTier === 2
+          ? Math.min(72, teamBaseAvg + 5)
+          : Math.min(97, teamBaseAvg + 5);
 
-      for (const fa of freeAgents) {
-        if (options.length >= 5) break;
-        chosenIds.add(fa.id);
-        options.push({
-          player: fa,
-          sourceTeamId: null,
-          sourceTeamName: 'Free Agent',
-        });
+      if (isFranchise && humanTeam.leagueTier === 2) {
+        while (options.length < 5) {
+          const regen = generateRegionalRegen({
+            region: room.settings.homeLeague,
+            role,
+            year: 2025 + room.seasonYear,
+            academyLevel: humanTeam.facilities?.academy ?? 1,
+            usedIgns: otherRoleIgns,
+            minOvr: Math.max(50, Math.min(capOvr - 2, teamBaseAvg - 2)),
+            maxOvr: capOvr,
+          });
+          otherRoleIgns.add(regen.ign.toLowerCase());
+          options.push({
+            player: regen,
+            sourceTeamId: null,
+            sourceTeamName: `${room.settings.homeLeague} Academy FA`,
+          });
+        }
+      } else {
+        const usedIds = this.getUsedPlayerIds(room);
+        const faSource = isFranchise
+          ? getModernFranchisePlayers().filter(
+              (p) => p.role === role && p.rating <= capOvr
+            )
+          : PLAYERS_BY_ROLE[role];
+        const freeAgents = shuffle(
+          faSource.filter(
+            (p) =>
+              !usedIds.has(p.id) &&
+              !chosenIds.has(p.id) &&
+              !otherRoleIgns.has(p.ign.toLowerCase())
+          )
+        );
+
+        for (const fa of freeAgents) {
+          if (options.length >= 5) break;
+          chosenIds.add(fa.id);
+          options.push({
+            player: fa,
+            sourceTeamId: null,
+            sourceTeamName: 'Free Agent',
+          });
+        }
       }
     }
 
@@ -3320,28 +3457,115 @@ export class RoomManager {
 
     if (mode === 'WORLDS_SPIN') {
       const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
-      const otherHumanIgns = isFranchise
-        ? this.getTakenIgns(room, team.id, false)
-        : new Set<string>();
-      const sourceTeams = isFranchise
-        ? getModernFranchiseTeams(room.settings.homeLeague, room.seasonYear, true)
-        : HISTORICAL_TEAMS;
-      // Spin 5 distinct random HistoricalTeams (5 options instead of 3!)
-      const valid = shuffle(
-        sourceTeams.filter((ht) =>
-          ROLES.some((role) => {
-            const p = ht.players[role];
-            const otherIgns = ROLES.filter((r) => r !== role)
-              .map((r) => team.roster[r]?.ign.toLowerCase())
-              .filter(Boolean);
-            return (
-              p.id !== team.roster[role]?.id &&
-              !otherIgns.includes(p.ign.toLowerCase()) &&
-              (!isFranchise || !otherHumanIgns.has(p.ign.toLowerCase()))
-            );
-          })
-        )
-      ).slice(0, 5);
+      let valid: HistoricalTeam[] = [];
+
+      if (isFranchise) {
+        const teamBaseAvg = Math.round(team.rating.baseAvg || 60);
+        const maxOvr =
+          team.leagueTier === 2
+            ? Math.min(72, teamBaseAvg + 6)
+            : Math.min(96, teamBaseAvg + 6);
+        const minOvr = Math.max(50, Math.min(maxOvr - 3, teamBaseAvg - 2));
+        const usedIgns = new Set<string>([
+          ...this.getTakenIgns(room, team.id, false),
+          ...ROLES.map((r) => team.roster[r]?.ign.toLowerCase()).filter(
+            (x): x is string => Boolean(x)
+          ),
+        ]);
+
+        if (team.leagueTier === 2) {
+          // Academy teams ONLY spin 5 Regional Academy rosters (capped to team OVR + 6, zero Tier 1 superstars!)
+          for (let i = 0; i < 5; i++) {
+            const regenRoster = generateRegionalRegenRoster({
+              region: room.settings.homeLeague,
+              year: 2025 + room.seasonYear,
+              academyLevel: team.facilities?.academy ?? 1,
+              usedIgns,
+              minOvr,
+              maxOvr,
+            });
+            for (const r of ROLES) {
+              usedIgns.add(regenRoster.players[r].ign.toLowerCase());
+            }
+            valid.push(regenRoster);
+          }
+        } else {
+          // Tier 1 teams spin 5 peer/regional rosters with every player strictly capped to team OVR + 6 (no 97 Faker for a 78 OVR squad!)
+          const homeAiTeams = shuffle(
+            room.homeLeagueTeamIds
+              .map((id) => room.teams[id])
+              .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman))
+          ).slice(0, 5);
+          const modernPool = shuffle(
+            getModernFranchisePlayers().filter(
+              (p) => p.rating <= maxOvr && !usedIgns.has(p.ign.toLowerCase())
+            )
+          );
+
+          for (const ai of homeAiTeams) {
+            const rosterPlayers = {} as Record<Role, ProPlayer>;
+            for (const role of ROLES) {
+              const aiP = ai.roster[role];
+              if (aiP && aiP.rating <= maxOvr && !usedIgns.has(aiP.ign.toLowerCase())) {
+                rosterPlayers[role] = enrichFranchisePlayer(aiP, false);
+                usedIgns.add(aiP.ign.toLowerCase());
+              } else {
+                const peerIdx = modernPool.findIndex(
+                  (p) =>
+                    p.role === role &&
+                    p.rating >= minOvr &&
+                    p.rating <= maxOvr &&
+                    !usedIgns.has(p.ign.toLowerCase())
+                );
+                if (peerIdx !== -1) {
+                  const picked = modernPool.splice(peerIdx, 1)[0];
+                  rosterPlayers[role] = enrichFranchisePlayer(picked, false);
+                  usedIgns.add(picked.ign.toLowerCase());
+                } else {
+                  const regen = generateRegionalRegen({
+                    region: room.settings.homeLeague,
+                    role,
+                    year: 2025 + room.seasonYear,
+                    academyLevel: team.facilities?.academy ?? 2,
+                    usedIgns,
+                    minOvr,
+                    maxOvr,
+                  });
+                  rosterPlayers[role] = regen;
+                  usedIgns.add(regen.ign.toLowerCase());
+                }
+              }
+            }
+            valid.push({
+              id: `league-spin-${ai.id}`,
+              teamName: ai.name,
+              shortName: ai.tag,
+              year: 2025 + room.seasonYear,
+              region: ai.region,
+              primaryColor: ai.logo.primaryColor,
+              accentColor: ai.logo.accentColor,
+              worldsResult: `${ai.region} Contender`,
+              players: rosterPlayers,
+            });
+          }
+        }
+      } else {
+        // Hall of Fame mode: Spin 5 distinct random HistoricalTeams (5 options instead of 3!)
+        valid = shuffle(
+          HISTORICAL_TEAMS.filter((ht) =>
+            ROLES.some((role) => {
+              const p = ht.players[role];
+              const otherIgns = ROLES.filter((r) => r !== role)
+                .map((r) => team.roster[r]?.ign.toLowerCase())
+                .filter(Boolean);
+              return (
+                p.id !== team.roster[role]?.id &&
+                !otherIgns.includes(p.ign.toLowerCase())
+              );
+            })
+          )
+        ).slice(0, 5);
+      }
 
       team.preSummerTransfer = {
         status: 'SPIN_TEAMS',
@@ -5365,10 +5589,10 @@ export class RoomManager {
       if (!t) continue;
       t.leagueTier = 1;
       if (t.isHuman) {
-        this.awardBudget(t, 3.0);
+        this.awardBudget(t, 6.0);
         this.addSystemMessage(
           room,
-          `🚀 PROMOTION! ${t.name} earned promotion to Tier 1 ${room.settings.homeLeague} (+$3.0M promotion bonus)!`
+          `🚀 PROMOTION! ${t.name} earned promotion to Tier 1 ${room.settings.homeLeague} (+$6.0M Tier 1 Broadcast & Franchise Stipend)!`
         );
       }
       this.pushNews(
@@ -5383,9 +5607,13 @@ export class RoomManager {
       if (!t) continue;
       t.leagueTier = 2;
       if (t.isHuman) {
+        const clawback = Math.min(2.0, Math.max(0, t.budget - 3.0));
+        if (clawback > 0) {
+          this.awardBudget(t, -clawback);
+        }
         this.addSystemMessage(
           room,
-          `📉 RELEGATED: ${t.name} finished bottom 2 in ${room.settings.homeLeague} and dropped to ${split.academy.leagueName}.`
+          `📉 RELEGATED: ${t.name} finished bottom 2 in ${room.settings.homeLeague} and dropped to ${split.academy.leagueName}${clawback > 0 ? ` (-$${clawback.toFixed(1)}M sponsor clawback)` : ''}.`
         );
       }
       this.pushNews(
@@ -6412,7 +6640,64 @@ export class RoomManager {
     const offerIgns = new Set<string>();
     const offerIds = new Set<string>();
 
-    const benchSource = isFranchise ? getModernFranchisePlayers() : ALL_PLAYERS;
+    const teamBaseAvg = Math.round(team.rating.baseAvg || 60);
+    const maxOfferOvr = isFranchise
+      ? team.leagueTier === 2
+        ? Math.min(72, teamBaseAvg + 5)
+        : Math.min(95, teamBaseAvg + 5)
+      : 99;
+
+    if (isFranchise && team.leagueTier === 2) {
+      // Tier 2 Academy Bench Scouting: 3 Regional Academy Specialists capped at team OVR + 5 (no ON/Busio/Zika!)
+      const featuredRoles = room.activeMeta?.featuredRoles ?? [];
+      const rolesPick = shuffle(ROLES).slice(0, 3);
+      const specs: Array<{
+        role: Role;
+        trait: 'CLUTCH_SUB' | 'PRODIGY' | 'META_SPECIALIST';
+        years: 2 | 3;
+        fee: number;
+      }> = [
+        { role: rolesPick[0], trait: 'CLUTCH_SUB', years: 2, fee: 1.2 },
+        { role: rolesPick[1], trait: 'PRODIGY', years: 3, fee: 0.8 },
+        {
+          role: featuredRoles[0] ?? rolesPick[2],
+          trait: 'META_SPECIALIST',
+          years: 2,
+          fee: 1.0,
+        },
+      ];
+      const combinedUsed = new Set<string>([...ownIgns]);
+      for (const spec of specs) {
+        const regen = generateRegionalRegen({
+          region: room.settings.homeLeague,
+          role: spec.role,
+          year: 2025 + room.seasonYear,
+          academyLevel: team.facilities?.academy ?? 1,
+          usedIgns: combinedUsed,
+          minOvr: Math.max(48, Math.min(maxOfferOvr - 2, teamBaseAvg - 2)),
+          maxOvr: maxOfferOvr,
+        });
+        regen.benchTrait = spec.trait;
+        regen.contractYearsLeft = spec.years;
+        regen.annualSalary = spec.fee;
+        regen.scouted = true;
+        combinedUsed.add(regen.ign.toLowerCase());
+        offer.push(regen);
+      }
+
+      team.benchScoutOffer = offer;
+      team.benchScoutsThisStage = benchScoutsUsed + 1;
+      team.benchScoutUsedThisStage = team.benchScoutsThisStage >= 3;
+      this.addSystemMessage(
+        room,
+        `🔍 ${team.name} scouted 3 ${room.settings.homeLeague} Academy bench prospects (round ${team.benchScoutsThisStage}/3, max ${maxOfferOvr} OVR)!`
+      );
+      return room;
+    }
+
+    const benchSource = isFranchise
+      ? getModernFranchisePlayers().filter((p) => p.rating <= maxOfferOvr)
+      : ALL_PLAYERS;
     const pickUnused = (
       predicate: (p: ProPlayer) => boolean
     ): ProPlayer | null => {
@@ -6430,56 +6715,67 @@ export class RoomManager {
       return pool[0];
     };
 
-    // 1. 6th-Man Clutch Sub: 87-93 OVR
+    const makeFallbackRegen = (role: Role): ProPlayer =>
+      generateRegionalRegen({
+        region: room.settings.homeLeague,
+        role,
+        year: 2025 + room.seasonYear,
+        academyLevel: team.facilities?.academy ?? 2,
+        usedIgns: new Set<string>([...ownIgns, ...offerIgns]),
+        minOvr: Math.max(60, Math.min(maxOfferOvr - 2, teamBaseAvg - 2)),
+        maxOvr: maxOfferOvr,
+      });
+
+    // 1. 6th-Man Clutch Sub (capped at teamAvg + 5 in Franchise)
     const clutchPick =
-      pickUnused((p) => p.rating >= 87 && p.rating <= 93) ??
-      pickUnused((p) => p.rating >= 84) ??
-      pickUnused(() => true);
+      pickUnused((p) => p.rating >= Math.min(87, maxOfferOvr - 3) && p.rating <= maxOfferOvr) ??
+      pickUnused((p) => p.rating <= maxOfferOvr) ??
+      (isFranchise ? makeFallbackRegen(ROLES[Math.floor(Math.random() * ROLES.length)]) : null);
     if (clutchPick) {
       const cloned = clonePlayer(clutchPick);
       cloned.benchTrait = 'CLUTCH_SUB';
       cloned.contractYearsLeft = 2;
-      cloned.annualSalary = 2.5;
+      cloned.annualSalary = Math.min(2.5, getPlayerAnnualSalary(cloned.rating));
       offer.push(cloned);
       offerIds.add(cloned.id);
       offerIgns.add(cloned.ign.toLowerCase());
     }
 
-    // 2. Wonderkid Prodigy: 82-86 OVR
+    // 2. Wonderkid Prodigy (capped at teamAvg + 5 in Franchise)
     const prodigyPick =
-      pickUnused((p) => p.rating >= 82 && p.rating <= 86) ??
-      pickUnused((p) => p.rating >= 78 && p.rating <= 88) ??
-      pickUnused(() => true);
+      pickUnused((p) => p.rating >= Math.min(82, maxOfferOvr - 4) && p.rating <= Math.min(86, maxOfferOvr)) ??
+      pickUnused((p) => p.rating <= maxOfferOvr) ??
+      (isFranchise ? makeFallbackRegen(ROLES[Math.floor(Math.random() * ROLES.length)]) : null);
     if (prodigyPick) {
       const cloned = clonePlayer(prodigyPick);
       cloned.isProspect = true;
       cloned.benchTrait = 'PRODIGY';
       cloned.contractYearsLeft = 3;
-      cloned.annualSalary = 2.0;
+      cloned.annualSalary = Math.min(2.0, getPlayerAnnualSalary(cloned.rating));
       offer.push(cloned);
       offerIds.add(cloned.id);
       offerIgns.add(cloned.ign.toLowerCase());
     }
 
-    // 3. Meta Specialist: 85-90 OVR (prefer featuredRoles in activeMeta)
+    // 3. Meta Specialist (prefer featuredRoles in activeMeta, capped at teamAvg + 5 in Franchise)
     const featuredRoles = room.activeMeta?.featuredRoles ?? [];
     const metaPick =
       (featuredRoles.length > 0
         ? pickUnused(
             (p) =>
-              p.rating >= 85 &&
-              p.rating <= 90 &&
+              p.rating >= Math.min(85, maxOfferOvr - 4) &&
+              p.rating <= maxOfferOvr &&
               featuredRoles.includes(p.role)
           )
         : null) ??
-      pickUnused((p) => p.rating >= 85 && p.rating <= 90) ??
-      pickUnused((p) => p.rating >= 82) ??
-      pickUnused(() => true);
+      pickUnused((p) => p.rating >= Math.min(84, maxOfferOvr - 4) && p.rating <= maxOfferOvr) ??
+      pickUnused((p) => p.rating <= maxOfferOvr) ??
+      (isFranchise ? makeFallbackRegen(featuredRoles[0] ?? ROLES[Math.floor(Math.random() * ROLES.length)]) : null);
     if (metaPick) {
       const cloned = clonePlayer(metaPick);
       cloned.benchTrait = 'META_SPECIALIST';
       cloned.contractYearsLeft = 2;
-      cloned.annualSalary = 2.0;
+      cloned.annualSalary = Math.min(2.0, getPlayerAnnualSalary(cloned.rating));
       offer.push(cloned);
       offerIds.add(cloned.id);
       offerIgns.add(cloned.ign.toLowerCase());
@@ -6585,10 +6881,57 @@ export class RoomManager {
 
     if (isFranchise) {
       const allUsedIgns = new Set<string>([...humanIgns, ...usedCandidateIgns]);
+      const anyHumanTier1 = room.humanTeamIds.some(
+        (hid) => (room.teams[hid]?.leagueTier ?? 1) === 1
+      );
+      const maxHumanAvg = Math.round(
+        Math.max(
+          ...room.humanTeamIds.map((hid) => room.teams[hid]?.rating.baseAvg ?? 60),
+          55
+        )
+      );
+      const capOvr = anyHumanTier1
+        ? Math.min(97, maxHumanAvg + 5)
+        : Math.min(72, maxHumanAvg + 5);
+      const minOvr = Math.max(52, Math.min(capOvr - 2, maxHumanAvg - 1));
 
-      // Slot 1: Top Domestic Home-League Star (NO import slot required!)
+      if (!anyHumanTier1) {
+        // All human managers are in Tier 2 Academy -> ONLY Regional Academy Free Agents (no Viper/Labrov/Yagao!)
+        const labels = [
+          `${homeLeague} ERL Standout (No Import Slot)`,
+          `${homeLeague} Academy Prodigy (High Upside)`,
+          `${homeLeague} Regional Free Agent`,
+          `${homeLeague} Rising Carry Prospect`,
+        ];
+        for (let i = 0; i < 4; i++) {
+          const regen = generateRegionalRegen({
+            region: homeLeague,
+            role: chosenRoles[i],
+            year: 2025 + room.seasonYear,
+            academyLevel: i === 1 ? 3 : 2,
+            usedIgns: allUsedIgns,
+            minOvr,
+            maxOvr: capOvr,
+          });
+          if (i === 1) {
+            regen.age = randInt(17, 19);
+            regen.potential = Math.max(regen.rating + 15, randInt(91, 96));
+            regen.scoutGrade = getScoutGrade(regen.potential);
+          }
+          regen.scouted = true;
+          regen.accolade = labels[i];
+          candidates.push(regen);
+          allUsedIgns.add(regen.ign.toLowerCase());
+        }
+        return candidates;
+      }
+
+      // At least one human is in Tier 1 -> strictly cap every candidate at maxHumanAvg + 5 OVR!
+      const cappedAuctionSource = auctionSource.filter((p) => p.rating <= capOvr);
+
+      // Slot 1: Top Domestic Home-League Star (<= capOvr, NO import slot)
       const role1 = chosenRoles[0];
-      const domPool = auctionSource
+      const domPool = cappedAuctionSource
         .filter(
           (p) =>
             p.region === homeLeague &&
@@ -6604,40 +6947,55 @@ export class RoomManager {
         enriched.accolade = `${homeLeague} Domestic Star (No Import Slot)`;
         candidates.push(enriched);
         allUsedIgns.add(enriched.ign.toLowerCase());
+      } else {
+        const fallback = generateRegionalRegen({
+          region: homeLeague,
+          role: role1,
+          year: 2025 + room.seasonYear,
+          academyLevel: 2,
+          usedIgns: allUsedIgns,
+          minOvr,
+          maxOvr: capOvr,
+        });
+        fallback.scouted = true;
+        fallback.accolade = `${homeLeague} Domestic Free Agent`;
+        candidates.push(fallback);
+        allUsedIgns.add(fallback.ign.toLowerCase());
       }
 
-      // Slot 2: Generational Domestic Wonderkid (17-19y, 82-86 OVR, 95-99 POT, NO import slot!)
+      // Slot 2: Generational Domestic Wonderkid (capped at capOvr, NO import slot!)
       const role2 = chosenRoles[1];
+      const wkMax = Math.min(86, capOvr);
+      const wkMin = Math.max(58, Math.min(wkMax - 2, maxHumanAvg - 2));
       const wonderkid = generateRegionalRegen({
         region: homeLeague,
         role: role2,
         year: 2025 + room.seasonYear,
         academyLevel: 3,
         usedIgns: allUsedIgns,
-        minOvr: 82,
-        maxOvr: 86,
+        minOvr: wkMin,
+        maxOvr: wkMax,
       });
       wonderkid.age = randInt(17, 19);
-      wonderkid.potential = randInt(95, 99);
+      wonderkid.potential = Math.max(wonderkid.rating + 10, randInt(93, 98));
       wonderkid.scoutGrade = getScoutGrade(wonderkid.potential);
       wonderkid.scouted = true;
       wonderkid.accolade = `${homeLeague} Generational Prodigy (${wonderkid.potential} POT · Domestic)`;
       candidates.push(wonderkid);
       allUsedIgns.add(wonderkid.ign.toLowerCase());
 
-      // Slot 3: Naturalized Residency Veteran (Elite star who gained homeLeague residency -> NO import slot!)
+      // Slot 3: Naturalized Residency Veteran (<= capOvr, NO import slot!)
       const role3 = chosenRoles[2];
-      const resPool = auctionSource.filter(
+      const resPool = cappedAuctionSource.filter(
         (p) =>
           p.role === role3 &&
-          p.rating >= 86 &&
-          p.rating <= 95 &&
+          p.rating >= minOvr &&
           !humanPlayerIds.has(p.id) &&
           !allUsedIgns.has(p.ign.toLowerCase())
       );
-      const resFallback = auctionSource.filter(
+      const resFallback = cappedAuctionSource.filter(
         (p) =>
-          p.rating >= 86 &&
+          p.rating >= minOvr &&
           !humanPlayerIds.has(p.id) &&
           !allUsedIgns.has(p.ign.toLowerCase())
       );
@@ -6649,21 +7007,34 @@ export class RoomManager {
         naturalized.accolade = `${homeLeague} Resident (No Import Slot!)`;
         candidates.push(naturalized);
         allUsedIgns.add(naturalized.ign.toLowerCase());
+      } else {
+        const fallback = generateRegionalRegen({
+          region: homeLeague,
+          role: role3,
+          year: 2025 + room.seasonYear,
+          academyLevel: 2,
+          usedIgns: allUsedIgns,
+          minOvr,
+          maxOvr: capOvr,
+        });
+        fallback.scouted = true;
+        fallback.accolade = `${homeLeague} Resident Free Agent`;
+        candidates.push(fallback);
+        allUsedIgns.add(fallback.ign.toLowerCase());
       }
 
-      // Slot 4: Superstar International Import (90-97 OVR)
+      // Slot 4: International Import (<= capOvr — Viper/elite imports only appear once your team is Tier 1 & high enough OVR!)
       const role4 = chosenRoles[3];
-      const impPool = auctionSource.filter(
+      const impPool = cappedAuctionSource.filter(
         (p) =>
           p.role === role4 &&
-          p.rating >= 88 &&
-          p.rating <= 97 &&
+          p.rating >= minOvr &&
           !humanPlayerIds.has(p.id) &&
           !allUsedIgns.has(p.ign.toLowerCase())
       );
-      const impFallback = auctionSource.filter(
+      const impFallback = cappedAuctionSource.filter(
         (p) =>
-          p.rating >= 87 &&
+          p.rating >= minOvr &&
           !humanPlayerIds.has(p.id) &&
           !allUsedIgns.has(p.ign.toLowerCase())
       );
@@ -6673,6 +7044,19 @@ export class RoomManager {
         const enriched = enrichFranchisePlayer(chosen, true);
         candidates.push(enriched);
         allUsedIgns.add(enriched.ign.toLowerCase());
+      } else {
+        const fallback = generateRegionalRegen({
+          region: homeLeague,
+          role: role4,
+          year: 2025 + room.seasonYear,
+          academyLevel: 2,
+          usedIgns: allUsedIgns,
+          minOvr,
+          maxOvr: capOvr,
+        });
+        fallback.scouted = true;
+        candidates.push(fallback);
+        allUsedIgns.add(fallback.ign.toLowerCase());
       }
 
       return candidates;
@@ -6783,16 +7167,28 @@ export class RoomManager {
           }
         }
 
-        // Wealthy AI orgs also compete in auctions so stars/wonderkids can't be stolen for $0.5M
+        // Only AI orgs in the SAME league tier bid against you (Academy vs Academy, Tier 1 vs Tier 1!)
         const diffCfg = this.getDifficultyConfig(room);
-        const aiHomeOrgs = room.homeLeagueTeamIds
+        const anyHumanTier1 = room.humanTeamIds.some(
+          (hid) => (room.teams[hid]?.leagueTier ?? 1) === 1
+        );
+        const bidderLeagueIds =
+          !anyHumanTier1 &&
+          room.academyLeagueTeamIds &&
+          room.academyLeagueTeamIds.length > 0
+            ? room.academyLeagueTeamIds
+            : room.homeLeagueTeamIds;
+        const aiPeerOrgs = bidderLeagueIds
           .map((id) => room.teams[id])
           .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman));
-        if (aiHomeOrgs.length > 0) {
-          const bidderAi = aiHomeOrgs[Math.floor(Math.random() * aiHomeOrgs.length)];
-          const effVal = Math.max(cand.rating, (cand.potential ?? cand.rating) - 4);
-          const baseAiBid =
-            effVal >= 94
+        if (aiPeerOrgs.length > 0) {
+          const bidderAi = aiPeerOrgs[Math.floor(Math.random() * aiPeerOrgs.length)];
+          const effVal = anyHumanTier1
+            ? Math.max(cand.rating, (cand.potential ?? cand.rating) - 4)
+            : cand.rating;
+          const baseAiBid = !anyHumanTier1
+            ? 0.8 + Math.random() * 1.6 // Realistic Academy AI bids ($1.0M - $2.5M)
+            : effVal >= 94
               ? 6.5 + Math.random() * 3.5
               : effVal >= 90
                 ? 4.0 + Math.random() * 2.5
@@ -6800,7 +7196,7 @@ export class RoomManager {
                   ? 2.2 + Math.random() * 1.8
                   : 1.2 + Math.random() * 1.0;
           const aiBidM = Math.max(
-            1.0,
+            0.5,
             Math.round(baseAiBid * diffCfg.aiAuctionMult * 2) / 2
           );
           detailedBids.push({
@@ -7190,6 +7586,69 @@ export class RoomManager {
         }
         break;
       }
+
+      case 'TIER1_BUYOUT': {
+        const targetId = dilemma.playerId;
+        let starterRole: Role | null = null;
+        for (const r of ROLES) {
+          if (team.roster[r]?.id === targetId) {
+            starterRole = r;
+            break;
+          }
+        }
+        const buyoutM = dilemma.buyoutOfferM ?? 5.0;
+        const buyerName = dilemma.buyerTeamName ?? `Tier 1 ${room.settings.homeLeague}`;
+
+        if (choice === 'A') {
+          this.awardBudget(team, buyoutM);
+          let replacementIgn = 'Academy Call-Up';
+          if (starterRole) {
+            const benchIdx = team.bench.findIndex((p) => p.role === starterRole);
+            if (benchIdx !== -1) {
+              const promotedSub = team.bench.splice(benchIdx, 1)[0];
+              team.roster[starterRole] = promotedSub;
+              replacementIgn = `${promotedSub.ign} (${promotedSub.rating} OVR)`;
+            } else {
+              const allUsedIgns = new Set<string>();
+              for (const t of Object.values(room.teams)) {
+                for (const r of ROLES) {
+                  const pl = t.roster[r];
+                  if (pl) allUsedIgns.add(pl.ign.toLowerCase());
+                }
+                for (const b of t.bench) allUsedIgns.add(b.ign.toLowerCase());
+              }
+              const regen = generateRegionalRegen({
+                region: room.settings.homeLeague,
+                role: starterRole,
+                year: 2025 + room.seasonYear,
+                academyLevel: team.facilities?.academy ?? 1,
+                usedIgns: allUsedIgns,
+                minOvr: 54,
+                maxOvr: 62,
+              });
+              team.roster[starterRole] = regen;
+              replacementIgn = `${regen.ign} (${regen.rating} OVR)`;
+            }
+          }
+          this.pushNews(
+            room,
+            'TRANSFER',
+            `[TIER 1 BUYOUT] ${buyerName} bought out ${dilemma.playerIgn ?? 'Academy star'} from ${team.name} for $${buyoutM.toFixed(1)}M!`
+          );
+          outcomeText = `Accepted $${buyoutM.toFixed(1)}M buyout from ${buyerName}! ${replacementIgn} steps up into the starting lineup.`;
+        } else {
+          team.cohesionBonus = Math.min(
+            1.0,
+            Math.round(((team.cohesionBonus ?? 0) + 0.2) * 10) / 10
+          );
+          team.cohesionNotes = [
+            ...(team.cohesionNotes ?? []),
+            '🔒 Rejected Tier 1 Buyout (+0.2)',
+          ];
+          outcomeText = `Rejected ${buyerName}'s $${buyoutM.toFixed(1)}M buyout! ${dilemma.playerIgn ?? 'Star'} stays locked in for the Promotion Gauntlet (+0.2 Cohesion).`;
+        }
+        break;
+      }
     }
 
     team.activeDilemma = null;
@@ -7287,9 +7746,14 @@ export class RoomManager {
           } else {
             const dip = Math.random() < 0.5 ? -1 : -2;
             const actual = adjustPlayerRating(p, dip, true);
+            p.retiringSoon = true;
             if (actual < 0) {
               progressionNotes.push(
-                `⏳ ${p.ign} aged ${actual} OVR → ${p.rating} OVR.`
+                `⏳ ${p.ign} aged ${actual} OVR → ${p.rating} OVR (🕯️ Final Dance / Retirement Watch).`
+              );
+            } else {
+              progressionNotes.push(
+                `🕯️ ${p.ign} enters Retirement Watch (Final Dance season).`
               );
             }
           }
@@ -7414,27 +7878,65 @@ export class RoomManager {
       }
 
       const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
-      const topUpSource = isFranchise ? getModernFranchisePlayers() : ALL_PLAYERS;
-      const topUpPool = shuffle(
-        topUpSource.filter(
-          (p) =>
-            p.rating >= 85 &&
-            p.rating <= 95 &&
-            !usedIds.has(p.id) &&
-            !seenCandidateIds.has(p.id) &&
-            !seenCandidateIgns.has(p.ign.toLowerCase()) &&
-            !lockedHumanIgns.has(p.ign.toLowerCase())
+      const anyHumanTier1 = room.humanTeamIds.some(
+        (hid) => (room.teams[hid]?.leagueTier ?? 1) === 1
+      );
+      const maxHumanAvg = Math.round(
+        Math.max(
+          ...room.humanTeamIds.map((hid) => room.teams[hid]?.rating.baseAvg ?? 60),
+          55
         )
       );
-      for (const fa of topUpPool) {
-        if (candidates.length >= 4) break;
-        const cloned = isFranchise
-          ? enrichFranchisePlayer(fa, true)
-          : clonePlayer(fa);
-        candidates.push(cloned);
-        candidateOrigins[cloned.id] = 'Free Agent';
-        seenCandidateIds.add(cloned.id);
-        seenCandidateIgns.add(cloned.ign.toLowerCase());
+      const capOvr = isFranchise
+        ? anyHumanTier1
+          ? Math.min(96, maxHumanAvg + 5)
+          : Math.min(72, maxHumanAvg + 5)
+        : 95;
+
+      if (isFranchise && !anyHumanTier1) {
+        const rolesTopUp = shuffle(ROLES);
+        let idx = 0;
+        while (candidates.length < 4) {
+          const regen = generateRegionalRegen({
+            region: room.settings.homeLeague,
+            role: rolesTopUp[idx % rolesTopUp.length],
+            year: 2025 + room.seasonYear,
+            academyLevel: 2,
+            usedIgns: new Set<string>([...seenCandidateIgns, ...lockedHumanIgns]),
+            minOvr: Math.max(52, Math.min(capOvr - 2, maxHumanAvg - 1)),
+            maxOvr: capOvr,
+          });
+          regen.scouted = true;
+          candidates.push(regen);
+          candidateOrigins[regen.id] = `${room.settings.homeLeague} Academy FA`;
+          seenCandidateIds.add(regen.id);
+          seenCandidateIgns.add(regen.ign.toLowerCase());
+          idx++;
+        }
+      } else {
+        const topUpSource = isFranchise ? getModernFranchisePlayers() : ALL_PLAYERS;
+        const minTopUp = isFranchise ? Math.max(58, maxHumanAvg - 2) : 85;
+        const topUpPool = shuffle(
+          topUpSource.filter(
+            (p) =>
+              p.rating >= minTopUp &&
+              p.rating <= capOvr &&
+              !usedIds.has(p.id) &&
+              !seenCandidateIds.has(p.id) &&
+              !seenCandidateIgns.has(p.ign.toLowerCase()) &&
+              !lockedHumanIgns.has(p.ign.toLowerCase())
+          )
+        );
+        for (const fa of topUpPool) {
+          if (candidates.length >= 4) break;
+          const cloned = isFranchise
+            ? enrichFranchisePlayer(fa, true)
+            : clonePlayer(fa);
+          candidates.push(cloned);
+          candidateOrigins[cloned.id] = 'Free Agent';
+          seenCandidateIds.add(cloned.id);
+          seenCandidateIgns.add(cloned.ign.toLowerCase());
+        }
       }
     }
 
@@ -9003,13 +9505,23 @@ export class RoomManager {
       );
       const targets = [...youngEligible, ...vetEligible].slice(0, maxTargets);
 
+      const hasMentor = starters.some((s) => s.trait === 'MENTOR');
       for (const p of targets) {
-        const isYoung = (p.age ?? 22) <= 22 || p.isProspect || p.isRegen;
+        const isYoung =
+          (p.age ?? 22) <= (p.trait === 'LATE_BLOOMER' ? 25 : 22) ||
+          p.isProspect ||
+          p.isRegen;
         let gain = 1;
         if (isYoung && fac.training >= 3 && Math.random() < 0.35) {
           gain = 2;
         }
         if (isYoung && hasProspectCoach && Math.random() < 0.5) {
+          gain += 1;
+        }
+        if (p.trait === 'SCRIM_GOD' && Math.random() < 0.35) {
+          gain += 1;
+        }
+        if (hasMentor && (p.age ?? 22) <= 20 && Math.random() < 0.3) {
           gain += 1;
         }
         const actual = trainPlayer(p, gain);
@@ -9037,8 +9549,10 @@ export class RoomManager {
           ? 0.1
           : 0.25;
       let fatiguedIgn: string | null = null;
-      if (starters.length > 0 && Math.random() < fatigueChance) {
-        const unlucky = starters[Math.floor(Math.random() * starters.length)];
+      const fatiguableStarters = starters.filter((s) => s.trait !== 'IRONMAN');
+      if (fatiguableStarters.length > 0 && Math.random() < fatigueChance) {
+        const unlucky =
+          fatiguableStarters[Math.floor(Math.random() * fatiguableStarters.length)];
         unlucky.fatigued = true;
         fatiguedIgn = unlucky.ign;
       }

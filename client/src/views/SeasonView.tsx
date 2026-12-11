@@ -20,7 +20,9 @@ import {
   ROLES,
   RoomState,
   SplitState,
+  TeamPlaystyle,
 } from '@shared/types';
+import { ALL_PLAYSTYLES, TEAM_PLAYSTYLES } from '@shared/realism';
 import { TeamBadge } from '../components/TeamBadge';
 import { PlayerCard } from '../components/PlayerCard';
 import { RiftMinimap } from '../components/RiftMinimap';
@@ -1091,6 +1093,24 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                               🛡️
                             </span>
                           )}
+                          {team.playstyle && TEAM_PLAYSTYLES[team.playstyle] && (
+                            <span
+                              title={`Playstyle: ${TEAM_PLAYSTYLES[team.playstyle].label} — ${TEAM_PLAYSTYLES[team.playstyle].description}`}
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 800,
+                                color: TEAM_PLAYSTYLES[team.playstyle].color,
+                                background: `${TEAM_PLAYSTYLES[team.playstyle].color}1c`,
+                                border: `1px solid ${TEAM_PLAYSTYLES[team.playstyle].color}44`,
+                                padding: '1px 5px',
+                                borderRadius: 4,
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {TEAM_PLAYSTYLES[team.playstyle].emoji}{' '}
+                              {TEAM_PLAYSTYLES[team.playstyle].shortLabel}
+                            </span>
+                          )}
                           {showRegion && (
                             <span
                               style={{
@@ -1584,8 +1604,84 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             })}
           </div>
           <span style={{ fontSize: 11, color: '#94a3b8' }}>
-            Top 2 in {activeSplit.academy.leagueName} promote to {league} · Bottom 2 in {league}{' '}
-            relegate
+            #1 Summer Champion auto-promotes · #2–#4 fight in End-of-Season Promotion Gauntlet
+          </span>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* TACTICAL GAMEPLAN PREP BAR (Rock-Paper-Scissors Matchup Edge)     */}
+      {/* ================================================================= */}
+      {myTeam && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginBottom: 16,
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: 'rgba(8, 15, 28, 0.86)',
+            border: '1px solid rgba(10, 200, 185, 0.28)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 900,
+                letterSpacing: '0.1em',
+                color: '#c8aa6e',
+                marginRight: 4,
+              }}
+            >
+              GAMEPLAN:
+            </span>
+            {ALL_PLAYSTYLES.map((styleId: TeamPlaystyle) => {
+              const meta = TEAM_PLAYSTYLES[styleId];
+              const isSelected = (myTeam.playstyle ?? 'OBJECTIVE_CONTROL') === styleId;
+              return (
+                <button
+                  key={styleId}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void onAction('team:setPlaystyle', {
+                      code: room.code,
+                      playerId,
+                      playstyle: styleId,
+                    })
+                  }
+                  title={meta.description}
+                  style={{
+                    padding: '5px 11px',
+                    borderRadius: 8,
+                    border: isSelected
+                      ? `1.5px solid ${meta.color}`
+                      : '1px solid rgba(148, 163, 184, 0.22)',
+                    background: isSelected ? `${meta.color}24` : 'rgba(6, 12, 24, 0.58)',
+                    color: isSelected ? '#f8fafc' : '#94a3b8',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <span>{meta.emoji}</span>
+                  <span>{meta.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+          <span style={{ fontSize: 11, color: '#94a3b8' }}>
+            {(() => {
+              const cur = TEAM_PLAYSTYLES[myTeam.playstyle ?? 'OBJECTIVE_CONTROL'];
+              return `Counters ${TEAM_PLAYSTYLES[cur.beats].shortLabel} (+0.9 OVR) · Weak vs ${TEAM_PLAYSTYLES[cur.losesTo].shortLabel}`;
+            })()}
           </span>
         </div>
       )}

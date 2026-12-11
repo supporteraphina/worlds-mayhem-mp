@@ -52,6 +52,14 @@ function getDilemmaTheme(type: GmDilemmaType): DilemmaTheme {
         border: 'rgba(245, 223, 164, 0.58)',
         icon: <Sparkles size={14} color="#f5dfa4" />,
       };
+    case 'TIER1_BUYOUT':
+      return {
+        eyebrow: '💼 TIER 1 BUYOUT OFFER',
+        accent: '#5eead4',
+        bg: 'rgba(10, 200, 185, 0.18)',
+        border: 'rgba(94, 234, 212, 0.62)',
+        icon: <Coins size={14} color="#5eead4" />,
+      };
     case 'EGO_CLASH':
     default:
       return {

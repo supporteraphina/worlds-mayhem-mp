@@ -12,6 +12,7 @@ import {
   Role,
   RoomState,
   TeamLogo,
+  TeamPlaystyle,
   TrainingProgramId,
 } from '../../shared/types.js';
 import { RoomManager } from './roomManager.js';
@@ -194,6 +195,31 @@ io.on('connection', (socket) => {
             homeLeague: payload.homeLeague,
             rerollsPerPlayer: payload.rerollsPerPlayer,
           }),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'team:setPlaystyle',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        playstyle: TeamPlaystyle;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.setTeamPlaystyle(
+            payload.code,
+            payload.playerId,
+            payload.playstyle
+          ),
         ack
       );
     }

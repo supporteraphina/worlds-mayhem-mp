@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Award } from 'lucide-react';
 import type { ProPlayer } from '@shared/types';
 import { getPlayerPhotoUrl, getTeamLogoUrl } from '@shared/mediaMap';
+import { PLAYER_TRAITS } from '@shared/realism';
 import { RoleIcon } from './TeamBadge';
 
 export interface TierInfo {
@@ -283,6 +284,50 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
               title={`Potential ceiling: ${player.potential} OVR`}
             >
               POT {player.potential}
+            </span>
+          )}
+
+          {player.trait && PLAYER_TRAITS[player.trait] && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                color: PLAYER_TRAITS[player.trait].color,
+                background: PLAYER_TRAITS[player.trait].bg,
+                border: `1px solid ${PLAYER_TRAITS[player.trait].color}55`,
+                whiteSpace: 'nowrap',
+              }}
+              title={`${PLAYER_TRAITS[player.trait].label}: ${PLAYER_TRAITS[player.trait].description}`}
+            >
+              {PLAYER_TRAITS[player.trait].emoji} {PLAYER_TRAITS[player.trait].shortLabel}
+            </span>
+          )}
+
+          {player.retiringSoon && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: '1px 6px',
+                borderRadius: 999,
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                color: '#fde68a',
+                background: 'rgba(245, 158, 11, 0.18)',
+                border: '1px solid rgba(251, 191, 36, 0.5)',
+                whiteSpace: 'nowrap',
+              }}
+              title="Final Dance: This veteran is on Retirement Watch and may retire after this season."
+            >
+              🕯️ Final Dance
             </span>
           )}
 

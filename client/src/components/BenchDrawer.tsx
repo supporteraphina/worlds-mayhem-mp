@@ -46,7 +46,7 @@ function getBenchScoutTraitMeta(player: ProPlayer): {
   if (player.benchTrait === 'CLUTCH_SUB') {
     return {
       label: '6TH MAN +2.5',
-      detail: 'Veteran closer (87–93 OVR) · +2.5 OVR impact on sub-in',
+      detail: 'Clutch closer · +2.5 OVR impact on sub-in',
       color: '#f0d79a',
       bg: 'rgba(200, 170, 110, 0.16)',
       border: 'rgba(200, 170, 110, 0.45)',
@@ -56,7 +56,7 @@ function getBenchScoutTraitMeta(player: ProPlayer): {
   if (player.benchTrait === 'META_SPECIALIST') {
     return {
       label: 'META SPEC +3',
-      detail: 'Patch specialist (85–90 OVR) · +3 OVR when meta aligns',
+      detail: 'Patch specialist · +3 OVR when meta aligns',
       color: '#5eead4',
       bg: 'rgba(10, 200, 185, 0.16)',
       border: 'rgba(10, 200, 185, 0.48)',
@@ -65,7 +65,7 @@ function getBenchScoutTraitMeta(player: ProPlayer): {
   }
   return {
     label: 'PRODIGY',
-    detail: 'Academy talent (82–86 OVR) · +3 to +4 OVR annual growth',
+    detail: 'High-upside talent · fast annual OVR growth',
     color: '#34d399',
     bg: 'rgba(16, 185, 129, 0.16)',
     border: 'rgba(52, 211, 153, 0.45)',
@@ -892,8 +892,9 @@ export const BenchDrawer: React.FC<BenchDrawerProps> = ({
                           lineHeight: 1.5,
                         }}
                       >
-                        Scout 3 guaranteed high-upside candidates: a 6th-Man closer (87–93),
-                        an academy Prodigy (82–86), and a Meta Specialist (85–90).
+                        {room.settings.gameMode === 'FRANCHISE_MANAGER'
+                          ? 'Scout 3 tier-matched specialists (max +5 OVR above your team average): a 6th-Man closer, a Prodigy, and a Meta Specialist.'
+                          : 'Scout 3 guaranteed high-upside candidates: a 6th-Man closer (87–93), an academy Prodigy (82–86), and a Meta Specialist (85–90).'}
                       </div>
                       <button
                         type="button"

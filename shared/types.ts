@@ -377,6 +377,7 @@ export interface CompetitorTeam {
   facilities?: FacilityLevels; // Training, Academy, Analytics (Lv 1-3)
   trainingProgram?: TrainingProgramId | null;
   trainingUsedThisStage?: boolean;
+  trainingUsesThisStage?: number;
   benchScoutUsedThisStage?: boolean;
   academyScoutUsedThisStage?: boolean;
   aiSalesThisStage?: number;
@@ -491,9 +492,12 @@ export interface SplitState {
   schedule: MatchSeries[][]; // schedule[roundIdx] = 4 matches
   standings: LeagueStandingRow[];
   playoffs: {
-    semifinal1: MatchSeries | null;
-    semifinal2: MatchSeries | null;
-    finals: MatchSeries | null;
+    semifinal1: MatchSeries | null; // Upper Bracket SF 1 (#1 vs #4)
+    semifinal2: MatchSeries | null; // Upper Bracket SF 2 (#2 vs #3)
+    upperFinals?: MatchSeries | null; // Upper Bracket Finals (Winner USF1 vs Winner USF2)
+    lowerRound1?: MatchSeries | null; // Lower Bracket R1 Elimination (Loser USF1 vs Loser USF2)
+    lowerFinals?: MatchSeries | null; // Lower Bracket Finals Elimination (Loser UF vs Winner LR1)
+    finals: MatchSeries | null; // Grand Finals (Winner UF vs Winner LF)
     championId: string | null;
     runnerUpId: string | null;
     qualifiedIds: string[]; // Top 2 for MSI (Spring), Top 4 for Worlds (Summer)
@@ -547,7 +551,7 @@ export interface RoomSettings {
   gameMode: GameMode;
   homeLeague: HomeLeague;
   rerollsPerPlayer: number;
-  leagueSize: 8;
+  leagueSize: number;
 }
 
 export interface RoomState {

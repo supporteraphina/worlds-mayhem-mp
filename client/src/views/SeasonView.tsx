@@ -1626,28 +1626,107 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             </div>
           )}
 
-          {/* 4-Team Bo5 Bracket Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-              gap: 28,
-              alignItems: 'center',
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#c8aa6e', letterSpacing: '0.1em' }}>
-                SEMIFINALS (Bo5)
+          {/* Double-Elimination Winners & Losers Bracket (Bo5) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            {/* UPPER / WINNERS BRACKET */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#5eead4',
+                  letterSpacing: '0.12em',
+                }}
+              >
+                <span>WINNERS BRACKET (Bo5)</span>
+                <span style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', color: '#94a3b8', fontWeight: 500 }}>
+                  Losers drop to the Lower Bracket
+                </span>
               </div>
-              {renderBracketCard(activeSplit.playoffs.semifinal1, 'SEMIFINAL 1 (#1 vs #4)')}
-              {renderBracketCard(activeSplit.playoffs.semifinal2, 'SEMIFINAL 2 (#2 vs #3)')}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  gap: 20,
+                  alignItems: 'center',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {renderBracketCard(activeSplit.playoffs.semifinal1, 'UPPER SF 1 (#1 vs #4)')}
+                  {renderBracketCard(activeSplit.playoffs.semifinal2, 'UPPER SF 2 (#2 vs #3)')}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {renderBracketCard(activeSplit.playoffs.upperFinals ?? null, 'UPPER BRACKET FINALS')}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div
+                    style={{
+                      fontFamily: "'Cinzel', serif",
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: '#facc15',
+                      letterSpacing: '0.1em',
+                    }}
+                  >
+                    GRAND FINALS (Bo5)
+                  </div>
+                  {renderBracketCard(
+                    activeSplit.playoffs.finals,
+                    `${league} ${activeSplit.name} GRAND FINALS`,
+                    true
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, fontWeight: 700, color: '#facc15', letterSpacing: '0.1em' }}>
-                GRAND FINALS (Bo5)
+            {/* LOWER / LOSERS BRACKET */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
+                paddingTop: 16,
+                borderTop: '1px solid rgba(200, 170, 110, 0.2)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#f87171',
+                  letterSpacing: '0.12em',
+                }}
+              >
+                <span>LOSERS BRACKET — ELIMINATION (Bo5)</span>
+                <span style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', color: '#94a3b8', fontWeight: 500 }}>
+                  Win or go home · Winner advances to Grand Finals
+                </span>
               </div>
-              {renderBracketCard(activeSplit.playoffs.finals, `${league} ${activeSplit.name} GRAND FINALS`, true)}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  gap: 20,
+                  alignItems: 'center',
+                }}
+              >
+                {renderBracketCard(
+                  activeSplit.playoffs.lowerRound1 ?? null,
+                  'LOWER ROUND 1 (ELIMINATION)'
+                )}
+                {renderBracketCard(
+                  activeSplit.playoffs.lowerFinals ?? null,
+                  'LOWER BRACKET FINALS (ELIMINATION)'
+                )}
+              </div>
             </div>
           </div>
         </div>

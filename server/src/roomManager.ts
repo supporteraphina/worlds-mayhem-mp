@@ -120,6 +120,17 @@ function getModernFranchisePlayers(region?: Region): ProPlayer[] {
   return deduped;
 }
 
+function canonicalOrgKey(region: Region, shortName: string): string {
+  const s = shortName.toLowerCase();
+  if (s === 'mad' || s === 'mdk' || s === 'mkoi') return `${region}:mad-koi`;
+  if (s === 'dwg' || s === 'dk') return `${region}:dk`;
+  if (s === 'skt' || s === 't1') return `${region}:t1`;
+  if (s === 'ssg' || s === 'gen') return `${region}:gen`;
+  if (s === 'rox' || s === 'hle') return `${region}:hle`;
+  if (s === 'sn' || s === 'wbg') return `${region}:wbg`;
+  return `${region}:${s}`;
+}
+
 function getModernFranchiseTeams(
   homeLeague: HomeLeague,
   seasonYear: number,
@@ -134,8 +145,15 @@ function getModernFranchiseTeams(
   const result: HistoricalTeam[] = [];
 
   for (const ht of modern) {
-    const orgKey = `${ht.region}:${ht.shortName.toLowerCase()}`;
+    const orgKey = canonicalOrgKey(ht.region, ht.shortName);
     if (seenOrgs.has(orgKey)) continue;
+
+    // Skip stale older orgs if 2+ of their players already moved onto newer rosters
+    const overlapCount = ROLES.filter((r) =>
+      seenPlayerIgns.has(ht.players[r].ign.toLowerCase())
+    ).length;
+    if (overlapCount >= 2) continue;
+
     seenOrgs.add(orgKey);
 
     const players = {} as Record<Role, ProPlayer>;
@@ -4225,39 +4243,54 @@ export class RoomManager {
 
   private buildInternationalTeamsForMsi(room: RoomState): string[] {
     const homeLeague = room.settings.homeLeague;
+
+    // Clear previous season's international teams so every season rolls fresh qualifiers
+    for (const tid of Object.keys(room.teams)) {
+      if (!room.homeLeagueTeamIds.includes(tid) && !room.teams[tid]?.isHuman) {
+        delete room.teams[tid];
+      }
+    }
+
     const usedPlayerIds = this.getUsedPlayerIds(room);
 
-    // 6 international teams: strong LCK/LPL seeds + other major + PCS
+    // Shuffle regional org pools so MSI qualifiers vary each season
+    const lckPool = shuffle(REGIONAL_ORGS.LCK);
+    const lplPool = shuffle(REGIONAL_ORGS.LPL);
+    const lecPool = shuffle(REGIONAL_ORGS.LEC);
+    const lcsPool = shuffle(REGIONAL_ORGS.LCS);
+    const minorPool = shuffle(MINOR_REGION_ORGS);
+
+    // 6 international teams: strong LCK/LPL seeds + other major + minor region
     const plan: Array<{ org: LeagueOrgTemplate; targetOvr: number }> = [];
 
     if (homeLeague === 'LEC' || homeLeague === 'LCS') {
-      const otherWest: HomeLeague = homeLeague === 'LEC' ? 'LCS' : 'LEC';
+      const otherWestPool = homeLeague === 'LEC' ? lcsPool : lecPool;
       plan.push(
-        { org: REGIONAL_ORGS.LCK[0], targetOvr: 93 },
-        { org: REGIONAL_ORGS.LCK[1], targetOvr: 91 },
-        { org: REGIONAL_ORGS.LPL[0], targetOvr: 92 },
-        { org: REGIONAL_ORGS.LPL[1], targetOvr: 89 },
-        { org: REGIONAL_ORGS[otherWest][0], targetOvr: 86 },
-        { org: MINOR_REGION_ORGS[0], targetOvr: 82 } // PSG Talon (PCS)
+        { org: lckPool[0], targetOvr: 93 },
+        { org: lckPool[1], targetOvr: 91 },
+        { org: lplPool[0], targetOvr: 92 },
+        { org: lplPool[1], targetOvr: 89 },
+        { org: otherWestPool[0], targetOvr: 86 },
+        { org: minorPool[0], targetOvr: 82 }
       );
     } else if (homeLeague === 'LCK') {
       plan.push(
-        { org: REGIONAL_ORGS.LPL[0], targetOvr: 93 },
-        { org: REGIONAL_ORGS.LPL[1], targetOvr: 90 },
-        { org: REGIONAL_ORGS.LEC[0], targetOvr: 87 },
-        { org: REGIONAL_ORGS.LEC[1], targetOvr: 85 },
-        { org: REGIONAL_ORGS.LCS[0], targetOvr: 85 },
-        { org: MINOR_REGION_ORGS[0], targetOvr: 82 }
+        { org: lplPool[0], targetOvr: 93 },
+        { org: lplPool[1], targetOvr: 90 },
+        { org: lecPool[0], targetOvr: 87 },
+        { org: lecPool[1], targetOvr: 85 },
+        { org: lcsPool[0], targetOvr: 85 },
+        { org: minorPool[0], targetOvr: 82 }
       );
     } else {
       // LPL home league
       plan.push(
-        { org: REGIONAL_ORGS.LCK[0], targetOvr: 94 },
-        { org: REGIONAL_ORGS.LCK[1], targetOvr: 91 },
-        { org: REGIONAL_ORGS.LEC[0], targetOvr: 87 },
-        { org: REGIONAL_ORGS.LEC[1], targetOvr: 85 },
-        { org: REGIONAL_ORGS.LCS[0], targetOvr: 85 },
-        { org: MINOR_REGION_ORGS[0], targetOvr: 82 }
+        { org: lckPool[0], targetOvr: 94 },
+        { org: lckPool[1], targetOvr: 91 },
+        { org: lecPool[0], targetOvr: 87 },
+        { org: lecPool[1], targetOvr: 85 },
+        { org: lcsPool[0], targetOvr: 85 },
+        { org: minorPool[0], targetOvr: 82 }
       );
     }
 
@@ -4297,7 +4330,7 @@ export class RoomManager {
       ).length;
       const toAdd = Math.max(0, desiredRegionTotal - currentCount);
       let added = 0;
-      for (const org of orgs) {
+      for (const org of shuffle(orgs)) {
         if (added >= toAdd) break;
         if (existingNames.has(org.name.toLowerCase())) continue;
         const aiTeam = this.createAiTeam(
@@ -7131,8 +7164,8 @@ export class RoomManager {
       throw new Error('Cannot complete trades while a live match is playing.');
     }
     const team = this.requireHumanTeam(room, playerId);
-    if ((team.aiSalesThisStage ?? 0) >= 1) {
-      throw new Error('You can only complete 1 AI cash buyout per stage.');
+    if ((team.aiSalesThisStage ?? 0) >= 3) {
+      throw new Error('You can complete up to 3 AI transfers per stage.');
     }
     const resolvedTargetId = targetPlayerId || team.activeShopOffer?.playerId;
     if (!team.activeShopOffer || !resolvedTargetId || team.activeShopOffer.playerId !== resolvedTargetId) {
@@ -7183,8 +7216,8 @@ export class RoomManager {
       throw new Error('Cannot complete trades while a live match is playing.');
     }
     const team = this.requireHumanTeam(room, playerId);
-    if ((team.aiSalesThisStage ?? 0) >= 1) {
-      throw new Error('You can only complete 1 AI cash buyout per stage.');
+    if ((team.aiSalesThisStage ?? 0) >= 3) {
+      throw new Error('You can complete up to 3 AI transfers per stage.');
     }
     const resolvedTargetId = targetPlayerId || team.activeShopOffer?.playerId;
     if (
@@ -7234,6 +7267,7 @@ export class RoomManager {
     if (swap.cashBonusM > 0) {
       this.awardBudget(team, swap.cashBonusM);
     }
+    team.aiSalesThisStage = (team.aiSalesThisStage ?? 0) + 1;
 
     // Update AI team roster & rating
     const aiTeam = room.teams[swap.aiTeamId];

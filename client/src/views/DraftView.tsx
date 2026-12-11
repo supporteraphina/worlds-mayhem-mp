@@ -147,18 +147,25 @@ export const DraftView: React.FC<DraftViewProps> = ({
   }
 
   const scoutReportsLeft = myTeam.scoutReportsLeft ?? 0;
+  const minHumanRound = Math.min(...humanTeams.map((t) => t.draftRound));
+  const waitingForRoundSync = !isDone && !offer && myTeam.draftRound > minHumanRound;
+  const friendsBehindRound = humanTeams.filter(
+    (t) => t.id !== myTeam.id && t.draftRound <= minHumanRound
+  );
 
   const headerSubtitle = isDone
     ? 'ROSTER COMPLETE — WAITING FOR FRIENDS'
-    : !offer
-      ? isFranchise
-        ? `SPIN TO REVEAL CURRENT ${room.settings.homeLeague} PROS & ACADEMY PROSPECTS`
-        : 'SPIN TO REVEAL 3 HISTORICAL WORLDS TEAMS'
-      : !selectedHistoricalTeam
+    : waitingForRoundSync
+      ? `ROUND ${minHumanRound} LOCKED — WAITING FOR OTHER MANAGERS`
+      : !offer
         ? isFranchise
-          ? `SCOUT UPSIDE (${scoutReportsLeft} LEFT) OR SELECT A TEAM`
-          : 'SELECT A TEAM'
-        : 'CHOOSE YOUR PLAYER';
+          ? `SPIN TO REVEAL CURRENT ${room.settings.homeLeague} PROS & ACADEMY PROSPECTS`
+          : 'SPIN TO REVEAL 3 HISTORICAL WORLDS TEAMS'
+        : !selectedHistoricalTeam
+          ? isFranchise
+            ? `SCOUT UPSIDE (${scoutReportsLeft} LEFT) OR SELECT A TEAM`
+            : 'SELECT A TEAM'
+          : 'CHOOSE YOUR PLAYER';
 
   const handleSpin = async () => {
     setBrowseAllTeams(false);
@@ -499,8 +506,68 @@ export const DraftView: React.FC<DraftViewProps> = ({
             </div>
           )}
 
+          {/* CASE B0: WAITING FOR OTHER MANAGERS TO FINISH CURRENT ROUND */}
+          {waitingForRoundSync && (
+            <div
+              className="hex-card"
+              style={{
+                ...cardStyle,
+                padding: '46px 28px',
+                textAlign: 'center',
+                background:
+                  'radial-gradient(ellipse at center, rgba(10, 200, 185, 0.12) 0%, rgba(11, 20, 36, 0.96) 65%)',
+                borderColor: 'rgba(10, 200, 185, 0.45)',
+              }}
+            >
+              <div
+                style={{
+                  width: 64,
+                  height: 64,
+                  margin: '0 auto 16px',
+                  borderRadius: '50%',
+                  background: 'rgba(52, 211, 153, 0.14)',
+                  border: '2px solid rgba(52, 211, 153, 0.55)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#34d399',
+                }}
+              >
+                <CheckCircle2 size={32} />
+              </div>
+
+              <h2
+                style={{
+                  margin: '0 0 10px',
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 22,
+                  color: '#f0e6d2',
+                  letterSpacing: '0.07em',
+                }}
+              >
+                ROUND {minHumanRound} PICK LOCKED
+              </h2>
+              <p
+                style={{
+                  margin: '0 auto 20px',
+                  maxWidth: 460,
+                  fontSize: 14,
+                  color: '#94a3b8',
+                  lineHeight: 1.6,
+                }}
+              >
+                Synchronized draft is active so every manager drafts Round {myTeam.draftRound} at the
+                same time. Waiting for{' '}
+                <strong style={{ color: '#5eead4' }}>
+                  {friendsBehindRound.map((f) => f.name).join(', ')}
+                </strong>{' '}
+                to finish Round {minHumanRound}...
+              </p>
+            </div>
+          )}
+
           {/* CASE B: NEED TO SPIN */}
-          {!isDone && !offer && (
+          {!isDone && !offer && !waitingForRoundSync && (
             <div
               className="hex-card"
               style={{
@@ -539,11 +606,14 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   letterSpacing: '0.07em',
                 }}
               >
-                ROUND {myTeam.draftRound} WORLDS SPIN
+                {isFranchise
+                  ? `ROUND ${myTeam.draftRound} ${room.settings.homeLeague} DRAFT`
+                  : `ROUND ${myTeam.draftRound} WORLDS SPIN`}
               </h2>
               <p style={{ margin: '0 auto 28px', maxWidth: 440, fontSize: 14, color: '#94a3b8', lineHeight: 1.6 }}>
-                Draw 3 iconic World Championship rosters from 2013 to 2025. Choose 1 team, then
-                draft 1 player for an open role on your minimap.
+                {isFranchise
+                  ? `Reveal current ${room.settings.homeLeague} pro rosters and high-upside regional prospects. Use Scout Upside to inspect potential ceilings before drafting.`
+                  : 'Draw 3 iconic World Championship rosters from 2013 to 2025. Choose 1 team, then draft 1 player for an open role on your minimap.'}
               </p>
 
               <button

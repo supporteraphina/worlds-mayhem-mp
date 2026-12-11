@@ -1941,11 +1941,18 @@ export class RoomManager {
     return room;
   }
 
+  private getStageKey(room: RoomState): string {
+    return `${room.seasonYear}:${room.phase}`;
+  }
+
   private resetStageTraining(room: RoomState): void {
     for (const hid of room.humanTeamIds) {
       const t = room.teams[hid];
       if (t) {
         t.trainingUsedThisStage = false;
+        t.benchScoutUsedThisStage = false;
+        t.academyScoutUsedThisStage = false;
+        t.aiSalesThisStage = 0;
       }
     }
   }
@@ -2148,6 +2155,14 @@ export class RoomManager {
     const team = this.requireHumanTeam(room, playerId);
     if (team.draftRound > 5) {
       throw new Error('Your 5-man roster is already complete.');
+    }
+    const minHumanRound = Math.min(
+      ...room.humanTeamIds.map((hid) => room.teams[hid]?.draftRound ?? 1)
+    );
+    if (team.draftRound > minHumanRound) {
+      throw new Error(
+        `Waiting for other managers to finish Round ${minHumanRound} before Round ${team.draftRound} opens.`
+      );
     }
     if (team.currentDraftOffer !== null) {
       throw new Error('You already have an active draft offer.');
@@ -2384,6 +2399,8 @@ export class RoomManager {
           year: 2025 + franchiseOpts.seasonYear,
           academyLevel: 2,
           usedIgns: regenUsedIgns,
+          minOvr: Math.max(76, Math.round(targetOvr - 3)),
+          maxOvr: Math.min(91, Math.round(targetOvr + 1)),
         });
         roster[role] = regen;
         teamIgns.add(regen.ign.toLowerCase());
@@ -2523,6 +2540,26 @@ export class RoomManager {
       wonMsi: false,
     };
     this.recalcTeamRating(aiTeam);
+
+    // Calibrate AI home-league roster so top AI rivals stay competitive with human drafts
+    if (franchiseOpts && aiTeam.rating.totalOvr < targetOvr - 1.0) {
+      const capPerPlayer = Math.min(92, Math.round(targetOvr + 2));
+      for (let pass = 0; pass < 6 && aiTeam.rating.totalOvr < targetOvr - 0.8; pass++) {
+        let bumped = false;
+        for (const r of ROLES) {
+          const p = aiTeam.roster[r];
+          if (p && p.rating < capPerPlayer) {
+            p.rating += 1;
+            p.baseRating = p.rating;
+            p.potential = Math.max(p.potential ?? p.rating + 3, p.rating + 2);
+            bumped = true;
+          }
+        }
+        if (!bumped) break;
+        this.recalcTeamRating(aiTeam);
+      }
+    }
+
     return aiTeam;
   }
 
@@ -2547,13 +2584,28 @@ export class RoomManager {
     const fallbackOrgs = orgPool.filter((org) => !nonColliding.includes(org));
     const chosenOrgs = [...nonColliding, ...fallbackOrgs].slice(0, neededAi);
 
-    // Spread AI team strengths realistically between ~79 and ~91 OVR
-    const targetBands = shuffle([90, 88, 86, 85, 83, 81, 79]).slice(
-      0,
-      chosenOrgs.length
-    );
-
+    // Anchor AI team strength bands around average human OVR so Season 1 is competitive
+    const humanOvrs = room.humanTeamIds
+      .map((id) => room.teams[id]?.rating.totalOvr ?? 85)
+      .filter((n) => n > 0);
+    const avgHumanOvr =
+      humanOvrs.length > 0
+        ? humanOvrs.reduce((a, b) => a + b, 0) / humanOvrs.length
+        : 86;
     const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+    const rawBands = isFranchise
+      ? [
+          avgHumanOvr + 0.5,
+          avgHumanOvr - 0.3,
+          avgHumanOvr - 1.1,
+          avgHumanOvr - 2.0,
+          avgHumanOvr - 3.0,
+          avgHumanOvr - 4.2,
+          avgHumanOvr - 5.5,
+        ].map((v) => Math.max(78, Math.min(92, Math.round(v))))
+      : [90, 88, 86, 85, 83, 81, 79];
+    const targetBands = shuffle(rawBands).slice(0, chosenOrgs.length);
+
     const franchiseExcludedIgns = isFranchise
       ? this.getTakenIgns(room, undefined, false)
       : undefined;
@@ -5155,6 +5207,11 @@ export class RoomManager {
     if (team.bench.length >= 2) {
       throw new Error('Your bench is already full (2/2). Release a player first.');
     }
+    if (team.benchScoutUsedThisStage) {
+      throw new Error(
+        'You have already scouted bench free agents this stage. Next scouting trip unlocks in the next stage.'
+      );
+    }
 
     const usedIds = this.getUsedPlayerIds(room);
     const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
@@ -5248,6 +5305,7 @@ export class RoomManager {
     }
 
     team.benchScoutOffer = offer;
+    team.benchScoutUsedThisStage = true;
     return room;
   }
 
@@ -5263,6 +5321,11 @@ export class RoomManager {
     const team = this.requireHumanTeam(room, playerId);
     if (team.bench.length >= 2) {
       throw new Error('Your bench is already full (2/2). Release a player first.');
+    }
+    if (team.benchScoutUsedThisStage) {
+      throw new Error(
+        'You have already scouted bench free agents this stage. Next scouting trip unlocks in the next stage.'
+      );
     }
     if (!team.benchScoutOffer || team.benchScoutOffer.length === 0) {
       throw new Error('Scout bench free agents first.');
@@ -5286,6 +5349,9 @@ export class RoomManager {
     signed.isProspect = chosen.isProspect;
     signed.contractYearsLeft = chosen.contractYearsLeft ?? 2;
     signed.annualSalary = fee;
+    signed.acquiredStageKey = this.getStageKey(room);
+    signed.purchasePriceM = fee;
+    signed.scouted = true;
     team.bench.push(signed);
     team.benchScoutOffer = null;
 
@@ -5994,7 +6060,7 @@ export class RoomManager {
         progressionNotes,
         currentOffer: null,
         rerollsLeft: 2 + (hasCoachPerk(team.coach, 'EXTRA_REROLL') ? 1 : 0),
-        scoutReportsLeft: 4,
+        scoutReportsLeft: 4 + (hasCoachPerk(team.coach, 'EXTRA_REROLL') ? 2 : 0),
       };
     }
 
@@ -6469,8 +6535,11 @@ export class RoomManager {
 
     if (hasCoachPerk(team.coach, 'EXTRA_REROLL')) {
       team.rerollsLeft += 1;
+      team.scoutReportsLeft = (team.scoutReportsLeft ?? 0) + 2;
       if (team.offseason) {
         team.offseason.rerollsLeft += 1;
+        team.offseason.scoutReportsLeft =
+          (team.offseason.scoutReportsLeft ?? 0) + 2;
       }
     }
 
@@ -6952,14 +7021,37 @@ export class RoomManager {
     }
 
     const target = found.player;
+    if (target.acquiredStageKey === this.getStageKey(room)) {
+      throw new Error(
+        `${target.ign} was just signed this stage and cannot be traded until the next stage.`
+      );
+    }
     const marketValue =
       getPlayerAnnualSalary(target.rating) *
       ((target.contractYearsLeft ?? 1) >= 2 ? 1.15 : 0.85);
     const buyoutFactor = 0.65 + Math.random() * 0.2; // 65% - 85%
-    const cashBuyoutM = Math.max(
+    let cashBuyoutM = Math.max(
       0.8,
       Math.round(marketValue * buyoutFactor * 10) / 10
     );
+    // Prevent buy-and-flip arbitrage: undeveloped bench/academy signings sell below signing cost
+    if (
+      target.purchasePriceM !== undefined &&
+      (target.dynamicDelta ?? 0) <= 0
+    ) {
+      const flipCap = Math.max(
+        0.5,
+        Math.round(target.purchasePriceM * 0.75 * 10) / 10
+      );
+      cashBuyoutM = Math.min(cashBuyoutM, flipCap);
+    }
+    // Coach Kim perk: +$1.0M bonus when selling a player you developed (+2 OVR or more)
+    if (
+      hasCoachPerk(team.coach, 'WIN_BONUS') &&
+      (target.dynamicDelta ?? 0) >= 2
+    ) {
+      cashBuyoutM = Math.round((cashBuyoutM + 1.0) * 10) / 10;
+    }
 
     const ownOtherIgns = new Set<string>([
       ...Object.values(team.roster)
@@ -7039,6 +7131,9 @@ export class RoomManager {
       throw new Error('Cannot complete trades while a live match is playing.');
     }
     const team = this.requireHumanTeam(room, playerId);
+    if ((team.aiSalesThisStage ?? 0) >= 1) {
+      throw new Error('You can only complete 1 AI cash buyout per stage.');
+    }
     const resolvedTargetId = targetPlayerId || team.activeShopOffer?.playerId;
     if (!team.activeShopOffer || !resolvedTargetId || team.activeShopOffer.playerId !== resolvedTargetId) {
       throw new Error('No active buyout offer for this player. Shop them first.');
@@ -7061,6 +7156,7 @@ export class RoomManager {
     }
 
     this.awardBudget(team, cashBuyoutM);
+    team.aiSalesThisStage = (team.aiSalesThisStage ?? 0) + 1;
     team.activeShopOffer = null;
     this.recalcTeamRating(team);
     this.refreshPendingMatchesAndStandings(room);
@@ -7087,6 +7183,9 @@ export class RoomManager {
       throw new Error('Cannot complete trades while a live match is playing.');
     }
     const team = this.requireHumanTeam(room, playerId);
+    if ((team.aiSalesThisStage ?? 0) >= 1) {
+      throw new Error('You can only complete 1 AI cash buyout per stage.');
+    }
     const resolvedTargetId = targetPlayerId || team.activeShopOffer?.playerId;
     if (
       !team.activeShopOffer ||
@@ -7110,6 +7209,7 @@ export class RoomManager {
     incoming.annualSalary = getPlayerAnnualSalary(incoming.rating);
     incoming.wantsTrade = false;
     incoming.fatigued = false;
+    incoming.acquiredStageKey = this.getStageKey(room);
 
     if (found.location === 'BENCH') {
       team.bench[found.benchIdx] = incoming;
@@ -7497,6 +7597,9 @@ export class RoomManager {
     const logEntries: string[] = [];
 
     if (program === 'MECHANICS_GRIND') {
+      const hasProspectCoach = hasCoachPerk(team.coach, 'PROSPECT_DEV');
+      const hasUnderdogCoach = hasCoachPerk(team.coach, 'UNDERDOG_SPIRIT');
+      const hasNoFatigueCoach = hasCoachPerk(team.coach, 'META_ADAPTATION');
       const upgraded: string[] = [];
       for (const p of allPlayers) {
         const cap = Math.min(99, p.potential ?? 96);
@@ -7511,6 +7614,7 @@ export class RoomManager {
           } else {
             gain = 1;
           }
+          if (hasProspectCoach) gain += 1;
         } else {
           const chance = 0.4 + fac.training * 0.15;
           if (Math.random() < chance) {
@@ -7523,7 +7627,24 @@ export class RoomManager {
         }
       }
 
-      const fatigueChance = fac.analytics >= 2 ? 0.1 : 0.25;
+      if (hasUnderdogCoach) {
+        const bonusPool = starters.filter(
+          (p) => p.rating < Math.min(99, p.potential ?? 96)
+        );
+        if (bonusPool.length > 0) {
+          const chosen = bonusPool[Math.floor(Math.random() * bonusPool.length)];
+          const extra = trainPlayer(chosen, 1);
+          if (extra > 0) {
+            upgraded.push(`${chosen.ign} +1 cvMax (${chosen.rating})`);
+          }
+        }
+      }
+
+      const fatigueChance = hasNoFatigueCoach
+        ? 0
+        : fac.analytics >= 2
+          ? 0.1
+          : 0.25;
       let fatiguedIgn: string | null = null;
       if (starters.length > 0 && Math.random() < fatigueChance) {
         const unlucky = starters[Math.floor(Math.random() * starters.length)];
@@ -7538,13 +7659,14 @@ export class RoomManager {
       );
     } else if (program === 'MACRO_LAB') {
       const prevCohesion = team.cohesionBonus ?? 0;
+      const cohesionGain = hasCoachPerk(team.coach, 'SYNERGY_MASTER') ? 0.6 : 0.4;
       team.cohesionBonus = Math.min(
         1.5,
-        Math.round((prevCohesion + 0.4) * 10) / 10
+        Math.round((prevCohesion + cohesionGain) * 10) / 10
       );
       team.cohesionNotes = [
         ...(team.cohesionNotes ?? []),
-        '📊 Macro Lab Cohesion (+0.4)',
+        `📊 Macro Lab Cohesion (+${cohesionGain.toFixed(1)})`,
       ];
 
       const eligibleStarters = starters.filter(
@@ -7571,7 +7693,7 @@ export class RoomManager {
         }.`
       );
     } else if (program === 'KOREA_BOOTCAMP') {
-      const cost = 2.5;
+      const cost = hasCoachPerk(team.coach, 'GAME5_CLUTCH') ? 1.5 : 2.5;
       if (team.budget < cost - 0.001) {
         throw new Error(
           `Not enough budget for Korea/China Bootcamp ($${cost.toFixed(1)}M required, you have $${team.budget.toFixed(1)}M).`
@@ -7581,13 +7703,15 @@ export class RoomManager {
       team.formBonus = 0.6;
       team.formNotes = ['Korea/China Bootcamp (+0.6)'];
 
+      const hasProspectCoach = hasCoachPerk(team.coach, 'PROSPECT_DEV');
       const upgraded: string[] = [];
       for (const p of starters) {
         const cap = Math.min(99, p.potential ?? 96);
         if (p.rating >= cap) continue;
         const isYoungProdigy =
-          (p.age ?? 22) < 22 && (p.isRegen || p.isProspect);
-        const gain = isYoungProdigy && fac.training >= 2 ? 2 : 1;
+          (p.age ?? 22) <= 22 && (p.isRegen || p.isProspect);
+        let gain = isYoungProdigy && fac.training >= 2 ? 2 : 1;
+        if (hasProspectCoach && (p.age ?? 22) <= 22) gain += 1;
         const actual = trainPlayer(p, gain);
         if (actual > 0) {
           upgraded.push(`${p.ign} +${actual} (${p.rating})`);
@@ -7595,7 +7719,7 @@ export class RoomManager {
       }
 
       logEntries.push(
-        `✈️ Korea/China Bootcamp (-$2.5M): Form +0.6${
+        `✈️ Korea/China Bootcamp (-$${cost.toFixed(1)}M): Form +0.6${
           upgraded.length > 0 ? ` · ${upgraded.join(', ')}` : ''
         }.`
       );
@@ -7612,10 +7736,22 @@ export class RoomManager {
         lucky.freshSubBoost = true;
         boostedIgn = lucky.ign;
       }
+      let edgarNote = '';
+      if (hasCoachPerk(team.coach, 'COHESION_BOOST')) {
+        const lowest = [...starters]
+          .filter((p) => p.rating < Math.min(99, p.potential ?? 96))
+          .sort((a, b) => a.rating - b.rating)[0];
+        if (lowest) {
+          const actual = trainPlayer(lowest, 1);
+          if (actual > 0) {
+            edgarNote = ` · Edgar +1 OVR to ${lowest.ign} (${lowest.rating})`;
+          }
+        }
+      }
       logEntries.push(
         `🧘 Recovery Camp: Cleared fatigue/unrest (${clearedCount} player${
           clearedCount === 1 ? '' : 's'
-        })${boostedIgn ? ` · ⚡ ${boostedIgn} energized (+2 Fresh Boost)` : ''}.`
+        })${boostedIgn ? ` · ⚡ ${boostedIgn} energized (+2 Fresh Boost)` : ''}${edgarNote}.`
       );
     }
 
@@ -7693,7 +7829,10 @@ export class RoomManager {
       throw new Error('Already max level (Lv 3).');
     }
 
-    const cost = lv === 1 ? 4.0 : 7.0;
+    const baseCost = lv === 1 ? 4.0 : 7.0;
+    const cost = hasCoachPerk(team.coach, 'CONTRACT_NEGOTIATOR')
+      ? Math.round(baseCost * 0.8 * 10) / 10
+      : baseCost;
     if (team.budget < cost - 0.001) {
       throw new Error(
         `Not enough budget to upgrade ${facility} to Lv ${lv + 1} ($${cost.toFixed(1)}M required, you have $${team.budget.toFixed(1)}M).`
@@ -7733,6 +7872,11 @@ export class RoomManager {
     }
 
     const team = this.requireHumanTeam(room, playerId);
+    if (team.academyScoutUsedThisStage) {
+      throw new Error(
+        'You have already scouted Youth Academy prospects this stage. Next batch unlocks in the next stage.'
+      );
+    }
     const academyLevel = team.facilities?.academy ?? 1;
 
     const usedIgns = new Set<string>();
@@ -7760,6 +7904,7 @@ export class RoomManager {
     }
 
     team.academyScoutOffer = offer;
+    team.academyScoutUsedThisStage = true;
     return room;
   }
 
@@ -7782,7 +7927,7 @@ export class RoomManager {
       throw new Error('Chosen academy prospect is not in your current scout report.');
     }
 
-    const cost = 1.2;
+    const cost = hasCoachPerk(team.coach, 'PLAYOFF_PREP') ? 0.7 : 1.2;
     if (team.budget < cost - 0.001) {
       throw new Error(
         `Not enough budget to sign ${chosen.ign} ($${cost.toFixed(1)}M required, you have $${team.budget.toFixed(1)}M).`
@@ -7791,6 +7936,9 @@ export class RoomManager {
 
     this.awardBudget(team, -cost);
     const signed = clonePlayer(chosen);
+    signed.acquiredStageKey = this.getStageKey(room);
+    signed.purchasePriceM = cost;
+    signed.scouted = true;
     let replacedIgn: string | null = null;
     if (team.bench.length < 2) {
       team.bench.push(signed);

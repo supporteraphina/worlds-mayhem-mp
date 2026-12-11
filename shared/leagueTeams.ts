@@ -53,6 +53,9 @@ export const REGIONAL_ORGS: Record<HomeLeague, LeagueOrgTemplate[]> = {
 export const MINOR_REGION_ORGS: LeagueOrgTemplate[] = [
   { name: 'PSG Talon', tag: 'PSG', region: 'PCS', logo: { icon: 'raven', primaryColor: '#1e3a8a', accentColor: '#f43f5e' } },
   { name: 'CTBC Flying Oyster', tag: 'CFO', region: 'PCS', logo: { icon: 'trident', primaryColor: '#0f766e', accentColor: '#2dd4bf' } },
+  { name: 'Fukuoka SHG', tag: 'SHG', region: 'PCS', logo: { icon: 'phoenix', primaryColor: '#7c2d12', accentColor: '#fb923c' } },
   { name: 'GAM Esports', tag: 'GAM', region: 'VCS', logo: { icon: 'dragon', primaryColor: '#18181b', accentColor: '#facc15' } },
+  { name: 'Vikings Esports', tag: 'VKE', region: 'VCS', logo: { icon: 'titan', primaryColor: '#1e293b', accentColor: '#38bdf8' } },
   { name: 'paiN Gaming', tag: 'PNG', region: 'WILDCARD', logo: { icon: 'skull', primaryColor: '#7f1d1d', accentColor: '#e2e8f0' } },
+  { name: 'LOUD', tag: 'LLL', region: 'WILDCARD', logo: { icon: 'lightning', primaryColor: '#14532d', accentColor: '#4ade80' } },
 ];

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -19,7 +19,12 @@ import {
 } from 'lucide-react';
 import { GameMode, HOME_LEAGUES, HomeLeague, LogoIconId, RoomState, TeamLogo } from '@shared/types';
 import { LOGO_ICONS, LOGO_PALETTES } from '@shared/logos';
-import { getSavedPlayerName, savePlayerName } from '../socket';
+import {
+  getSavedPlayerName,
+  getSavedTeamIdentity,
+  savePlayerName,
+  saveTeamIdentity,
+} from '../socket';
 import { TeamBadge } from '../components/TeamBadge';
 
 interface LobbyViewProps {
@@ -117,10 +122,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onAction,
 }) => {
   // Landing screen state
-  const [playerName, setPlayerName] = useState<string>(() => getSavedPlayerName() || '');
-  const [initialTeamName, setInitialTeamName] = useState<string>('');
+  const [playerName, setPlayerName] = useState<string>(
+    () => getSavedPlayerName() || getSavedTeamIdentity()?.managerName || ''
+  );
+  const [initialTeamName, setInitialTeamName] = useState<string>(
+    () => getSavedTeamIdentity()?.teamName || ''
+  );
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const autoAppliedRoomsRef = useRef<Set<string>>(new Set());
 
   // Lobby customization state
   const myTeam = room
@@ -147,10 +157,49 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     }
   }, [initialRoomCode, joinCode]);
 
-  // Sync local customization inputs when entering a room or when team changes
+  // Sync local customization inputs when entering a room or when team changes,
+  // and auto-apply saved team identity (name, tag, crest, palette, custom logo URL) to new lobbies
   useEffect(() => {
     setTagTouched(false);
-    if (!myTeam) return;
+    if (!room || !myTeam) return;
+
+    const saved = getSavedTeamIdentity();
+    const shouldAutoApply =
+      room.phase === 'LOBBY' &&
+      saved &&
+      !autoAppliedRoomsRef.current.has(room.code);
+
+    if (shouldAutoApply) {
+      autoAppliedRoomsRef.current.add(room.code);
+      const nextName = saved.teamName?.trim() || myTeam.name;
+      const nextTag = saved.tag?.trim() || myTeam.tag;
+      const nextOwner = saved.managerName?.trim() || myTeam.ownerName || '';
+      const nextLogo: TeamLogo = saved.logo
+        ? {
+            icon: saved.logo.icon ?? myTeam.logo.icon,
+            primaryColor: saved.logo.primaryColor ?? myTeam.logo.primaryColor,
+            accentColor: saved.logo.accentColor ?? myTeam.logo.accentColor,
+            customUrl: saved.logo.customUrl?.trim() || undefined,
+          }
+        : myTeam.logo;
+
+      setTeamName(nextName);
+      setTeamTag(nextTag);
+      setManagerName(nextOwner);
+      setLogo(nextLogo);
+      setCustomUrl(nextLogo.customUrl ?? '');
+
+      void onAction('lobby:updateTeam', {
+        code: room.code,
+        playerId,
+        name: nextName || undefined,
+        tag: nextTag.length >= 2 ? nextTag : undefined,
+        ownerName: nextOwner || undefined,
+        logo: nextLogo,
+      });
+      return;
+    }
+
     setTeamName(myTeam.name);
     setTeamTag(myTeam.tag);
     setManagerName(myTeam.ownerName ?? '');
@@ -226,6 +275,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     const resolvedTag = cleanTag.length >= 2 ? cleanTag : deriveTeamTag(cleanName);
     const cleanOwner = managerName.trim();
     if (cleanOwner) savePlayerName(cleanOwner);
+    saveTeamIdentity({
+      teamName: cleanName || myTeam?.name,
+      tag: resolvedTag.length >= 2 ? resolvedTag : myTeam?.tag,
+      managerName: cleanOwner || myTeam?.ownerName,
+      logo: nextLogo,
+    });
     if (!tagTouched && resolvedTag && resolvedTag !== teamTag) {
       setTeamTag(resolvedTag);
     }

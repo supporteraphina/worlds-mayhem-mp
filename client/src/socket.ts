@@ -1,9 +1,37 @@
 import { io, Socket } from 'socket.io-client';
-import type { RoomState } from '@shared/types';
+import type { RoomState, TeamLogo } from '@shared/types';
 
 const PLAYER_ID_KEY = 'wm_player_id';
 const PLAYER_NAME_KEY = 'wm_player_name';
+const TEAM_IDENTITY_KEY = 'wm_team_identity';
 const ACTION_TIMEOUT_MS = 12000;
+
+export interface SavedTeamIdentity {
+  teamName?: string;
+  tag?: string;
+  managerName?: string;
+  logo?: TeamLogo;
+}
+
+export function getSavedTeamIdentity(): SavedTeamIdentity | null {
+  try {
+    const raw = window.localStorage.getItem(TEAM_IDENTITY_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedTeamIdentity;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTeamIdentity(identity: SavedTeamIdentity): void {
+  try {
+    window.localStorage.setItem(TEAM_IDENTITY_KEY, JSON.stringify(identity));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function generatePlayerId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

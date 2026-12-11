@@ -651,7 +651,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
           {!isDone && offer && !selectedHistoricalTeam && (
             <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                {offer.teams.map((hTeam) => {
+                {offer.teams.map((hTeam, teamIdx) => {
                   const availableCount = ROLES.filter((role) => {
                     const ign = hTeam.players[role].ign.toLowerCase();
                     return (
@@ -664,7 +664,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
                   return (
                     <div
                       key={hTeam.id}
-                      className="hex-card"
+                      className="hex-card hex-card-interactive anim-spin-reveal"
                       onClick={() => {
                         if (!busy && availableCount > 0) void handleSelectTeam(hTeam.id);
                       }}
@@ -674,7 +674,7 @@ export const DraftView: React.FC<DraftViewProps> = ({
                         padding: 18,
                         cursor: busy || availableCount === 0 ? 'not-allowed' : 'pointer',
                         borderColor: 'rgba(200, 170, 110, 0.45)',
-                        transition: 'transform 0.14s ease, border-color 0.14s ease',
+                        animationDelay: `${teamIdx * 75}ms`,
                         opacity: availableCount === 0 ? 0.55 : 1,
                       }}
                     >

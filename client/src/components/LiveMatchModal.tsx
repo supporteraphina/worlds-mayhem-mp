@@ -501,12 +501,18 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
 
             {/* Center VS + Animated Score */}
             <div className="wm-match-center">
-              <div className="wm-match-score" key={`${liveScoreA}-${liveScoreB}`}>
-                <span className="wm-match-score__num wm-match-score__num--a">
+              <div className="wm-match-score">
+                <span
+                  key={`a-${liveScoreA}`}
+                  className="wm-match-score__num wm-match-score__num--a wm-score-pop"
+                >
                   {liveScoreA}
                 </span>
                 <span className="wm-match-score__vs">VS</span>
-                <span className="wm-match-score__num wm-match-score__num--b">
+                <span
+                  key={`b-${liveScoreB}`}
+                  className="wm-match-score__num wm-match-score__num--b wm-score-pop"
+                >
                   {liveScoreB}
                 </span>
               </div>
@@ -666,6 +672,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                 <span
                   style={{
                     fontFamily: 'monospace',
+                    fontVariantNumeric: 'tabular-nums',
                     fontSize: 28,
                     fontWeight: 900,
                     color: smiteInZone ? '#facc15' : '#f8fafc',
@@ -677,6 +684,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
               </div>
 
               <div
+                className={smiteInZone ? 'wm-smite-zone-active' : undefined}
                 style={{
                   position: 'relative',
                   height: 36,
@@ -686,7 +694,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                     ? '2px solid #facc15'
                     : '1.5px solid rgba(148, 163, 184, 0.35)',
                   overflow: 'hidden',
-                  boxShadow: smiteInZone ? '0 0 28px rgba(250, 204, 21, 0.4)' : 'none',
                 }}
               >
                 {/* HP Fill */}
@@ -803,12 +810,15 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
               </div>
             ) : smiteCountdownSec > 0 ? (
               <div
+                key={`cd-${smiteCountdownSec}`}
+                className="wm-countdown-pop"
                 style={{
                   fontFamily: "'Cinzel', serif",
-                  fontSize: 44,
+                  fontSize: 46,
                   fontWeight: 900,
                   color: '#facc15',
-                  textShadow: '0 0 24px rgba(250, 204, 21, 0.5)',
+                  textShadow: '0 0 28px rgba(250, 204, 21, 0.6)',
+                  fontVariantNumeric: 'tabular-nums',
                 }}
               >
                 GET READY... {smiteCountdownSec}
@@ -842,6 +852,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSmitePress}
+                  className={smiteInZone ? 'wm-smite-zone-active' : undefined}
                   style={{
                     padding: '18px 54px',
                     borderRadius: 14,
@@ -858,8 +869,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                     boxShadow: smiteInZone
                       ? '0 0 36px rgba(250, 204, 21, 0.65)'
                       : '0 6px 20px rgba(0, 0, 0, 0.45)',
-                    transform: smiteInZone ? 'scale(1.04)' : 'scale(1)',
-                    transition: 'transform 0.08s ease',
+                    transform: smiteInZone ? 'scale(1.05)' : 'scale(1)',
                   }}
                 >
                   ⚡ SMITE! (D / F / SPACE)
@@ -1090,7 +1100,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                       return (
                         <div
                           key={`${displayedGame.gameNumber}-${idx}`}
-                          className={`wm-pbp-event ${
+                          className={`wm-pbp-event wm-event-row ${
                             isA ? 'wm-pbp-event--a' : 'wm-pbp-event--b'
                           }`}
                         >

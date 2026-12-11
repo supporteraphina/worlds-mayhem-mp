@@ -79,7 +79,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCK',
     cost: 3.0,
     perkId: 'WIN_BONUS',
-    perkLabel: '+$0.3M per match win · +$1.0M bonus selling developed players',
+    perkLabel: '+$0.15M per match win · +$1.0M bonus selling developed players',
     accentColor: '#facc15',
   },
   {
@@ -137,7 +137,7 @@ export const SPONSOR_TEMPLATES: Array<Omit<SponsorContract, 'status'>> = [
     tier: 'SAFE',
     name: 'Red Bull Esports',
     goalLabel: 'Complete the season (Guaranteed)',
-    payoutM: 3.0,
+    payoutM: 2.0,
     description: 'Safe guaranteed funding paid out right after Spring Split.',
   },
   {
@@ -145,16 +145,16 @@ export const SPONSOR_TEMPLATES: Array<Omit<SponsorContract, 'status'>> = [
     tier: 'CONTENDER',
     name: 'Mercedes-Benz Pro',
     goalLabel: 'Qualify for MSI or Worlds Knockouts',
-    payoutM: 6.0,
-    description: 'High-value contender deal. Pays $6.0M if you reach MSI or Worlds Top 8.',
+    payoutM: 3.5,
+    description: 'High-value contender deal. Pays $3.5M if you reach MSI or Worlds Top 8.',
   },
   {
     id: 'sponsor-dynasty',
     tier: 'DYNASTY',
     name: 'Mastercard Championship',
     goalLabel: 'Win Worlds Championship',
-    payoutM: 10.0,
-    description: 'All-or-nothing dynasty contract. Pays a massive $10.0M only if you lift the Summoner\'s Cup.',
+    payoutM: 6.0,
+    description: 'All-or-nothing dynasty contract. Pays $6.0M only if you lift the Summoner\'s Cup.',
   },
 ];
 

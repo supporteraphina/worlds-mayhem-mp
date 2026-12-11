@@ -3322,7 +3322,7 @@ export class RoomManager {
       const loserTeam = room.teams[loserId];
 
       if (winnerTeam?.isHuman && hasCoachPerk(winnerTeam.coach, 'WIN_BONUS')) {
-        this.awardBudget(winnerTeam, 0.3);
+        this.awardBudget(winnerTeam, 0.15);
       }
 
       // Breaking News for major upsets (underdog < 35% win probability wins)
@@ -3409,7 +3409,7 @@ export class RoomManager {
           if (completed.winnerId) {
             const winTeam = room.teams[completed.winnerId];
             if (winTeam?.isHuman) {
-              this.awardBudget(winTeam, 0.5);
+              this.awardBudget(winTeam, 0.15);
             }
           }
           if (r === 3 && sp.schedule[3].every((m) => m.status === 'COMPLETED')) {
@@ -3458,7 +3458,7 @@ export class RoomManager {
           if (completed.winnerId) {
             const winTeam = room.teams[completed.winnerId];
             if (winTeam?.isHuman) {
-              this.awardBudget(winTeam, 0.5);
+              this.awardBudget(winTeam, 0.15);
             }
           }
           if (r === 3 && su.schedule[3].every((m) => m.status === 'COMPLETED')) {
@@ -3629,18 +3629,18 @@ export class RoomManager {
           champTeam.dynastyTitles.summer += 1;
         }
         if (champTeam.isHuman) {
-          this.awardBudget(champTeam, 3.0);
+          this.awardBudget(champTeam, 2.0);
           this.addSystemMessage(
             room,
-            `💰 ${champTeam.name} earned +$3.0M for winning ${isSpring ? 'Spring' : 'Summer'} Playoffs!`
+            `💰 ${champTeam.name} earned +$2.0M for winning ${isSpring ? 'Spring' : 'Summer'} Playoffs!`
           );
         }
       }
       if (runnerTeam?.isHuman) {
-        this.awardBudget(runnerTeam, 1.5);
+        this.awardBudget(runnerTeam, 1.0);
         this.addSystemMessage(
           room,
-          `💰 ${runnerTeam.name} earned +$1.5M as ${isSpring ? 'Spring' : 'Summer'} Playoffs Runner-Up.`
+          `💰 ${runnerTeam.name} earned +$1.0M as ${isSpring ? 'Spring' : 'Summer'} Playoffs Runner-Up.`
         );
       }
       this.applyChampionshipDynamicRatings(room, champTeam, p.finals);
@@ -3987,10 +3987,10 @@ export class RoomManager {
         for (const qf of msi.quarterfinals) {
           const wt = qf.winnerId ? room.teams[qf.winnerId] : undefined;
           if (wt?.isHuman) {
-            this.awardBudget(wt, 2.0);
+            this.awardBudget(wt, 1.0);
             this.addSystemMessage(
               room,
-              `💰 ${wt.name} earned +$2.0M for reaching MSI Semifinals!`
+              `💰 ${wt.name} earned +$1.0M for reaching MSI Semifinals!`
             );
           }
         }
@@ -4042,10 +4042,10 @@ export class RoomManager {
         for (const sf of msi.semifinals) {
           const wt = sf.winnerId ? room.teams[sf.winnerId] : undefined;
           if (wt?.isHuman) {
-            this.awardBudget(wt, 3.0);
+            this.awardBudget(wt, 1.5);
             this.addSystemMessage(
               room,
-              `💰 ${wt.name} earned +$3.0M for reaching MSI Grand Finals!`
+              `💰 ${wt.name} earned +$1.5M for reaching MSI Grand Finals!`
             );
           }
         }
@@ -4082,10 +4082,10 @@ export class RoomManager {
         champTeam.wonMsi = true;
         this.recomputeCohesion(champTeam);
         if (champTeam.isHuman) {
-          this.awardBudget(champTeam, 5.0);
+          this.awardBudget(champTeam, 3.0);
           this.addSystemMessage(
             room,
-            `💰 ${champTeam.name} earned +$5.0M for winning MSI!`
+            `💰 ${champTeam.name} earned +$3.0M for winning MSI!`
           );
         }
       }
@@ -4161,10 +4161,10 @@ export class RoomManager {
         for (const qf of worlds.quarterfinals) {
           const wt = qf.winnerId ? room.teams[qf.winnerId] : undefined;
           if (wt?.isHuman) {
-            this.awardBudget(wt, 4.0);
+            this.awardBudget(wt, 2.0);
             this.addSystemMessage(
               room,
-              `💰 ${wt.name} earned +$4.0M for reaching Worlds Semifinals!`
+              `💰 ${wt.name} earned +$2.0M for reaching Worlds Semifinals!`
             );
           }
         }
@@ -4206,10 +4206,10 @@ export class RoomManager {
         for (const sf of worlds.semifinals) {
           const wt = sf.winnerId ? room.teams[sf.winnerId] : undefined;
           if (wt?.isHuman) {
-            this.awardBudget(wt, 6.0);
+            this.awardBudget(wt, 3.0);
             this.addSystemMessage(
               room,
-              `💰 ${wt.name} earned +$6.0M for reaching Worlds Grand Finals!`
+              `💰 ${wt.name} earned +$3.0M for reaching Worlds Grand Finals!`
             );
           }
         }
@@ -4246,10 +4246,10 @@ export class RoomManager {
       if (champTeam) {
         champTeam.dynastyTitles.worlds += 1;
         if (champTeam.isHuman) {
-          this.awardBudget(champTeam, 10.0);
+          this.awardBudget(champTeam, 5.0);
           this.addSystemMessage(
             room,
-            `💰 ${champTeam.name} earned +$10.0M for winning the World Championship!`
+            `💰 ${champTeam.name} earned +$5.0M for winning the World Championship!`
           );
           this.paySponsorIfEligible(
             room,
@@ -5758,7 +5758,104 @@ export class RoomManager {
     const usedCandidateIgns = new Set<string>();
 
     const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+    const homeLeague = room.settings.homeLeague;
     const auctionSource = isFranchise ? getModernFranchisePlayers() : ALL_PLAYERS;
+
+    if (isFranchise) {
+      const allUsedIgns = new Set<string>([...humanIgns, ...usedCandidateIgns]);
+
+      // Slot 1: Top Domestic Home-League Star (NO import slot required!)
+      const role1 = chosenRoles[0];
+      const domPool = auctionSource
+        .filter(
+          (p) =>
+            p.region === homeLeague &&
+            !humanPlayerIds.has(p.id) &&
+            !allUsedIgns.has(p.ign.toLowerCase())
+        )
+        .sort((a, b) => b.rating - a.rating);
+      const domRolePool = domPool.filter((p) => p.role === role1);
+      const domPickSource = domRolePool.length > 0 ? domRolePool : domPool;
+      if (domPickSource.length > 0) {
+        const chosen = domPickSource[Math.floor(Math.random() * Math.min(4, domPickSource.length))];
+        const enriched = enrichFranchisePlayer(chosen, true);
+        enriched.accolade = `${homeLeague} Domestic Star (No Import Slot)`;
+        candidates.push(enriched);
+        allUsedIgns.add(enriched.ign.toLowerCase());
+      }
+
+      // Slot 2: Generational Domestic Wonderkid (17-19y, 82-86 OVR, 95-99 POT, NO import slot!)
+      const role2 = chosenRoles[1];
+      const wonderkid = generateRegionalRegen({
+        region: homeLeague,
+        role: role2,
+        year: 2025 + room.seasonYear,
+        academyLevel: 3,
+        usedIgns: allUsedIgns,
+        minOvr: 82,
+        maxOvr: 86,
+      });
+      wonderkid.age = randInt(17, 19);
+      wonderkid.potential = randInt(95, 99);
+      wonderkid.scoutGrade = getScoutGrade(wonderkid.potential);
+      wonderkid.scouted = true;
+      wonderkid.accolade = `${homeLeague} Generational Prodigy (${wonderkid.potential} POT · Domestic)`;
+      candidates.push(wonderkid);
+      allUsedIgns.add(wonderkid.ign.toLowerCase());
+
+      // Slot 3: Naturalized Residency Veteran (Elite star who gained homeLeague residency -> NO import slot!)
+      const role3 = chosenRoles[2];
+      const resPool = auctionSource.filter(
+        (p) =>
+          p.role === role3 &&
+          p.rating >= 86 &&
+          p.rating <= 95 &&
+          !humanPlayerIds.has(p.id) &&
+          !allUsedIgns.has(p.ign.toLowerCase())
+      );
+      const resFallback = auctionSource.filter(
+        (p) =>
+          p.rating >= 86 &&
+          !humanPlayerIds.has(p.id) &&
+          !allUsedIgns.has(p.ign.toLowerCase())
+      );
+      const resSource = resPool.length > 0 ? resPool : resFallback;
+      if (resSource.length > 0) {
+        const chosen = resSource[Math.floor(Math.random() * resSource.length)];
+        const naturalized = enrichFranchisePlayer(chosen, true);
+        naturalized.region = homeLeague;
+        naturalized.accolade = `${homeLeague} Resident (No Import Slot!)`;
+        candidates.push(naturalized);
+        allUsedIgns.add(naturalized.ign.toLowerCase());
+      }
+
+      // Slot 4: Superstar International Import (90-97 OVR)
+      const role4 = chosenRoles[3];
+      const impPool = auctionSource.filter(
+        (p) =>
+          p.role === role4 &&
+          p.rating >= 88 &&
+          p.rating <= 97 &&
+          !humanPlayerIds.has(p.id) &&
+          !allUsedIgns.has(p.ign.toLowerCase())
+      );
+      const impFallback = auctionSource.filter(
+        (p) =>
+          p.rating >= 87 &&
+          !humanPlayerIds.has(p.id) &&
+          !allUsedIgns.has(p.ign.toLowerCase())
+      );
+      const impSource = impPool.length > 0 ? impPool : impFallback;
+      if (impSource.length > 0) {
+        const chosen = impSource[Math.floor(Math.random() * impSource.length)];
+        const enriched = enrichFranchisePlayer(chosen, true);
+        candidates.push(enriched);
+        allUsedIgns.add(enriched.ign.toLowerCase());
+      }
+
+      return candidates;
+    }
+
     for (const role of chosenRoles) {
       const starPool = auctionSource.filter(
         (p) =>
@@ -5778,9 +5875,7 @@ export class RoomManager {
       const pool = starPool.length > 0 ? starPool : fallbackPool;
       if (pool.length === 0) continue;
 
-      const pick = isFranchise
-        ? enrichFranchisePlayer(pool[Math.floor(Math.random() * pool.length)], true)
-        : clonePlayer(pool[Math.floor(Math.random() * pool.length)]);
+      const pick = clonePlayer(pool[Math.floor(Math.random() * pool.length)]);
       candidates.push(pick);
       usedCandidateIgns.add(pick.ign.toLowerCase());
     }
@@ -6856,6 +6951,21 @@ export class RoomManager {
       for (const bp of team.bench) {
         bp.seasonGrowthApplied = 0;
         bp.trainingGrowthThisSeason = 0;
+      }
+      // Annual payroll upkeep for human teams (30% of active roster salaries) to keep economy realistic
+      if (team.isHuman && room.seasonYear >= 2) {
+        const payroll = ROLES.reduce(
+          (sum, r) => sum + (team.roster[r]?.annualSalary ?? getPlayerAnnualSalary(team.roster[r]?.rating ?? 80)),
+          0
+        );
+        const upkeep = Math.min(team.budget, Math.round(payroll * 0.3 * 10) / 10);
+        if (upkeep > 0) {
+          this.awardBudget(team, -upkeep);
+          this.addSystemMessage(
+            room,
+            `💼 ${team.name} paid $${upkeep.toFixed(1)}M in Year ${room.seasonYear} roster payroll upkeep.`
+          );
+        }
       }
       this.resetDynamicTeamState(team);
       this.recomputeCohesion(team);

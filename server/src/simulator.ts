@@ -260,7 +260,9 @@ function computeMetaEdge(
   const baseAvg = team.rating.baseAvg || featuredAvg;
   const scale = hasCoachPerk(team.coach, 'META_ADAPTATION') ? 0.24 : 0.12;
   const raw = (featuredAvg - baseAvg) * scale;
-  return Math.max(-0.6, Math.min(0.6, raw));
+  // Extra tactical penalty if team's featured meta roles are weak (< 82 avg)
+  const mismatchPenalty = featuredAvg < 82 ? -0.4 : 0;
+  return Math.max(-0.9, Math.min(0.8, raw + mismatchPenalty));
 }
 
 function computePlayerMatchModifiers(
@@ -272,6 +274,9 @@ function computePlayerMatchModifiers(
   const featuredRoles = activeMeta?.featuredRoles ?? [];
   for (const p of getRosterList(team)) {
     if (p.fatigued) {
+      mod -= 0.4;
+    }
+    if (p.slumped) {
       mod -= 0.4;
     }
     if (p.freshSubBoost) {

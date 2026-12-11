@@ -5,6 +5,7 @@ import express from 'express';
 import cors from 'cors';
 import { Server, Socket } from 'socket.io';
 import {
+  DifficultyLevel,
   GameMode,
   HomeLeague,
   PlayerTrainingFocus,
@@ -176,6 +177,7 @@ io.on('connection', (socket) => {
         code: string;
         playerId: string;
         gameMode?: GameMode;
+        difficulty?: DifficultyLevel;
         homeLeague?: HomeLeague;
         rerollsPerPlayer?: number;
       },
@@ -188,6 +190,7 @@ io.on('connection', (socket) => {
         () =>
           roomManager.updateRoomSettings(payload.code, payload.playerId, {
             gameMode: payload.gameMode,
+            difficulty: payload.difficulty,
             homeLeague: payload.homeLeague,
             rerollsPerPlayer: payload.rerollsPerPlayer,
           }),

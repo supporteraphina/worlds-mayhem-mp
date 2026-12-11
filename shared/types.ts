@@ -17,6 +17,7 @@ export type HomeLeague = 'LEC' | 'LCK' | 'LPL' | 'LCS';
 export const HOME_LEAGUES: HomeLeague[] = ['LEC', 'LCK', 'LPL', 'LCS'];
 
 export type GameMode = 'HALL_OF_FAME' | 'FRANCHISE_MANAGER';
+export type DifficultyLevel = 'STANDARD' | 'PRO' | 'NIGHTMARE';
 
 export type TrainingProgramId =
   | 'MECHANICS_GRIND'
@@ -97,6 +98,7 @@ export interface ProPlayer {
   trainingGrowthThisSeason?: number; // caps Franchise training OVR gains per season
   benchTrait?: 'CLUTCH_SUB' | 'META_SPECIALIST' | 'PRODIGY' | 'FRESH_SUB';
   fatigued?: boolean; // -2 OVR temporary until rested on bench
+  slumped?: boolean; // -2 OVR form slump until rested or Recovery camp
   freshSubBoost?: boolean; // +2 OVR temporary when subbed in off bench
   isRegen?: boolean; // procedurally generated regional player
   age?: number; // 17..28
@@ -558,6 +560,7 @@ export interface H2HRecord {
 
 export interface RoomSettings {
   gameMode: GameMode;
+  difficulty?: DifficultyLevel;
   homeLeague: HomeLeague;
   rerollsPerPlayer: number;
   leagueSize: number;

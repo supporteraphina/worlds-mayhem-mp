@@ -492,6 +492,15 @@ io.on('connection', (socket) => {
     }
   );
 
+  const scheduleSmiteExpiry = (room: RoomState, matchId: string) => {
+    setTimeout(() => {
+      const updated = roomManager.forceResolveExpiredSmite(room.code, matchId);
+      if (updated) {
+        broadcastRoom(updated);
+      }
+    }, 9500);
+  };
+
   socket.on(
     'match:smite',
     (
@@ -502,6 +511,7 @@ io.on('connection', (socket) => {
         hpAtClick?: number;
         ms?: number;
         skip?: boolean;
+        ready?: boolean;
       },
       ack?: AckFn
     ) => {
@@ -509,8 +519,8 @@ io.on('connection', (socket) => {
         socket,
         payload?.code,
         payload?.playerId,
-        () =>
-          roomManager.submitSmiteAttempt(
+        () => {
+          const updated = roomManager.submitSmiteAttempt(
             payload.code,
             payload.playerId,
             payload.matchId,
@@ -518,8 +528,14 @@ io.on('connection', (socket) => {
               hpAtClick: payload.hpAtClick,
               ms: payload.ms,
               skip: payload.skip,
+              ready: payload.ready,
             }
-          ),
+          );
+          if (payload.ready) {
+            scheduleSmiteExpiry(updated, payload.matchId);
+          }
+          return updated;
+        },
         ack
       );
     }
@@ -540,13 +556,18 @@ io.on('connection', (socket) => {
         socket,
         payload?.code,
         payload?.playerId,
-        () =>
-          roomManager.playMatch(
+        () => {
+          const updated = roomManager.playMatch(
             payload.code,
             payload.playerId,
             payload.matchId,
             Boolean(payload.watchLive)
-          ),
+          );
+          if (payload.watchLive) {
+            scheduleSmiteExpiry(updated, payload.matchId);
+          }
+          return updated;
+        },
         ack
       );
     }

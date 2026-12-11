@@ -5279,13 +5279,20 @@ export class RoomManager {
       };
     };
 
+    const now = Date.now();
+    const isPvP = Boolean(teamA.isHuman && teamB.isHuman);
     return {
-      status: 'WAITING',
+      status: isPvP ? 'READY_CHECK' : 'WAITING',
       objective: Math.random() < 0.65 ? 'BARON' : 'ELDER',
       startHp,
       smiteThreshold,
       keyframes,
-      startedAt: Date.now() + 2600, // 2.6s 3-2-1 countdown
+      startedAt: isPvP ? now : now + 2600,
+      serverNow: now,
+      readySides: {
+        A: !teamA.isHuman,
+        B: !teamB.isHuman,
+      },
       smiteAttempts: {
         A: teamA.isHuman ? null : makeAiSmite(teamA),
         B: teamB.isHuman ? null : makeAiSmite(teamB),
@@ -5322,7 +5329,13 @@ export class RoomManager {
       }
     }
 
-    if (watchLive && existing && existing.status === 'LIVE' && existing.smiteDuel?.status === 'WAITING') {
+    if (
+      watchLive &&
+      existing &&
+      existing.status === 'LIVE' &&
+      existing.smiteDuel &&
+      existing.smiteDuel.status !== 'RESOLVED'
+    ) {
       room.activeMatchId = existing.id;
       return room;
     }
@@ -5337,11 +5350,61 @@ export class RoomManager {
     return room;
   }
 
+  private finalizeSmiteDuel(room: RoomState, match: MatchSeries): void {
+    const duel = match.smiteDuel;
+    if (!duel || duel.status === 'RESOLVED') return;
+    const teamA = room.teams[match.teamAId];
+    const teamB = room.teams[match.teamBId];
+    const attA = duel.smiteAttempts.A ?? { hpAtClick: 0, ms: 99999, early: false, missed: true };
+    const attB = duel.smiteAttempts.B ?? { hpAtClick: 0, ms: 99999, early: false, missed: true };
+    duel.smiteAttempts.A = attA;
+    duel.smiteAttempts.B = attB;
+
+    const cleanA = !attA.early && !attA.missed;
+    const cleanB = !attB.early && !attB.missed;
+    let winnerSide: 'A' | 'B' | null = null;
+    if (cleanA && !cleanB) {
+      winnerSide = 'A';
+    } else if (cleanB && !cleanA) {
+      winnerSide = 'B';
+    } else if (cleanA && cleanB) {
+      winnerSide = attA.ms <= attB.ms ? 'A' : 'B';
+    }
+
+    duel.status = 'RESOLVED';
+    duel.winnerSide = winnerSide;
+    const objLabel = duel.objective === 'ELDER' ? 'ELDER DRAGON' : 'BARON NASHOR';
+    if (winnerSide) {
+      const winTeam = winnerSide === 'A' ? teamA : teamB;
+      const winAtt = winnerSide === 'A' ? attA : attB;
+      duel.summaryText = `⚡ ${objLabel} SMITE SECURED! ${winTeam?.name ?? winnerSide} smited at ${winAtt.hpAtClick.toLocaleString()} HP (+3.0 OVR Clutch Edge!)`;
+      this.addSystemMessage(room, duel.summaryText);
+    } else {
+      duel.summaryText = `💥 50-50 ${objLabel} SCRAMBLE! Both junglers mistimed Smite — Bo5 plays out even!`;
+      this.addSystemMessage(room, duel.summaryText);
+    }
+
+    this.findAndApplyCompletedMatch(room, match.id);
+    room.activeMatchId = match.id;
+    room.activeMatchRevealStep = 0;
+  }
+
+  public forceResolveExpiredSmite(code: string, matchId: string): RoomState | null {
+    const room = this.rooms.get(code.trim().toUpperCase());
+    if (!room) return null;
+    const match = this.findMatchById(room, matchId);
+    if (!match || match.status === 'COMPLETED' || !match.smiteDuel || match.smiteDuel.status !== 'WAITING') {
+      return null;
+    }
+    this.finalizeSmiteDuel(room, match);
+    return room;
+  }
+
   public submitSmiteAttempt(
     code: string,
     playerId: string,
     matchId: string,
-    payload: { hpAtClick?: number; ms?: number; skip?: boolean }
+    payload: { hpAtClick?: number; ms?: number; skip?: boolean; ready?: boolean }
   ): RoomState {
     const room = this.requireRoom(code);
     const humanTeam = this.requireHumanTeam(room, playerId);
@@ -5354,8 +5417,6 @@ export class RoomManager {
     }
 
     const duel = match.smiteDuel;
-    const teamA = room.teams[match.teamAId];
-    const teamB = room.teams[match.teamBId];
 
     if (payload.skip) {
       duel.status = 'RESOLVED';
@@ -5377,6 +5438,24 @@ export class RoomManager {
       throw new Error('Only a participating manager can Smite in this duel.');
     }
 
+    if (payload.ready) {
+      if (duel.status === 'READY_CHECK') {
+        duel.readySides = duel.readySides ?? { A: false, B: false };
+        duel.readySides[side] = true;
+        if (duel.readySides.A && duel.readySides.B) {
+          const now = Date.now();
+          duel.status = 'WAITING';
+          duel.serverNow = now;
+          duel.startedAt = now + 2600;
+        }
+      }
+      return room;
+    }
+
+    if (duel.status !== 'WAITING') {
+      return room;
+    }
+
     if (!duel.smiteAttempts[side]) {
       const hpAtClick = Math.max(0, Math.round(Number(payload.hpAtClick ?? 0)));
       const ms = Math.max(0, Math.round(Number(payload.ms ?? 0)));
@@ -5390,36 +5469,11 @@ export class RoomManager {
 
     const attA = duel.smiteAttempts.A;
     const attB = duel.smiteAttempts.B;
-    const bothDone = Boolean(attA && attB);
+    const maxKfMs = duel.keyframes[duel.keyframes.length - 1]?.ms ?? 4500;
+    const expired = Date.now() > duel.startedAt + maxKfMs + 1500;
 
-    if (bothDone && attA && attB) {
-      const cleanA = !attA.early && !attA.missed;
-      const cleanB = !attB.early && !attB.missed;
-      let winnerSide: 'A' | 'B' | null = null;
-      if (cleanA && !cleanB) {
-        winnerSide = 'A';
-      } else if (cleanB && !cleanA) {
-        winnerSide = 'B';
-      } else if (cleanA && cleanB) {
-        winnerSide = attA.ms <= attB.ms ? 'A' : 'B';
-      }
-
-      duel.status = 'RESOLVED';
-      duel.winnerSide = winnerSide;
-      const objLabel = duel.objective === 'ELDER' ? 'ELDER DRAGON' : 'BARON NASHOR';
-      if (winnerSide) {
-        const winTeam = winnerSide === 'A' ? teamA : teamB;
-        const winAtt = winnerSide === 'A' ? attA : attB;
-        duel.summaryText = `⚡ ${objLabel} SMITE SECURED! ${winTeam?.name ?? winnerSide} smited at ${winAtt.hpAtClick.toLocaleString()} HP (+3.0 OVR Clutch Edge!)`;
-        this.addSystemMessage(room, duel.summaryText);
-      } else {
-        duel.summaryText = `💥 50-50 ${objLabel} SCRAMBLE! Both junglers mistimed Smite — Bo5 plays out even!`;
-        this.addSystemMessage(room, duel.summaryText);
-      }
-
-      this.findAndApplyCompletedMatch(room, matchId);
-      room.activeMatchId = matchId;
-      room.activeMatchRevealStep = 0;
+    if ((attA && attB) || expired) {
+      this.finalizeSmiteDuel(room, match);
     }
 
     return room;

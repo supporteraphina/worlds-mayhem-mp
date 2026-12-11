@@ -27,6 +27,9 @@ export interface LiveMatchModalProps {
   teamA: CompetitorTeam;
   teamB: CompetitorTeam;
   viewerTeamId?: string | null;
+  roomCode?: string;
+  playerId?: string;
+  onAction?: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -124,10 +127,127 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
   teamA,
   teamB,
   viewerTeamId = null,
+  roomCode,
+  playerId,
+  onAction,
   onClose,
 }) => {
   const games = match.games ?? [];
   const totalGames = games.length;
+  const smiteDuel = match.smiteDuel ?? null;
+  const isSmiteWaiting = Boolean(smiteDuel && smiteDuel.status === 'WAITING');
+
+  // Baron / Elder 50-50 Smite Fight live animation state
+  const [smiteNow, setSmiteNow] = useState(() => Date.now());
+  const [localSmiteClick, setLocalSmiteClick] = useState<{
+    hp: number;
+    early: boolean;
+    missed: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    setLocalSmiteClick(null);
+  }, [match.id, smiteDuel?.startedAt]);
+
+  const mySmiteSide: 'A' | 'B' | null =
+    viewerTeamId === teamA.id ? 'A' : viewerTeamId === teamB.id ? 'B' : null;
+  const alreadySmited =
+    Boolean(localSmiteClick) ||
+    Boolean(mySmiteSide && smiteDuel?.smiteAttempts?.[mySmiteSide]);
+
+  const evalSmiteHp = (ms: number): number => {
+    if (!smiteDuel) return 0;
+    if (ms <= 0) return smiteDuel.startHp;
+    const kf = smiteDuel.keyframes;
+    for (let i = 1; i < kf.length; i++) {
+      const prev = kf[i - 1];
+      const curr = kf[i];
+      if (ms <= curr.ms) {
+        const frac = (ms - prev.ms) / Math.max(1, curr.ms - prev.ms);
+        return Math.round(prev.hp - (prev.hp - curr.hp) * frac);
+      }
+    }
+    return 0;
+  };
+
+  const smiteElapsedMs = smiteDuel ? smiteNow - smiteDuel.startedAt : 0;
+  const smiteCountdownSec =
+    smiteDuel && smiteElapsedMs < 0 ? Math.ceil(-smiteElapsedMs / 1000) : 0;
+  const smiteCurrentHp = smiteDuel ? evalSmiteHp(smiteElapsedMs) : 0;
+  const smiteInZone =
+    Boolean(smiteDuel) &&
+    smiteElapsedMs >= 0 &&
+    smiteCurrentHp > 0 &&
+    smiteCurrentHp <= (smiteDuel?.smiteThreshold ?? 1200);
+
+  const handleSmitePress = () => {
+    if (!isSmiteWaiting || !smiteDuel || !mySmiteSide || alreadySmited) return;
+    if (smiteElapsedMs < 0) return; // Still in 3-2-1 countdown
+    const elapsed = Math.max(0, Date.now() - smiteDuel.startedAt);
+    const hp = evalSmiteHp(elapsed);
+    const early = hp > smiteDuel.smiteThreshold;
+    const missed = hp <= 0;
+    setLocalSmiteClick({ hp, early, missed });
+    if (onAction && roomCode && playerId) {
+      void onAction('match:smite', {
+        code: roomCode,
+        playerId,
+        matchId: match.id,
+        hpAtClick: hp,
+        ms: elapsed,
+      });
+    }
+  };
+
+  const handleSmiteSkip = () => {
+    if (!isSmiteWaiting || !onAction || !roomCode || !playerId) return;
+    void onAction('match:smite', {
+      code: roomCode,
+      playerId,
+      matchId: match.id,
+      skip: true,
+    });
+  };
+
+  // 60fps loop during active Smite Duel + auto-submit miss if HP reaches 0
+  useEffect(() => {
+    if (!isSmiteWaiting || !smiteDuel) return;
+    let rafId = 0;
+    const tick = () => {
+      const now = Date.now();
+      setSmiteNow(now);
+      const elapsed = now - smiteDuel.startedAt;
+      if (elapsed >= 0 && evalSmiteHp(elapsed) <= 0) {
+        if (mySmiteSide && !alreadySmited && onAction && roomCode && playerId) {
+          setLocalSmiteClick({ hp: 0, early: false, missed: true });
+          void onAction('match:smite', {
+            code: roomCode,
+            playerId,
+            matchId: match.id,
+            hpAtClick: 0,
+            ms: elapsed,
+          });
+        }
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isSmiteWaiting, smiteDuel, mySmiteSide, alreadySmited, match.id, roomCode, playerId]);
+
+  // Keyboard hotkey (D / F / Space) for instant LoL Smite reflex!
+  useEffect(() => {
+    if (!isSmiteWaiting || !mySmiteSide || alreadySmited) return;
+    const onSmiteKey = (e: KeyboardEvent) => {
+      if (e.key === 'd' || e.key === 'D' || e.key === 'f' || e.key === 'F' || e.code === 'Space') {
+        e.preventDefault();
+        handleSmitePress();
+      }
+    };
+    window.addEventListener('keydown', onSmiteKey);
+    return () => window.removeEventListener('keydown', onSmiteKey);
+  }, [isSmiteWaiting, mySmiteSide, alreadySmited, smiteElapsedMs]);
 
   // Playback cursors:
   // activeGameIdx: which game is currently animating (0 .. totalGames - 1)
@@ -419,6 +539,23 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                 style={{ width: `${Math.max(4, Math.min(96, probB))}%` }}
               />
             </div>
+            {match.smiteDuel?.status === 'RESOLVED' && match.smiteDuel.summaryText && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  background: 'rgba(250, 204, 21, 0.14)',
+                  border: '1px solid rgba(250, 204, 21, 0.5)',
+                  color: '#fef08a',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  textAlign: 'center',
+                }}
+              >
+                {match.smiteDuel.summaryText}
+              </div>
+            )}
             {match.tacticalNote && (
               <div
                 style={{
@@ -439,7 +576,221 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
           </div>
         </div>
 
-        {/* Two-column Match Body */}
+        {/* BARON / ELDER 50-50 SMITE FIGHT OVERLAY (Active before close/PvP Bo5s) */}
+        {isSmiteWaiting && smiteDuel ? (
+          <div
+            style={{
+              padding: '32px 26px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 20,
+              background:
+                'radial-gradient(ellipse at top, rgba(168, 85, 247, 0.2) 0%, rgba(7, 13, 25, 0.98) 70%)',
+            }}
+          >
+            <div style={{ textAlign: 'center' }}>
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 900,
+                  letterSpacing: '0.18em',
+                  color: smiteDuel.objective === 'ELDER' ? '#38bdf8' : '#c084fc',
+                  marginBottom: 6,
+                }}
+              >
+                ⚡ CLOSE Bo5 CLUTCH DECIDER · 50-50 SMITE FIGHT
+              </div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 26,
+                  fontWeight: 900,
+                  color: '#f8fafc',
+                }}
+              >
+                {smiteDuel.objective === 'ELDER' ? 'ELDER DRAGON' : 'BARON NASHOR'} SMITE DUEL
+              </h3>
+              <p style={{ margin: '8px 0 0', fontSize: 13, color: '#cbd5e1', maxWidth: 520 }}>
+                Hit <strong style={{ color: '#facc15' }}>SMITE</strong> (or press{' '}
+                <strong style={{ color: '#5eead4' }}>D / F / Space</strong>) at or below{' '}
+                <strong style={{ color: '#facc15' }}>{smiteDuel.smiteThreshold.toLocaleString()} HP</strong>{' '}
+                to secure <strong style={{ color: '#5eead4' }}>+3.0 OVR Clutch Edge</strong> for this Bo5!
+                Smiting too early (&gt;{smiteDuel.smiteThreshold.toLocaleString()} HP) hands the steal to your opponent.
+              </p>
+            </div>
+
+            {/* Live Objective HP Bar */}
+            <div style={{ width: '100%', maxWidth: 560 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  marginBottom: 8,
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#94a3b8' }}>
+                  {smiteDuel.objective === 'ELDER' ? '🐉 ELDER DRAGON HP' : '👾 BARON NASHOR HP'}
+                </span>
+                <span
+                  style={{
+                    fontFamily: 'monospace',
+                    fontSize: 28,
+                    fontWeight: 900,
+                    color: smiteInZone ? '#facc15' : '#f8fafc',
+                    textShadow: smiteInZone ? '0 0 18px rgba(250, 204, 21, 0.7)' : 'none',
+                  }}
+                >
+                  {smiteCurrentHp.toLocaleString()} / {smiteDuel.startHp.toLocaleString()}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  position: 'relative',
+                  height: 36,
+                  borderRadius: 10,
+                  background: 'rgba(15, 23, 42, 0.95)',
+                  border: smiteInZone
+                    ? '2px solid #facc15'
+                    : '1.5px solid rgba(148, 163, 184, 0.35)',
+                  overflow: 'hidden',
+                  boxShadow: smiteInZone ? '0 0 28px rgba(250, 204, 21, 0.4)' : 'none',
+                }}
+              >
+                {/* HP Fill */}
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.max(0, Math.min(100, (smiteCurrentHp / smiteDuel.startHp) * 100))}%`,
+                    background: smiteInZone
+                      ? 'linear-gradient(90deg, #eab308 0%, #facc15 100%)'
+                      : smiteDuel.objective === 'ELDER'
+                        ? 'linear-gradient(90deg, #0284c7 0%, #38bdf8 100%)'
+                        : 'linear-gradient(90deg, #7e22ce 0%, #c084fc 100%)',
+                    transition: 'background 0.1s ease',
+                  }}
+                />
+                {/* 1200 HP Smite Threshold Marker */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: `${(smiteDuel.smiteThreshold / smiteDuel.startHp) * 100}%`,
+                    width: 3,
+                    background: '#facc15',
+                    boxShadow: '0 0 10px #facc15',
+                  }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 2,
+                    left: `calc(${(smiteDuel.smiteThreshold / smiteDuel.startHp) * 100}% + 6px)`,
+                    fontSize: 10,
+                    fontWeight: 900,
+                    color: '#fef08a',
+                    textShadow: '0 1px 4px #000',
+                  }}
+                >
+                  SMITE ≤ {smiteDuel.smiteThreshold}
+                </div>
+              </div>
+            </div>
+
+            {/* Action Area */}
+            {smiteCountdownSec > 0 ? (
+              <div
+                style={{
+                  fontFamily: "'Cinzel', serif",
+                  fontSize: 44,
+                  fontWeight: 900,
+                  color: '#facc15',
+                  textShadow: '0 0 24px rgba(250, 204, 21, 0.5)',
+                }}
+              >
+                GET READY... {smiteCountdownSec}
+              </div>
+            ) : mySmiteSide ? (
+              alreadySmited ? (
+                <div
+                  style={{
+                    padding: '12px 22px',
+                    borderRadius: 10,
+                    background: localSmiteClick?.early
+                      ? 'rgba(239, 68, 68, 0.18)'
+                      : localSmiteClick?.missed
+                        ? 'rgba(148, 163, 184, 0.16)'
+                        : 'rgba(16, 185, 129, 0.18)',
+                    border: localSmiteClick?.early
+                      ? '1px solid rgba(248, 113, 113, 0.6)'
+                      : '1px solid rgba(52, 211, 153, 0.55)',
+                    color: '#f8fafc',
+                    fontSize: 14,
+                    fontWeight: 800,
+                  }}
+                >
+                  {localSmiteClick?.early
+                    ? `⚠️ EARLY SMITE at ${localSmiteClick.hp.toLocaleString()} HP! Resolving...`
+                    : localSmiteClick?.missed
+                      ? '⏱️ Too late — Baron fell! Resolving...'
+                      : `⚡ SMITED AT ${(localSmiteClick?.hp ?? 0).toLocaleString()} HP! Waiting for opponent...`}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSmitePress}
+                  style={{
+                    padding: '18px 54px',
+                    borderRadius: 14,
+                    border: smiteInZone ? '2px solid #fef08a' : '2px solid #c8aa6e',
+                    background: smiteInZone
+                      ? 'linear-gradient(135deg, #facc15 0%, #eab308 100%)'
+                      : 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+                    color: smiteInZone ? '#09111f' : '#facc15',
+                    fontFamily: "'Cinzel', serif",
+                    fontSize: 24,
+                    fontWeight: 900,
+                    letterSpacing: '0.12em',
+                    cursor: 'pointer',
+                    boxShadow: smiteInZone
+                      ? '0 0 36px rgba(250, 204, 21, 0.65)'
+                      : '0 6px 20px rgba(0, 0, 0, 0.45)',
+                    transform: smiteInZone ? 'scale(1.04)' : 'scale(1)',
+                    transition: 'transform 0.08s ease',
+                  }}
+                >
+                  ⚡ SMITE! (D / F / SPACE)
+                </button>
+              )
+            ) : (
+              <div style={{ fontSize: 13, color: '#94a3b8', fontWeight: 700 }}>
+                Spectating live 50-50 Smite Fight between {teamA.name} and {teamB.name}...
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSmiteSkip}
+              style={{
+                padding: '6px 14px',
+                borderRadius: 8,
+                border: '1px solid rgba(148, 163, 184, 0.28)',
+                background: 'transparent',
+                color: '#94a3b8',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Skip Smite Duel (Sim Bo5 Normally)
+            </button>
+          </div>
+        ) : (
+        /* Two-column Match Body */
         <div className="wm-match-body">
           {/* Left Column: 10-player Minimap + Lane-by-Lane OVR Comparison */}
           <div className="wm-match-left">
@@ -795,6 +1146,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

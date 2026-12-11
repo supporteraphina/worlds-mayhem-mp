@@ -493,6 +493,39 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'match:smite',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        matchId: string;
+        hpAtClick?: number;
+        ms?: number;
+        skip?: boolean;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.submitSmiteAttempt(
+            payload.code,
+            payload.playerId,
+            payload.matchId,
+            {
+              hpAtClick: payload.hpAtClick,
+              ms: payload.ms,
+              skip: payload.skip,
+            }
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
     'match:play',
     (
       payload: {

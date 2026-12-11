@@ -372,6 +372,9 @@ export function simulateMatchSeries(
           : 0
       : 0;
 
+  const smiteBonusA = series.smiteDuel?.winnerSide === 'A' ? 3.0 : 0;
+  const smiteBonusB = series.smiteDuel?.winnerSide === 'B' ? 3.0 : 0;
+
   const effectiveAOvr =
     teamAOvr +
     metaEdgeA +
@@ -379,7 +382,8 @@ export function simulateMatchSeries(
     playoffBonusA +
     underdogBonusA +
     analyticsBonusA +
-    tactical.edgeA;
+    tactical.edgeA +
+    smiteBonusA;
   const effectiveBOvr =
     teamBOvr +
     metaEdgeB +
@@ -387,7 +391,8 @@ export function simulateMatchSeries(
     playoffBonusB +
     underdogBonusB +
     analyticsBonusB +
-    tactical.edgeB;
+    tactical.edgeB +
+    smiteBonusB;
 
   const gameProbA = calculateSingleGameWinProb(
     effectiveAOvr,

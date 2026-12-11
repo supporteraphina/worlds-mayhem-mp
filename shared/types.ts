@@ -472,6 +472,28 @@ export interface SimulatedGame {
   mvpTeamId: string;
 }
 
+export interface SmiteAttempt {
+  hpAtClick: number;
+  ms: number;
+  early: boolean; // clicked above smiteThreshold (>1200 HP)
+  missed: boolean; // didn't click before 0 HP
+}
+
+export interface SmiteDuelState {
+  status: 'WAITING' | 'RESOLVED';
+  objective: 'BARON' | 'ELDER';
+  startHp: number;
+  smiteThreshold: number;
+  keyframes: Array<{ ms: number; hp: number }>;
+  startedAt: number; // epoch ms when HP drop begins (after 3-2-1 countdown)
+  smiteAttempts: {
+    A: SmiteAttempt | null;
+    B: SmiteAttempt | null;
+  };
+  winnerSide: 'A' | 'B' | null;
+  summaryText?: string;
+}
+
 export interface MatchSeries {
   id: string;
   stage:
@@ -496,6 +518,7 @@ export interface MatchSeries {
   status: 'PENDING' | 'LIVE' | 'COMPLETED';
   games: SimulatedGame[];
   tacticalNote?: string; // e.g. "Early Aggression countered Scaling Teamfight (+0.9 OVR)"
+  smiteDuel?: SmiteDuelState | null; // Optional 50-50 Baron/Elder Smite Duel for close/PvP Bo5s
   mvpPlayer?: {
     id: string;
     ign: string;

@@ -28,6 +28,8 @@ import {
   Region,
   Role,
   RoomState,
+  SmiteAttempt,
+  SmiteDuelState,
   SplitState,
   TeamLogo,
   TeamPlaystyle,
@@ -5105,6 +5107,193 @@ export class RoomManager {
     return bestEntry;
   }
 
+  private findMatchById(room: RoomState, matchId: string): MatchSeries | null {
+    const checkSplit = (split?: SplitState | null): MatchSeries | null => {
+      if (!split) return null;
+      for (const round of split.schedule) {
+        const hit = round.find((m) => m.id === matchId);
+        if (hit) return hit;
+      }
+      const p = split.playoffs;
+      const pMatches = [
+        p.upperQf1,
+        p.upperQf2,
+        p.semifinal1,
+        p.semifinal2,
+        p.upperFinals,
+        p.lowerRound1,
+        p.lowerRound1A,
+        p.lowerRound1B,
+        p.lowerRound2,
+        p.lowerFinals,
+        p.finals,
+      ];
+      for (const m of pMatches) {
+        if (m && m.id === matchId) return m;
+      }
+      if (split.academy) {
+        for (const round of split.academy.schedule) {
+          const hit = round.find((m) => m.id === matchId);
+          if (hit) return hit;
+        }
+        const ap = split.academy.playoffs;
+        const apMatches = [
+          ap.upperQf1,
+          ap.upperQf2,
+          ap.semifinal1,
+          ap.semifinal2,
+          ap.upperFinals,
+          ap.lowerRound1,
+          ap.lowerRound1A,
+          ap.lowerRound1B,
+          ap.lowerRound2,
+          ap.lowerFinals,
+          ap.finals,
+        ];
+        for (const m of apMatches) {
+          if (m && m.id === matchId) return m;
+        }
+      }
+      return null;
+    };
+
+    const sHit = checkSplit(room.spring) ?? checkSplit(room.summer);
+    if (sHit) return sHit;
+
+    if (room.msi) {
+      for (const m of [
+        ...room.msi.quarterfinals,
+        ...room.msi.semifinals,
+        ...(room.msi.finals ? [room.msi.finals] : []),
+      ]) {
+        if (m.id === matchId) return m;
+      }
+    }
+
+    if (room.worlds) {
+      for (const g of room.worlds.groups) {
+        const hit = g.matches.find((m) => m.id === matchId);
+        if (hit) return hit;
+      }
+      for (const m of [
+        ...room.worlds.quarterfinals,
+        ...room.worlds.semifinals,
+        ...(room.worlds.finals ? [room.worlds.finals] : []),
+        ...(room.worlds.academyGauntlet
+          ? [
+              room.worlds.academyGauntlet.semifinal,
+              ...(room.worlds.academyGauntlet.final
+                ? [room.worlds.academyGauntlet.final]
+                : []),
+            ]
+          : []),
+      ]) {
+        if (m.id === matchId) return m;
+      }
+    }
+    return null;
+  }
+
+  private buildSmiteDuel(
+    room: RoomState,
+    teamA: CompetitorTeam,
+    teamB: CompetitorTeam
+  ): SmiteDuelState {
+    const startHp = 4600;
+    const smiteThreshold = 1200;
+    // Generate realistic Baron/Elder HP drop keyframes with unpredictable burst spikes!
+    const keyframes: Array<{ ms: number; hp: number }> = [{ ms: 0, hp: startHp }];
+    let curMs = 0;
+    let curHp = startHp;
+    while (curHp > 0) {
+      const stepMs = randInt(170, 340);
+      curMs += stepMs;
+      // Realistic burst spikes (abilities/crits) or brief stall right near 1500 HP!
+      const isStall = curHp <= 1800 && curHp > 1250 && Math.random() < 0.3;
+      const isBurst = Math.random() < 0.28;
+      const dmg = isStall
+        ? randInt(60, 140)
+        : isBurst
+          ? randInt(420, 680)
+          : randInt(180, 340);
+      curHp = Math.max(0, curHp - dmg);
+      keyframes.push({ ms: curMs, hp: curHp });
+      if (curMs > 6000) {
+        keyframes.push({ ms: curMs + 250, hp: 0 });
+        break;
+      }
+    }
+
+    // Find exact ms when HP first crosses <= smiteThreshold
+    let crossMs = curMs;
+    for (let i = 1; i < keyframes.length; i++) {
+      const prev = keyframes[i - 1];
+      const curr = keyframes[i];
+      if (curr.hp <= smiteThreshold) {
+        const span = Math.max(1, prev.hp - curr.hp);
+        const frac = Math.max(0, Math.min(1, (prev.hp - smiteThreshold) / span));
+        crossMs = Math.round(prev.ms + (curr.ms - prev.ms) * frac);
+        break;
+      }
+    }
+
+    const evalHpAtMs = (ms: number): number => {
+      if (ms <= 0) return startHp;
+      for (let i = 1; i < keyframes.length; i++) {
+        const prev = keyframes[i - 1];
+        const curr = keyframes[i];
+        if (ms <= curr.ms) {
+          const frac = (ms - prev.ms) / Math.max(1, curr.ms - prev.ms);
+          return Math.round(prev.hp - (prev.hp - curr.hp) * frac);
+        }
+      }
+      return 0;
+    };
+
+    const makeAiSmite = (aiTeam: CompetitorTeam): SmiteAttempt => {
+      const jglOvr = aiTeam.roster.JGL?.rating ?? aiTeam.rating.baseAvg ?? 70;
+      const diff = room.settings.difficulty ?? 'PRO';
+      const diffMod = diff === 'NIGHTMARE' ? -45 : diff === 'STANDARD' ? 75 : 0;
+      // Realistic AI jungler reaction window: 190ms-420ms after crossing 1200 HP (with rare 12% early panic!)
+      if (Math.random() < 0.12) {
+        const earlyMs = Math.max(200, crossMs - randInt(70, 220));
+        return {
+          hpAtClick: evalHpAtMs(earlyMs),
+          ms: earlyMs,
+          early: true,
+          missed: false,
+        };
+      }
+      const skillBonus = Math.round((jglOvr - 70) * 2.2);
+      const reactionMs = Math.max(
+        140,
+        randInt(240, 420) - skillBonus + diffMod
+      );
+      const clickMs = crossMs + reactionMs;
+      const hpAtClick = evalHpAtMs(clickMs);
+      return {
+        hpAtClick,
+        ms: clickMs,
+        early: hpAtClick > smiteThreshold,
+        missed: hpAtClick <= 0,
+      };
+    };
+
+    return {
+      status: 'WAITING',
+      objective: Math.random() < 0.65 ? 'BARON' : 'ELDER',
+      startHp,
+      smiteThreshold,
+      keyframes,
+      startedAt: Date.now() + 2600, // 2.6s 3-2-1 countdown
+      smiteAttempts: {
+        A: teamA.isHuman ? null : makeAiSmite(teamA),
+        B: teamB.isHuman ? null : makeAiSmite(teamB),
+      },
+      winnerSide: null,
+    };
+  }
+
   public playMatch(
     code: string,
     playerId: string,
@@ -5114,10 +5303,122 @@ export class RoomManager {
     const room = this.requireRoom(code);
     this.requireHumanTeam(room, playerId);
 
+    const existing = this.findMatchById(room, matchId);
+    if (watchLive && existing && existing.status === 'PENDING' && existing.bestOf === 5) {
+      const teamA = room.teams[existing.teamAId];
+      const teamB = room.teams[existing.teamBId];
+      const hasHuman = Boolean(teamA?.isHuman || teamB?.isHuman);
+      const isPvP = Boolean(teamA?.isHuman && teamB?.isHuman);
+      const ovrGap = Math.abs(
+        (teamA?.rating.totalOvr ?? existing.teamAOvr) -
+          (teamB?.rating.totalOvr ?? existing.teamBOvr)
+      );
+      if (hasHuman && (isPvP || ovrGap <= 3.5)) {
+        existing.status = 'LIVE';
+        existing.smiteDuel = this.buildSmiteDuel(room, teamA, teamB);
+        room.activeMatchId = existing.id;
+        room.activeMatchRevealStep = 0;
+        return room;
+      }
+    }
+
+    if (watchLive && existing && existing.status === 'LIVE' && existing.smiteDuel?.status === 'WAITING') {
+      room.activeMatchId = existing.id;
+      return room;
+    }
+
     const { match } = this.findAndApplyCompletedMatch(room, matchId);
 
     if (watchLive) {
       room.activeMatchId = match.id;
+      room.activeMatchRevealStep = 0;
+    }
+
+    return room;
+  }
+
+  public submitSmiteAttempt(
+    code: string,
+    playerId: string,
+    matchId: string,
+    payload: { hpAtClick?: number; ms?: number; skip?: boolean }
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const humanTeam = this.requireHumanTeam(room, playerId);
+    const match = this.findMatchById(room, matchId);
+    if (!match) {
+      throw new Error(`Match ${matchId} not found.`);
+    }
+    if (match.status === 'COMPLETED' || !match.smiteDuel || match.smiteDuel.status === 'RESOLVED') {
+      return room;
+    }
+
+    const duel = match.smiteDuel;
+    const teamA = room.teams[match.teamAId];
+    const teamB = room.teams[match.teamBId];
+
+    if (payload.skip) {
+      duel.status = 'RESOLVED';
+      duel.winnerSide = null;
+      duel.summaryText = 'Smite Duel skipped — playing the Bo5 straight up.';
+      this.findAndApplyCompletedMatch(room, matchId);
+      room.activeMatchId = matchId;
+      room.activeMatchRevealStep = 0;
+      return room;
+    }
+
+    const side: 'A' | 'B' | null =
+      match.teamAId === humanTeam.id
+        ? 'A'
+        : match.teamBId === humanTeam.id
+          ? 'B'
+          : null;
+    if (!side) {
+      throw new Error('Only a participating manager can Smite in this duel.');
+    }
+
+    if (!duel.smiteAttempts[side]) {
+      const hpAtClick = Math.max(0, Math.round(Number(payload.hpAtClick ?? 0)));
+      const ms = Math.max(0, Math.round(Number(payload.ms ?? 0)));
+      duel.smiteAttempts[side] = {
+        hpAtClick,
+        ms,
+        early: hpAtClick > duel.smiteThreshold,
+        missed: hpAtClick <= 0,
+      };
+    }
+
+    const attA = duel.smiteAttempts.A;
+    const attB = duel.smiteAttempts.B;
+    const bothDone = Boolean(attA && attB);
+
+    if (bothDone && attA && attB) {
+      const cleanA = !attA.early && !attA.missed;
+      const cleanB = !attB.early && !attB.missed;
+      let winnerSide: 'A' | 'B' | null = null;
+      if (cleanA && !cleanB) {
+        winnerSide = 'A';
+      } else if (cleanB && !cleanA) {
+        winnerSide = 'B';
+      } else if (cleanA && cleanB) {
+        winnerSide = attA.ms <= attB.ms ? 'A' : 'B';
+      }
+
+      duel.status = 'RESOLVED';
+      duel.winnerSide = winnerSide;
+      const objLabel = duel.objective === 'ELDER' ? 'ELDER DRAGON' : 'BARON NASHOR';
+      if (winnerSide) {
+        const winTeam = winnerSide === 'A' ? teamA : teamB;
+        const winAtt = winnerSide === 'A' ? attA : attB;
+        duel.summaryText = `⚡ ${objLabel} SMITE SECURED! ${winTeam?.name ?? winnerSide} smited at ${winAtt.hpAtClick.toLocaleString()} HP (+3.0 OVR Clutch Edge!)`;
+        this.addSystemMessage(room, duel.summaryText);
+      } else {
+        duel.summaryText = `💥 50-50 ${objLabel} SCRAMBLE! Both junglers mistimed Smite — Bo5 plays out even!`;
+        this.addSystemMessage(room, duel.summaryText);
+      }
+
+      this.findAndApplyCompletedMatch(room, matchId);
+      room.activeMatchId = matchId;
       room.activeMatchRevealStep = 0;
     }
 

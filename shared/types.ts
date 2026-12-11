@@ -27,6 +27,22 @@ export type TrainingProgramId =
 
 export type PlayerTrainingFocus = 'MECHANICS' | 'MACRO' | 'TEAMFIGHT' | 'MENTAL';
 
+export type PlayerTraitId =
+  | 'CLUTCH'
+  | 'SCRIM_GOD'
+  | 'SHOTCALLER'
+  | 'LANE_BULLY'
+  | 'MENTOR'
+  | 'TILT_PRONE'
+  | 'IRONMAN'
+  | 'LATE_BLOOMER';
+
+export type TeamPlaystyle =
+  | 'EARLY_AGGRESSION'
+  | 'SCALING_TEAMFIGHT'
+  | 'SPLIT_PUSH'
+  | 'OBJECTIVE_CONTROL';
+
 export interface FacilityLevels {
   training: 1 | 2 | 3; // Accelerates player OVR growth toward potential
   academy: 1 | 2 | 3; // Produces higher-potential regional regens (up to 97 POT)
@@ -109,6 +125,8 @@ export interface ProPlayer {
   purchasePriceM?: number; // tracks signing price to prevent instant buyout arbitrage
   nationality?: string; // e.g. 'DE', 'HR', 'KR', 'CN'
   trainingFocus?: PlayerTrainingFocus;
+  trait?: PlayerTraitId; // Authentic LoL esports personality/playstyle trait
+  retiringSoon?: boolean; // Age 26+ "Final Dance" retirement warning
   primaryColor: string;
   accentColor: string;
   accolade?: string; // e.g. "Worlds Champion", "Worlds MVP", "Finalist"
@@ -176,7 +194,8 @@ export type GmDilemmaType =
   | 'TRADE_REQUEST'
   | 'BOOTCAMP'
   | 'ACADEMY_PROSPECT'
-  | 'EGO_CLASH';
+  | 'EGO_CLASH'
+  | 'TIER1_BUYOUT';
 
 export interface GmDilemma {
   id: string;
@@ -187,6 +206,8 @@ export interface GmDilemma {
   playerIgn?: string;
   prospectPlayer?: ProPlayer;
   tradeOfferPlayer?: ProPlayer;
+  buyoutOfferM?: number;
+  buyerTeamName?: string;
   choiceA: {
     label: string;
     detail: string;
@@ -370,6 +391,7 @@ export interface CompetitorTeam {
   logo: TeamLogo;
   region: Region;
   leagueTier?: 1 | 2; // 1 = Tier 1 Main League (LEC/LCK/LPL/LCS), 2 = Tier 2 Academy/Challengers
+  playstyle?: TeamPlaystyle; // Team tactical identity (Early Aggro / Scaling / Split-Push / Macro)
   isHuman: boolean;
   ownerPlayerId?: string;
   ownerName?: string;
@@ -473,6 +495,7 @@ export interface MatchSeries {
   winnerId: string | null;
   status: 'PENDING' | 'LIVE' | 'COMPLETED';
   games: SimulatedGame[];
+  tacticalNote?: string; // e.g. "Early Aggression countered Scaling Teamfight (+0.9 OVR)"
   mvpPlayer?: {
     id: string;
     ign: string;

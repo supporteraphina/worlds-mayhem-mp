@@ -13,6 +13,7 @@ import {
   calculateSingleGameWinProb,
 } from '../../shared/rating.js';
 import { hasCoachPerk } from '../../shared/coaches.js';
+import { getTacticalEdge } from '../../shared/realism.js';
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -268,12 +269,15 @@ function computeMetaEdge(
 function computePlayerMatchModifiers(
   team: CompetitorTeam,
   isPlayoffOrKnockout: boolean,
+  bestOf: 1 | 3 | 5,
   activeMeta?: PatchMeta | null
 ): number {
   let mod = 0;
+  let hasShotcaller = false;
   const featuredRoles = activeMeta?.featuredRoles ?? [];
+  const inForm = (team.formBonus ?? 0) > 0;
   for (const p of getRosterList(team)) {
-    if (p.fatigued) {
+    if (p.fatigued && p.trait !== 'IRONMAN') {
       mod -= 0.4;
     }
     if (p.slumped) {
@@ -287,6 +291,20 @@ function computePlayerMatchModifiers(
     }
     if (p.benchTrait === 'META_SPECIALIST' && featuredRoles.includes(p.role)) {
       mod += 0.6;
+    }
+    // Authentic LoL player personality/playstyle traits
+    if (p.trait === 'CLUTCH' && isPlayoffOrKnockout) {
+      mod += 0.35;
+    }
+    if (p.trait === 'SHOTCALLER' && !hasShotcaller) {
+      hasShotcaller = true;
+      mod += 0.5;
+    }
+    if (p.trait === 'LANE_BULLY' && bestOf === 1) {
+      mod += 0.25;
+    }
+    if (p.trait === 'TILT_PRONE') {
+      mod += inForm ? 0.35 : p.slumped ? -0.35 : 0;
     }
   }
   return Math.round(mod * 100) / 100;
@@ -313,13 +331,17 @@ export function simulateMatchSeries(
   const playerModA = computePlayerMatchModifiers(
     teamA,
     isPlayoffOrKnockout,
+    series.bestOf,
     activeMeta
   );
   const playerModB = computePlayerMatchModifiers(
     teamB,
     isPlayoffOrKnockout,
+    series.bestOf,
     activeMeta
   );
+
+  const tactical = getTacticalEdge(teamA.playstyle, teamB.playstyle);
 
   const playoffBonusA =
     isPlayoffOrKnockout && hasCoachPerk(teamA.coach, 'PLAYOFF_PREP') ? 0.5 : 0;
@@ -356,14 +378,16 @@ export function simulateMatchSeries(
     playerModA +
     playoffBonusA +
     underdogBonusA +
-    analyticsBonusA;
+    analyticsBonusA +
+    tactical.edgeA;
   const effectiveBOvr =
     teamBOvr +
     metaEdgeB +
     playerModB +
     playoffBonusB +
     underdogBonusB +
-    analyticsBonusB;
+    analyticsBonusB +
+    tactical.edgeB;
 
   const gameProbA = calculateSingleGameWinProb(
     effectiveAOvr,
@@ -393,8 +417,10 @@ export function simulateMatchSeries(
     // Game 5 Clutch coach perk (+0.8 effective OVR in Game 5 of a Bo5)
     let currentGameProbA = gameProbA;
     if (series.bestOf === 5 && scoreA === 2 && scoreB === 2) {
-      const clutchA = hasCoachPerk(teamA.coach, 'GAME5_CLUTCH') ? 0.8 : 0;
-      const clutchB = hasCoachPerk(teamB.coach, 'GAME5_CLUTCH') ? 0.8 : 0;
+      const clutchTraitA = rosterA.some((p) => p.trait === 'CLUTCH') ? 0.4 : 0;
+      const clutchTraitB = rosterB.some((p) => p.trait === 'CLUTCH') ? 0.4 : 0;
+      const clutchA = (hasCoachPerk(teamA.coach, 'GAME5_CLUTCH') ? 0.8 : 0) + clutchTraitA;
+      const clutchB = (hasCoachPerk(teamB.coach, 'GAME5_CLUTCH') ? 0.8 : 0) + clutchTraitB;
       if (clutchA !== 0 || clutchB !== 0) {
         currentGameProbA = calculateSingleGameWinProb(
           effectiveAOvr + clutchA,
@@ -554,6 +580,7 @@ export function simulateMatchSeries(
     winnerId: seriesWinnerId,
     status: 'COMPLETED',
     games,
+    tacticalNote: tactical.note,
     mvpPlayer: {
       id: finalMvp.id,
       ign: finalMvp.ign,

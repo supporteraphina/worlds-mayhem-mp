@@ -419,6 +419,23 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                 style={{ width: `${Math.max(4, Math.min(96, probB))}%` }}
               />
             </div>
+            {match.tacticalNote && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '5px 12px',
+                  borderRadius: 999,
+                  background: 'rgba(10, 200, 185, 0.12)',
+                  border: '1px solid rgba(10, 200, 185, 0.35)',
+                  color: '#5eead4',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textAlign: 'center',
+                }}
+              >
+                Tactical Matchup: {match.tacticalNote}
+              </div>
+            )}
           </div>
         </div>
 

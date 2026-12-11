@@ -30,11 +30,18 @@ import {
   RoomState,
   SplitState,
   TeamLogo,
+  TeamPlaystyle,
   TradeOffer,
   TrainingProgramId,
   WorldsGroup,
   WorldsState,
 } from '../../shared/types.js';
+import {
+  ALL_PLAYSTYLES,
+  TEAM_PLAYSTYLES,
+  assignPlayerTrait,
+  getDefaultPlaystyleForRegion,
+} from '../../shared/realism.js';
 import {
   generateRegionalRegen,
   generateRegionalRegenRoster,
@@ -208,6 +215,7 @@ function clonePlayer(p: ProPlayer): ProPlayer {
     careerMvps: p.careerMvps ?? 0,
     seasonGrowthApplied: p.seasonGrowthApplied ?? 0,
     annualSalary: p.annualSalary ?? getPlayerAnnualSalary(p.rating),
+    trait: p.trait ?? assignPlayerTrait(p),
   };
 }
 
@@ -1657,9 +1665,48 @@ export class RoomManager {
       };
     };
 
+    const buildTier1Buyout = (): GmDilemma | null => {
+      if (team.leagueTier !== 2) return null;
+      const star = highestStarter;
+      if (!star || star.rating < 66) return null;
+      const t1Orgs = room.homeLeagueTeamIds
+        .map((id) => room.teams[id])
+        .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman));
+      const buyer =
+        t1Orgs.length > 0
+          ? t1Orgs[Math.floor(Math.random() * t1Orgs.length)]
+          : null;
+      const buyerName = buyer?.name ?? `a Tier 1 ${room.settings.homeLeague} org`;
+      const buyoutM =
+        Math.round(Math.min(9.5, Math.max(4.5, (star.rating - 56) * 0.45)) * 2) / 2;
+
+      return {
+        id: uid('dil'),
+        type: 'TIER1_BUYOUT',
+        title: `Tier 1 Buyout Offer: ${buyerName} Wants ${star.ign}`,
+        description: `${buyerName} (${room.settings.homeLeague}) is impressed by ${star.ign}'s breakout Academy split (${star.rating} OVR) and tabled an official $${buyoutM.toFixed(1)}M buyout offer.`,
+        playerId: star.id,
+        playerIgn: star.ign,
+        buyoutOfferM: buyoutM,
+        buyerTeamName: buyerName,
+        choiceA: {
+          label: `Accept $${buyoutM.toFixed(1)}M Buyout`,
+          detail: `Sell ${star.ign} to ${buyerName} for +$${buyoutM.toFixed(1)}M cash and promote an Academy replacement`,
+          cost: 0,
+        },
+        choiceB: {
+          label: 'Reject & Push for Promotion',
+          detail: `Keep ${star.ign} for your Promotion Gauntlet run (+0.2 Team Cohesion)`,
+          cost: 0,
+        },
+      };
+    };
+
     let dilemma: GmDilemma | null = null;
     const roll = Math.random();
-    if (canTradeRequest && roll < 0.55) {
+    if (team.leagueTier === 2 && highestStarter && highestStarter.rating >= 66 && roll < 0.5) {
+      dilemma = buildTier1Buyout();
+    } else if (canTradeRequest && roll < 0.55) {
       dilemma = buildTradeRequest();
     } else if (canEgoClash && roll < 0.45) {
       dilemma = buildEgoClash();
@@ -1670,6 +1717,9 @@ export class RoomManager {
         buildBootcamp,
         buildAcademyProspect,
       ];
+      if (team.leagueTier === 2 && highestStarter && highestStarter.rating >= 66) {
+        options.push(buildTier1Buyout);
+      }
       if (canTradeRequest) options.push(buildTradeRequest);
       if (canEgoClash) options.push(buildEgoClash);
       dilemma = options[Math.floor(Math.random() * options.length)]();
@@ -1711,6 +1761,7 @@ export class RoomManager {
       tag: deriveTeamTag(cleanTeamName),
       logo: { ...DEFAULT_HUMAN_LOGOS[0] },
       region: 'LEC',
+      playstyle: 'OBJECTIVE_CONTROL',
       isHuman: true,
       ownerPlayerId: playerId,
       ownerName: cleanPlayer,
@@ -2048,6 +2099,25 @@ export class RoomManager {
       }
     }
 
+    return room;
+  }
+
+  public setTeamPlaystyle(
+    code: string,
+    playerId: string,
+    playstyle: TeamPlaystyle
+  ): RoomState {
+    const room = this.requireRoom(code);
+    const team = this.requireHumanTeam(room, playerId);
+    if (!ALL_PLAYSTYLES.includes(playstyle)) {
+      throw new Error('Invalid team playstyle.');
+    }
+    team.playstyle = playstyle;
+    const meta = TEAM_PLAYSTYLES[playstyle];
+    this.addSystemMessage(
+      room,
+      `${meta.emoji} ${team.name} shifted their gameplan to ${meta.label} (${meta.shortLabel}).`
+    );
     return room;
   }
 
@@ -2716,6 +2786,10 @@ export class RoomManager {
       tag: org.tag,
       logo: { ...org.logo },
       region: org.region,
+      playstyle: getDefaultPlaystyleForRegion(
+        org.region,
+        Math.floor(Math.random() * 100)
+      ),
       isHuman: false,
       roster,
       bench: [],
@@ -2898,6 +2972,10 @@ export class RoomManager {
           logo: { ...org.logo },
           region: org.region,
           leagueTier: 2,
+          playstyle: getDefaultPlaystyleForRegion(
+            org.region,
+            Math.floor(Math.random() * 100)
+          ),
           isHuman: false,
           roster,
           bench: [],
@@ -5365,10 +5443,10 @@ export class RoomManager {
       if (!t) continue;
       t.leagueTier = 1;
       if (t.isHuman) {
-        this.awardBudget(t, 3.0);
+        this.awardBudget(t, 6.0);
         this.addSystemMessage(
           room,
-          `🚀 PROMOTION! ${t.name} earned promotion to Tier 1 ${room.settings.homeLeague} (+$3.0M promotion bonus)!`
+          `🚀 PROMOTION! ${t.name} earned promotion to Tier 1 ${room.settings.homeLeague} (+$6.0M Tier 1 Broadcast & Franchise Stipend)!`
         );
       }
       this.pushNews(
@@ -5383,9 +5461,13 @@ export class RoomManager {
       if (!t) continue;
       t.leagueTier = 2;
       if (t.isHuman) {
+        const clawback = Math.min(2.0, Math.max(0, t.budget - 3.0));
+        if (clawback > 0) {
+          this.awardBudget(t, -clawback);
+        }
         this.addSystemMessage(
           room,
-          `📉 RELEGATED: ${t.name} finished bottom 2 in ${room.settings.homeLeague} and dropped to ${split.academy.leagueName}.`
+          `📉 RELEGATED: ${t.name} finished bottom 2 in ${room.settings.homeLeague} and dropped to ${split.academy.leagueName}${clawback > 0 ? ` (-$${clawback.toFixed(1)}M sponsor clawback)` : ''}.`
         );
       }
       this.pushNews(
@@ -7190,6 +7272,69 @@ export class RoomManager {
         }
         break;
       }
+
+      case 'TIER1_BUYOUT': {
+        const targetId = dilemma.playerId;
+        let starterRole: Role | null = null;
+        for (const r of ROLES) {
+          if (team.roster[r]?.id === targetId) {
+            starterRole = r;
+            break;
+          }
+        }
+        const buyoutM = dilemma.buyoutOfferM ?? 5.0;
+        const buyerName = dilemma.buyerTeamName ?? `Tier 1 ${room.settings.homeLeague}`;
+
+        if (choice === 'A') {
+          this.awardBudget(team, buyoutM);
+          let replacementIgn = 'Academy Call-Up';
+          if (starterRole) {
+            const benchIdx = team.bench.findIndex((p) => p.role === starterRole);
+            if (benchIdx !== -1) {
+              const promotedSub = team.bench.splice(benchIdx, 1)[0];
+              team.roster[starterRole] = promotedSub;
+              replacementIgn = `${promotedSub.ign} (${promotedSub.rating} OVR)`;
+            } else {
+              const allUsedIgns = new Set<string>();
+              for (const t of Object.values(room.teams)) {
+                for (const r of ROLES) {
+                  const pl = t.roster[r];
+                  if (pl) allUsedIgns.add(pl.ign.toLowerCase());
+                }
+                for (const b of t.bench) allUsedIgns.add(b.ign.toLowerCase());
+              }
+              const regen = generateRegionalRegen({
+                region: room.settings.homeLeague,
+                role: starterRole,
+                year: 2025 + room.seasonYear,
+                academyLevel: team.facilities?.academy ?? 1,
+                usedIgns: allUsedIgns,
+                minOvr: 54,
+                maxOvr: 62,
+              });
+              team.roster[starterRole] = regen;
+              replacementIgn = `${regen.ign} (${regen.rating} OVR)`;
+            }
+          }
+          this.pushNews(
+            room,
+            'TRANSFER',
+            `[TIER 1 BUYOUT] ${buyerName} bought out ${dilemma.playerIgn ?? 'Academy star'} from ${team.name} for $${buyoutM.toFixed(1)}M!`
+          );
+          outcomeText = `Accepted $${buyoutM.toFixed(1)}M buyout from ${buyerName}! ${replacementIgn} steps up into the starting lineup.`;
+        } else {
+          team.cohesionBonus = Math.min(
+            1.0,
+            Math.round(((team.cohesionBonus ?? 0) + 0.2) * 10) / 10
+          );
+          team.cohesionNotes = [
+            ...(team.cohesionNotes ?? []),
+            '🔒 Rejected Tier 1 Buyout (+0.2)',
+          ];
+          outcomeText = `Rejected ${buyerName}'s $${buyoutM.toFixed(1)}M buyout! ${dilemma.playerIgn ?? 'Star'} stays locked in for the Promotion Gauntlet (+0.2 Cohesion).`;
+        }
+        break;
+      }
     }
 
     team.activeDilemma = null;
@@ -7287,9 +7432,14 @@ export class RoomManager {
           } else {
             const dip = Math.random() < 0.5 ? -1 : -2;
             const actual = adjustPlayerRating(p, dip, true);
+            p.retiringSoon = true;
             if (actual < 0) {
               progressionNotes.push(
-                `⏳ ${p.ign} aged ${actual} OVR → ${p.rating} OVR.`
+                `⏳ ${p.ign} aged ${actual} OVR → ${p.rating} OVR (🕯️ Final Dance / Retirement Watch).`
+              );
+            } else {
+              progressionNotes.push(
+                `🕯️ ${p.ign} enters Retirement Watch (Final Dance season).`
               );
             }
           }
@@ -9003,13 +9153,23 @@ export class RoomManager {
       );
       const targets = [...youngEligible, ...vetEligible].slice(0, maxTargets);
 
+      const hasMentor = starters.some((s) => s.trait === 'MENTOR');
       for (const p of targets) {
-        const isYoung = (p.age ?? 22) <= 22 || p.isProspect || p.isRegen;
+        const isYoung =
+          (p.age ?? 22) <= (p.trait === 'LATE_BLOOMER' ? 25 : 22) ||
+          p.isProspect ||
+          p.isRegen;
         let gain = 1;
         if (isYoung && fac.training >= 3 && Math.random() < 0.35) {
           gain = 2;
         }
         if (isYoung && hasProspectCoach && Math.random() < 0.5) {
+          gain += 1;
+        }
+        if (p.trait === 'SCRIM_GOD' && Math.random() < 0.35) {
+          gain += 1;
+        }
+        if (hasMentor && (p.age ?? 22) <= 20 && Math.random() < 0.3) {
           gain += 1;
         }
         const actual = trainPlayer(p, gain);
@@ -9037,8 +9197,10 @@ export class RoomManager {
           ? 0.1
           : 0.25;
       let fatiguedIgn: string | null = null;
-      if (starters.length > 0 && Math.random() < fatigueChance) {
-        const unlucky = starters[Math.floor(Math.random() * starters.length)];
+      const fatiguableStarters = starters.filter((s) => s.trait !== 'IRONMAN');
+      if (fatiguableStarters.length > 0 && Math.random() < fatigueChance) {
+        const unlucky =
+          fatiguableStarters[Math.floor(Math.random() * fatiguableStarters.length)];
         unlucky.fatigued = true;
         fatiguedIgn = unlucky.ign;
       }

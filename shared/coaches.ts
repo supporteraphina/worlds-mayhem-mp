@@ -7,7 +7,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCK',
     cost: 3.5,
     perkId: 'GAME5_CLUTCH',
-    perkLabel: '+0.8 OVR in Bo5 Elimination / Game 5s',
+    perkLabel: '+0.8 OVR in Bo5s · Korea Bootcamp 40% off ($1.5M)',
     accentColor: '#f87171',
   },
   {
@@ -16,7 +16,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LPL',
     cost: 3.0,
     perkId: 'SYNERGY_MASTER',
-    perkLabel: '+0.5 Bonus Team Synergy OVR',
+    perkLabel: '+0.5 Synergy OVR · Macro Lab gives +0.6 Cohesion',
     accentColor: '#fbbf24',
   },
   {
@@ -25,7 +25,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LEC',
     cost: 2.5,
     perkId: 'CONTRACT_NEGOTIATOR',
-    perkLabel: '15% Cheaper 2Y/3Y Contracts & Extensions',
+    perkLabel: '15% cheaper 2Y/3Y Contracts & 20% off Facilities',
     accentColor: '#ef4444',
   },
   {
@@ -34,7 +34,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LEC',
     cost: 2.5,
     perkId: 'META_ADAPTATION',
-    perkLabel: '2x Patch Meta Role Bonus',
+    perkLabel: '2x Patch Meta Bonus · Training never causes Fatigue',
     accentColor: '#38bdf8',
   },
   {
@@ -43,7 +43,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCS',
     cost: 2.0,
     perkId: 'PROSPECT_DEV',
-    perkLabel: 'Bench & Prospects grow +1 extra OVR/yr',
+    perkLabel: 'Young Stars (≤22y) & Prospects +1 extra Training & yearly OVR',
     accentColor: '#60a5fa',
   },
   {
@@ -52,7 +52,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCK',
     cost: 3.0,
     perkId: 'PLAYOFF_PREP',
-    perkLabel: '+0.5 OVR in Playoffs & Knockouts',
+    perkLabel: '+0.5 OVR in Playoffs · Academy Signings 40% off ($0.7M)',
     accentColor: '#38bdf8',
   },
   {
@@ -61,7 +61,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LPL',
     cost: 2.5,
     perkId: 'EXTRA_REROLL',
-    perkLabel: '+1 Extra Reroll in Drafts & Offseasons',
+    perkLabel: '+1 Extra Reroll & +2 Scout Reports in Drafts & Offseasons',
     accentColor: '#f472b6',
   },
   {
@@ -70,7 +70,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCK',
     cost: 2.0,
     perkId: 'UNDERDOG_SPIRIT',
-    perkLabel: '+0.7 OVR when playing higher-OVR rivals',
+    perkLabel: '+0.7 OVR vs higher-OVR rivals · Mechanics Grind boosts +1 extra',
     accentColor: '#c084fc',
   },
   {
@@ -79,7 +79,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCK',
     cost: 3.0,
     perkId: 'WIN_BONUS',
-    perkLabel: '+$0.3M extra prize cash per match win',
+    perkLabel: '+$0.3M per match win · +$1.0M bonus selling developed players',
     accentColor: '#facc15',
   },
   {
@@ -88,7 +88,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCK',
     cost: 2.5,
     perkId: 'COHESION_BOOST',
-    perkLabel: '+0.4 Permanent Team Cohesion OVR',
+    perkLabel: '+0.4 Permanent Cohesion · Recovery gives +1 OVR to lowest starter',
     accentColor: '#34d399',
   },
 ];

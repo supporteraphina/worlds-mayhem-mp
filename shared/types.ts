@@ -102,6 +102,8 @@ export interface ProPlayer {
   potential?: number; // ceiling OVR (up to 98) in Franchise Manager
   scouted?: boolean; // true once manager has scouted exact upside/potential
   scoutGrade?: 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B'; // upside ceiling grade
+  acquiredStageKey?: string; // prevents same-stage buy-and-flip money exploit
+  purchasePriceM?: number; // tracks signing price to prevent instant buyout arbitrage
   nationality?: string; // e.g. 'DE', 'HR', 'KR', 'CN'
   trainingFocus?: PlayerTrainingFocus;
   primaryColor: string;
@@ -375,6 +377,9 @@ export interface CompetitorTeam {
   facilities?: FacilityLevels; // Training, Academy, Analytics (Lv 1-3)
   trainingProgram?: TrainingProgramId | null;
   trainingUsedThisStage?: boolean;
+  benchScoutUsedThisStage?: boolean;
+  academyScoutUsedThisStage?: boolean;
+  aiSalesThisStage?: number;
   trainingLog?: string[];
   activeShopOffer?: AiShopOffer | null; // instant AI buyout & swap offers for a shopped player
   coach: HeadCoach | null;

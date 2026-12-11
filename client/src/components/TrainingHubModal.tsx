@@ -166,6 +166,23 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
 
   const academyOffer = myTeam.academyScoutOffer ?? [];
   const trainingUsed = Boolean(myTeam.trainingUsedThisStage);
+  const academyScoutUsed = Boolean(myTeam.academyScoutUsedThisStage);
+  const effectiveBootcampCost =
+    myTeam.coach?.perkId === 'GAME5_CLUTCH' ? 1.5 : BOOTCAMP_COST_M;
+  const effectiveRegenSignCost =
+    myTeam.coach?.perkId === 'PLAYOFF_PREP' ? 0.7 : REGEN_SIGN_COST_M;
+  const facilityDiscountMult =
+    myTeam.coach?.perkId === 'CONTRACT_NEGOTIATOR' ? 0.8 : 1.0;
+
+  const effectivePrograms = useMemo(
+    () =>
+      TRAINING_PROGRAMS.map((p) =>
+        p.id === 'KOREA_BOOTCAMP'
+          ? { ...p, costM: effectiveBootcampCost }
+          : p
+      ),
+    [effectiveBootcampCost]
+  );
 
   const facilityConfigs: FacilityConfig[] = useMemo(
     () => [
@@ -226,7 +243,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
   };
 
   const handleScoutRegens = async () => {
-    if (busy) return;
+    if (busy || academyScoutUsed) return;
     await onAction('academy:scoutRegens', {
       code: room.code,
       playerId,
@@ -234,7 +251,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
   };
 
   const handleSignRegen = async (regenId: string) => {
-    if (busy || myTeam.budget < REGEN_SIGN_COST_M) return;
+    if (busy || myTeam.budget < effectiveRegenSignCost) return;
     await onAction('academy:signRegen', {
       code: room.code,
       playerId,
@@ -663,7 +680,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 </div>
 
                 <div className="thm-programs-grid">
-                  {TRAINING_PROGRAMS.map((prog) => {
+                  {effectivePrograms.map((prog) => {
                     const Icon = prog.icon;
                     const canAfford = myTeam.budget >= prog.costM;
                     const wasSelected = trainingUsed && myTeam.trainingProgram === prog.id;
@@ -1315,7 +1332,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 <button
                   type="button"
                   className="thm-btn-gold"
-                  disabled={busy}
+                  disabled={busy || academyScoutUsed}
                   onClick={handleScoutRegens}
                   style={{
                     display: 'inline-flex',
@@ -1323,19 +1340,27 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                     gap: 8,
                     padding: '10px 16px',
                     borderRadius: 8,
-                    border: '1px solid rgba(240, 215, 154, 0.65)',
-                    background: 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
-                    color: '#09111f',
+                    border: academyScoutUsed
+                      ? '1px solid rgba(148, 163, 184, 0.25)'
+                      : '1px solid rgba(240, 215, 154, 0.65)',
+                    background: academyScoutUsed
+                      ? 'rgba(15, 23, 42, 0.6)'
+                      : 'linear-gradient(135deg, #c8aa6e 0%, #9b7939 100%)',
+                    color: academyScoutUsed ? '#64748b' : '#09111f',
                     fontFamily: FONT_BODY,
                     fontSize: 13,
                     fontWeight: 800,
-                    cursor: busy ? 'not-allowed' : 'pointer',
-                    opacity: busy ? 0.6 : 1,
+                    cursor: busy || academyScoutUsed ? 'not-allowed' : 'pointer',
+                    opacity: busy || academyScoutUsed ? 0.65 : 1,
                     flexShrink: 0,
                   }}
                 >
                   <GraduationCap size={16} strokeWidth={2} />
-                  <span>Scout 3 Regional Prospects</span>
+                  <span>
+                    {academyScoutUsed
+                      ? 'Scouted This Stage'
+                      : 'Scout 3 Regional Prospects'}
+                  </span>
                 </button>
               </div>
 
@@ -1390,7 +1415,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                     const ovr = prospect.rating;
                     const pot = Math.max(ovr, prospect.potential ?? ovr);
                     const isElite = pot >= 92;
-                    const canAfford = myTeam.budget >= REGEN_SIGN_COST_M;
+                    const canAfford = myTeam.budget >= effectiveRegenSignCost;
                     const fillPct = pot > 0 ? Math.min(100, Math.max(10, (ovr / pot) * 100)) : 100;
 
                     return (
@@ -1626,8 +1651,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                           }}
                         >
                           {canAfford
-                            ? `Sign (${formatMoney(REGEN_SIGN_COST_M)})`
-                            : `Need ${formatMoney(REGEN_SIGN_COST_M)}`}
+                            ? `Sign (${formatMoney(effectiveRegenSignCost)})`
+                            : `Need ${formatMoney(effectiveRegenSignCost)}`}
                         </button>
                       </div>
                     );
@@ -1688,7 +1713,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                 {facilityConfigs.map((fac) => {
                   const Icon = fac.icon;
                   const level = facilities[fac.key];
-                  const upgradeCost = getFacilityUpgradeCost(level);
+                  const baseUpgradeCost = getFacilityUpgradeCost(level);
+                  const upgradeCost =
+                    baseUpgradeCost !== null
+                      ? Math.round(baseUpgradeCost * facilityDiscountMult * 10) / 10
+                      : null;
                   const nextLevel = level < 3 ? level + 1 : null;
                   const isMax = level === 3;
                   const canAfford = upgradeCost !== null && myTeam.budget >= upgradeCost;

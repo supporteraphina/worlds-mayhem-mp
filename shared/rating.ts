@@ -56,7 +56,13 @@ export function calculateTeamRating(
   const effectiveRating = (p: ProPlayer): number =>
     Math.min(
       99,
-      Math.max(58, p.rating + (p.fatigued ? -2 : 0) + (p.freshSubBoost ? 2 : 0))
+      Math.max(
+        58,
+        p.rating +
+          (p.fatigued ? -2 : 0) +
+          (p.slumped ? -2 : 0) +
+          (p.freshSubBoost ? 2 : 0)
+      )
     );
   const sum = players.reduce((acc, p) => acc + effectiveRating(p), 0);
   const baseAvg = Math.round((sum / players.length) * 10) / 10;

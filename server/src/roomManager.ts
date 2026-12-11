@@ -5,6 +5,7 @@ import {
   AllProAward,
   AuctionResultItem,
   CompetitorTeam,
+  DifficultyLevel,
   FacilityLevels,
   GameMode,
   GmDilemma,
@@ -518,11 +519,13 @@ export class RoomManager {
     st.seasonYear = st.seasonYear ?? 1;
     st.settings = st.settings ?? {
       gameMode: 'HALL_OF_FAME',
+      difficulty: 'PRO',
       homeLeague: 'LEC',
       rerollsPerPlayer: 3,
       leagueSize: 10,
     };
     st.settings.gameMode = st.settings.gameMode ?? 'HALL_OF_FAME';
+    st.settings.difficulty = st.settings.difficulty ?? 'PRO';
     st.auction = st.auction ?? null;
     st.dynastyHistory = st.dynastyHistory ?? [];
     st.hallOfFame = st.hallOfFame ?? [];
@@ -1235,6 +1238,42 @@ export class RoomManager {
     }
   }
 
+  private getDifficultyConfig(room: RoomState): {
+    aiOvrBoost: number;
+    bossOvrBoost: number;
+    aiAuctionMult: number;
+    slumpChance: number;
+    budgetMult: number;
+  } {
+    const diff = room.settings.difficulty ?? 'PRO';
+    if (diff === 'NIGHTMARE') {
+      return {
+        aiOvrBoost: 2.5,
+        bossOvrBoost: 2.5,
+        aiAuctionMult: 1.25,
+        slumpChance: 0.3,
+        budgetMult: 0.85,
+      };
+    }
+    if (diff === 'STANDARD') {
+      return {
+        aiOvrBoost: 0,
+        bossOvrBoost: 0,
+        aiAuctionMult: 0.85,
+        slumpChance: 0.12,
+        budgetMult: 1.0,
+      };
+    }
+    // PRO (default)
+    return {
+      aiOvrBoost: 1.2,
+      bossOvrBoost: 1.5,
+      aiAuctionMult: 1.05,
+      slumpChance: 0.2,
+      budgetMult: 0.92,
+    };
+  }
+
   private awardBudget(team: CompetitorTeam, amountM: number): void {
     team.budget = Math.max(0, Math.round((team.budget + amountM) * 10) / 10);
   }
@@ -1636,6 +1675,7 @@ export class RoomManager {
       seasonYear: 1,
       settings: {
         gameMode: 'HALL_OF_FAME',
+        difficulty: 'PRO',
         homeLeague: 'LEC',
         rerollsPerPlayer: 3,
         leagueSize: 10,
@@ -1869,6 +1909,7 @@ export class RoomManager {
     playerId: string,
     updates: {
       gameMode?: GameMode;
+      difficulty?: DifficultyLevel;
       homeLeague?: HomeLeague;
       rerollsPerPlayer?: number;
     }
@@ -1887,6 +1928,17 @@ export class RoomManager {
         throw new Error('Invalid game mode.');
       }
       room.settings.gameMode = updates.gameMode;
+    }
+
+    if (updates.difficulty !== undefined) {
+      if (
+        updates.difficulty !== 'STANDARD' &&
+        updates.difficulty !== 'PRO' &&
+        updates.difficulty !== 'NIGHTMARE'
+      ) {
+        throw new Error('Invalid difficulty level.');
+      }
+      room.settings.difficulty = updates.difficulty;
     }
 
     if (updates.homeLeague !== undefined) {
@@ -1942,7 +1994,15 @@ export class RoomManager {
       team.activeShopOffer = null;
       team.coach = null;
       team.sponsor = null;
-      team.budget = STARTING_BUDGET_M;
+      const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+      const diff = room.settings.difficulty ?? 'PRO';
+      team.budget = isFranchise
+        ? diff === 'NIGHTMARE'
+          ? 12.0
+          : diff === 'PRO'
+            ? 14.0
+            : 16.0
+        : STARTING_BUDGET_M;
       team.activeDilemma = null;
       team.dilemmaHistory = [];
       team.offseason = undefined;
@@ -2452,7 +2512,7 @@ export class RoomManager {
           year: 2025 + franchiseOpts.seasonYear,
           academyLevel: 2,
           usedIgns: regenUsedIgns,
-          minOvr: Math.max(76, Math.round(targetOvr - 3)),
+          minOvr: Math.max(70, Math.round(targetOvr - 3)),
           maxOvr: Math.min(91, Math.round(targetOvr + 1)),
         });
         roster[role] = regen;
@@ -2594,10 +2654,10 @@ export class RoomManager {
     };
     this.recalcTeamRating(aiTeam);
 
-    // Calibrate AI home-league roster so top AI rivals stay competitive with human drafts
-    if (franchiseOpts && aiTeam.rating.totalOvr < targetOvr - 1.0) {
-      const capPerPlayer = Math.min(92, Math.round(targetOvr + 2));
-      for (let pass = 0; pass < 6 && aiTeam.rating.totalOvr < targetOvr - 0.8; pass++) {
+    // Calibrate AI roster so top AI rivals & international bosses hit their intended OVR
+    if (aiTeam.rating.totalOvr < targetOvr - 1.0) {
+      const capPerPlayer = Math.min(97, Math.round(targetOvr + 2));
+      for (let pass = 0; pass < 8 && aiTeam.rating.totalOvr < targetOvr - 0.6; pass++) {
         let bumped = false;
         for (const r of ROLES) {
           const p = aiTeam.roster[r];
@@ -2645,20 +2705,23 @@ export class RoomManager {
       humanOvrs.length > 0
         ? humanOvrs.reduce((a, b) => a + b, 0) / humanOvrs.length
         : 86;
+    const diffCfg = this.getDifficultyConfig(room);
     const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
     const rawBands = isFranchise
       ? [
-          avgHumanOvr + 1.2,
-          avgHumanOvr + 0.5,
-          avgHumanOvr - 0.2,
-          avgHumanOvr - 0.9,
-          avgHumanOvr - 1.7,
-          avgHumanOvr - 2.5,
-          avgHumanOvr - 3.4,
-          avgHumanOvr - 4.3,
-          avgHumanOvr - 5.2,
-        ].map((v) => Math.max(78, Math.min(92, Math.round(v))))
-      : [90, 89, 88, 86, 85, 84, 82, 81, 79];
+          avgHumanOvr + 3.0 + diffCfg.aiOvrBoost,
+          avgHumanOvr + 2.0 + diffCfg.aiOvrBoost,
+          avgHumanOvr + 0.8 + diffCfg.aiOvrBoost,
+          avgHumanOvr - 0.5 + diffCfg.aiOvrBoost * 0.5,
+          avgHumanOvr - 2.0,
+          avgHumanOvr - 3.5,
+          avgHumanOvr - 5.0,
+          avgHumanOvr - 6.8,
+          avgHumanOvr - 8.5,
+        ].map((v) => Math.max(72, Math.min(93, Math.round(v))))
+      : [90, 88, 86, 84, 82, 80, 78, 76, 74].map((v) =>
+          Math.min(94, Math.round(v + diffCfg.aiOvrBoost))
+        );
     const targetBands = shuffle(rawBands).slice(0, chosenOrgs.length);
 
     const franchiseExcludedIgns = isFranchise
@@ -2672,15 +2735,24 @@ export class RoomManager {
         }
       : undefined;
 
+    const aiCoachPool = shuffle([...LEGENDARY_COACHES]);
     const aiTeamIds: string[] = [];
     for (let i = 0; i < chosenOrgs.length; i++) {
+      const target = targetBands[i] ?? 85;
       const aiTeam = this.createAiTeam(
         chosenOrgs[i],
         usedPlayerIds,
-        targetBands[i] ?? 84,
+        target,
         'ai',
         franchiseOpts
       );
+      // Top AI contenders hire real Head Coaches and build org cohesion
+      if (target >= avgHumanOvr - 0.5 && aiCoachPool.length > 0) {
+        aiTeam.coach = { ...aiCoachPool.pop()! };
+        aiTeam.cohesionBonus = diffCfg.aiOvrBoost >= 2 ? 0.6 : 0.4;
+        aiTeam.cohesionNotes = [`AI Org Infrastructure (+${aiTeam.cohesionBonus.toFixed(1)})`];
+        this.recalcTeamRating(aiTeam);
+      }
       room.teams[aiTeam.id] = aiTeam;
       aiTeamIds.push(aiTeam.id);
     }
@@ -3358,23 +3430,54 @@ export class RoomManager {
   }
 
   private applyMidSplitFatigue(room: RoomState): void {
+    const diffCfg = this.getDifficultyConfig(room);
     for (const hid of room.humanTeamIds) {
       const team = room.teams[hid];
       if (!team) continue;
-      if (Math.random() >= 0.45) continue;
       const starters = ROLES.map((r) => team.roster[r]).filter(
         (p): p is ProPlayer => Boolean(p)
       );
       if (starters.length === 0) continue;
-      const freshStarters = starters.filter((p) => !p.fatigued);
-      const pool = freshStarters.length > 0 ? freshStarters : starters;
-      const picked = pool[Math.floor(Math.random() * pool.length)];
-      picked.fatigued = true;
-      this.addSystemMessage(
-        room,
-        `😓 ${team.name}'s ${picked.ign} (${picked.role}) is fatigued (-2 OVR until rested on the bench)!`
-      );
+
+      // Fatigue check (players focused on MENTAL are resistant)
+      if (Math.random() < 0.45) {
+        const freshStarters = starters.filter(
+          (p) => !p.fatigued && p.trainingFocus !== 'MENTAL'
+        );
+        if (freshStarters.length > 0) {
+          const picked =
+            freshStarters[Math.floor(Math.random() * freshStarters.length)];
+          picked.fatigued = true;
+          this.addSystemMessage(
+            room,
+            `😓 ${team.name}'s ${picked.ign} (${picked.role}) is fatigued (-2 OVR until rested or Recovery camp)!`
+          );
+        }
+      }
+
+      // Form slump check (scaled by Difficulty; MENTAL focus protects against slumps)
+      if (Math.random() < diffCfg.slumpChance) {
+        const slumpable = starters.filter(
+          (p) => !p.slumped && p.trainingFocus !== 'MENTAL'
+        );
+        if (slumpable.length > 0) {
+          const picked = slumpable[Math.floor(Math.random() * slumpable.length)];
+          picked.slumped = true;
+          this.addSystemMessage(
+            room,
+            `📉 ${team.name}'s ${picked.ign} (${picked.role}) hit a cold streak / form slump (-2 OVR until rested or Recovery camp)!`
+          );
+          this.pushNews(
+            room,
+            'META',
+            `[SLUMP] ${picked.ign} (${team.name}) struggling on the new patch (-2 OVR slump)!`
+          );
+        }
+      }
+
+      this.recalcTeamRating(team);
     }
+    this.refreshPendingMatchesAndStandings(room);
   }
 
   private isHumanVsHuman(room: RoomState, match: MatchSeries): boolean {
@@ -4570,40 +4673,45 @@ export class RoomManager {
     const lcsPool = shuffle(REGIONAL_ORGS.LCS);
     const minorPool = shuffle(MINOR_REGION_ORGS);
 
-    // 6 international teams: strong LCK/LPL seeds + other major + minor region
-    const plan: Array<{ org: LeagueOrgTemplate; targetOvr: number }> = [];
+    const diffCfg = this.getDifficultyConfig(room);
+    const b = diffCfg.bossOvrBoost;
+    // 6 international teams: true LCK/LPL juggernaut bosses + other major + minor region
+    const plan: Array<{ org: LeagueOrgTemplate; targetOvr: number; isBoss?: boolean }> = [];
 
     if (homeLeague === 'LEC' || homeLeague === 'LCS') {
       const otherWestPool = homeLeague === 'LEC' ? lcsPool : lecPool;
       plan.push(
-        { org: lckPool[0], targetOvr: 93 },
-        { org: lckPool[1], targetOvr: 91 },
-        { org: lplPool[0], targetOvr: 92 },
-        { org: lplPool[1], targetOvr: 89 },
-        { org: otherWestPool[0], targetOvr: 86 },
-        { org: minorPool[0], targetOvr: 82 }
+        { org: lckPool[0], targetOvr: Math.min(97, 94 + b), isBoss: true },
+        { org: lckPool[1], targetOvr: Math.min(96, 92 + b), isBoss: true },
+        { org: lplPool[0], targetOvr: Math.min(96, 93 + b), isBoss: true },
+        { org: lplPool[1], targetOvr: Math.min(95, 91 + b), isBoss: true },
+        { org: otherWestPool[0], targetOvr: Math.min(92, 87 + b * 0.5) },
+        { org: minorPool[0], targetOvr: 83 }
       );
     } else if (homeLeague === 'LCK') {
       plan.push(
-        { org: lplPool[0], targetOvr: 93 },
-        { org: lplPool[1], targetOvr: 90 },
-        { org: lecPool[0], targetOvr: 87 },
-        { org: lecPool[1], targetOvr: 85 },
-        { org: lcsPool[0], targetOvr: 85 },
-        { org: minorPool[0], targetOvr: 82 }
+        { org: lplPool[0], targetOvr: Math.min(97, 94 + b), isBoss: true },
+        { org: lplPool[1], targetOvr: Math.min(96, 92 + b), isBoss: true },
+        { org: lecPool[0], targetOvr: Math.min(92, 88 + b * 0.5) },
+        { org: lecPool[1], targetOvr: Math.min(90, 86 + b * 0.5) },
+        { org: lcsPool[0], targetOvr: Math.min(90, 86 + b * 0.5) },
+        { org: minorPool[0], targetOvr: 83 }
       );
     } else {
       // LPL home league
       plan.push(
-        { org: lckPool[0], targetOvr: 94 },
-        { org: lckPool[1], targetOvr: 91 },
-        { org: lecPool[0], targetOvr: 87 },
-        { org: lecPool[1], targetOvr: 85 },
-        { org: lcsPool[0], targetOvr: 85 },
-        { org: minorPool[0], targetOvr: 82 }
+        { org: lckPool[0], targetOvr: Math.min(97, 94.5 + b), isBoss: true },
+        { org: lckPool[1], targetOvr: Math.min(96, 92.5 + b), isBoss: true },
+        { org: lecPool[0], targetOvr: Math.min(92, 88 + b * 0.5) },
+        { org: lecPool[1], targetOvr: Math.min(90, 86 + b * 0.5) },
+        { org: lcsPool[0], targetOvr: Math.min(90, 86 + b * 0.5) },
+        { org: minorPool[0], targetOvr: 83 }
       );
     }
 
+    const bossCoaches = shuffle(
+      LEGENDARY_COACHES.filter((c) => c.region === 'LCK' || c.region === 'LPL')
+    );
     const intlIds: string[] = [];
     for (const item of plan) {
       const aiTeam = this.createAiTeam(
@@ -4612,6 +4720,14 @@ export class RoomManager {
         item.targetOvr,
         'intl'
       );
+      if (item.isBoss) {
+        if (bossCoaches.length > 0) aiTeam.coach = { ...bossCoaches.pop()! };
+        aiTeam.formBonus = 0.5;
+        aiTeam.formNotes = ['International Boss Form (+0.5)'];
+        aiTeam.cohesionBonus = 0.6;
+        aiTeam.cohesionNotes = ['Championship Synergy (+0.6)'];
+        this.recalcTeamRating(aiTeam);
+      }
       room.teams[aiTeam.id] = aiTeam;
       intlIds.push(aiTeam.id);
     }
@@ -5946,6 +6062,7 @@ export class RoomManager {
           teamName: string;
           amount: number;
           years: 1 | 2 | 3;
+          isAi?: boolean;
         }> = [];
         for (const hid of room.humanTeamIds) {
           const amt = auction.bidsByTeam[hid]?.[cand.id] ?? 0;
@@ -5959,6 +6076,36 @@ export class RoomManager {
             });
           }
         }
+
+        // Wealthy AI orgs also compete in auctions so stars/wonderkids can't be stolen for $0.5M
+        const diffCfg = this.getDifficultyConfig(room);
+        const aiHomeOrgs = room.homeLeagueTeamIds
+          .map((id) => room.teams[id])
+          .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman));
+        if (aiHomeOrgs.length > 0) {
+          const bidderAi = aiHomeOrgs[Math.floor(Math.random() * aiHomeOrgs.length)];
+          const effVal = Math.max(cand.rating, (cand.potential ?? cand.rating) - 4);
+          const baseAiBid =
+            effVal >= 94
+              ? 6.5 + Math.random() * 3.5
+              : effVal >= 90
+                ? 4.0 + Math.random() * 2.5
+                : effVal >= 86
+                  ? 2.2 + Math.random() * 1.8
+                  : 1.2 + Math.random() * 1.0;
+          const aiBidM = Math.max(
+            1.0,
+            Math.round(baseAiBid * diffCfg.aiAuctionMult * 2) / 2
+          );
+          detailedBids.push({
+            teamId: bidderAi.id,
+            teamName: bidderAi.name,
+            amount: aiBidM,
+            years: 2,
+            isAi: true,
+          });
+        }
+
         detailedBids.sort((a, b) => {
           if (Math.abs(b.amount - a.amount) >= 0.001) {
             return b.amount - a.amount;
@@ -6943,8 +7090,30 @@ export class RoomManager {
         if (sp) {
           sp.seasonGrowthApplied = 0;
           sp.trainingGrowthThisSeason = 0;
-          if (!team.isHuman && (sp.age ?? 22) <= 23 && sp.rating < (sp.potential ?? 93)) {
-            sp.rating = Math.min(sp.potential ?? 93, sp.rating + (Math.random() < 0.65 ? 2 : 1));
+          sp.fatigued = false;
+          sp.slumped = false;
+          // Veteran aging curve: 25+ players face real decline risk each season
+          if (team.isHuman && (sp.age ?? 22) >= 25) {
+            const age = sp.age ?? 25;
+            const declineChance = age >= 27 ? 0.75 : 0.45;
+            if (Math.random() < declineChance) {
+              const drop = age >= 27 ? 2 : 1;
+              adjustPlayerRating(sp, -drop);
+              this.addSystemMessage(
+                room,
+                `⏳ ${sp.ign} (${age}y, ${team.name}) declined -${drop} OVR with age (${sp.rating} OVR).`
+              );
+            }
+          }
+          // AI orgs actively develop their rosters & upgrade each year so league stays competitive
+          if (!team.isHuman) {
+            const diffCfg = this.getDifficultyConfig(room);
+            const cap = Math.min(96, sp.potential ?? 94);
+            if (sp.rating < cap) {
+              const bump =
+                diffCfg.aiOvrBoost >= 2 ? 2 : Math.random() < 0.7 ? 2 : 1;
+              sp.rating = Math.min(cap, sp.rating + bump);
+            }
           }
         }
       }
@@ -8228,8 +8397,9 @@ export class RoomManager {
     } else if (program === 'RECOVERY') {
       let clearedCount = 0;
       for (const p of allPlayers) {
-        if (p.fatigued || p.wantsTrade) clearedCount++;
+        if (p.fatigued || p.slumped || p.wantsTrade) clearedCount++;
         p.fatigued = false;
+        p.slumped = false;
         p.wantsTrade = false;
       }
       let boostedIgn: string | null = null;

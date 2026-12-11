@@ -17,7 +17,15 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { GameMode, HOME_LEAGUES, HomeLeague, LogoIconId, RoomState, TeamLogo } from '@shared/types';
+import {
+  DifficultyLevel,
+  GameMode,
+  HOME_LEAGUES,
+  HomeLeague,
+  LogoIconId,
+  RoomState,
+  TeamLogo,
+} from '@shared/types';
 import { LOGO_ICONS, LOGO_PALETTES } from '@shared/logos';
 import {
   getSavedPlayerName,
@@ -34,6 +42,36 @@ interface LobbyViewProps {
   busy: boolean;
   onAction: (event: string, payload: Record<string, unknown>) => Promise<boolean>;
 }
+
+const DIFFICULTY_OPTIONS: Array<{
+  id: DifficultyLevel;
+  label: string;
+  desc: string;
+  accent: string;
+  bg: string;
+}> = [
+  {
+    id: 'STANDARD',
+    label: 'Standard',
+    desc: 'Balanced AI rivals, standard auction competition, light slump risk.',
+    accent: '#34d399',
+    bg: 'rgba(52, 211, 153, 0.14)',
+  },
+  {
+    id: 'PRO',
+    label: 'Pro',
+    desc: 'Coached AI contenders, 94–96 LCK/LPL bosses, aggressive AI auction bids.',
+    accent: '#c8aa6e',
+    bg: 'rgba(200, 170, 110, 0.16)',
+  },
+  {
+    id: 'NIGHTMARE',
+    label: 'Nightmare',
+    desc: 'Ruthless AI superteams, 95–97 Worlds bosses, fierce bidding wars & slumps.',
+    accent: '#f87171',
+    bg: 'rgba(248, 113, 113, 0.16)',
+  },
+];
 
 const GAME_MODES: Array<{
   id: GameMode;
@@ -331,6 +369,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const handleUpdateSettings = (patch: {
     gameMode?: GameMode;
+    difficulty?: DifficultyLevel;
     homeLeague?: HomeLeague;
     rerollsPerPlayer?: number;
   }) => {
@@ -1477,6 +1516,52 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     <div style={{ fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
                       {mode.desc}
                     </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Difficulty Selector */}
+          <div>
+            <label style={labelStyle}>Difficulty</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              {DIFFICULTY_OPTIONS.map((opt) => {
+                const active = (room.settings.difficulty ?? 'PRO') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={!isHost || busy}
+                    onClick={() => handleUpdateSettings({ difficulty: opt.id })}
+                    style={{
+                      padding: '10px 10px',
+                      borderRadius: 9,
+                      border: active
+                        ? `1.5px solid ${opt.accent}`
+                        : '1px solid rgba(200, 170, 110, 0.2)',
+                      background: active ? opt.bg : 'rgba(6, 12, 24, 0.65)',
+                      textAlign: 'left',
+                      cursor: isHost ? 'pointer' : 'default',
+                      opacity: !isHost && !active ? 0.65 : 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 3,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 13,
+                        fontWeight: 800,
+                        color: active ? opt.accent : '#f0e6d2',
+                      }}
+                    >
+                      {opt.label}
+                    </span>
+                    <span style={{ fontSize: 10.5, color: '#94a3b8', lineHeight: 1.35 }}>
+                      {opt.desc}
+                    </span>
                   </button>
                 );
               })}

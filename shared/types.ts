@@ -369,6 +369,7 @@ export interface CompetitorTeam {
   tag: string;
   logo: TeamLogo;
   region: Region;
+  leagueTier?: 1 | 2; // 1 = Tier 1 Main League (LEC/LCK/LPL/LCS), 2 = Tier 2 Academy/Challengers
   isHuman: boolean;
   ownerPlayerId?: string;
   ownerName?: string;
@@ -490,11 +491,20 @@ export interface LeagueStandingRow {
   headToHeadWins: Record<string, number>;
 }
 
+export interface AcademySplitState {
+  leagueName: string; // e.g., "LEC Academy (ERL)", "LCK Challengers"
+  currentRound: number;
+  totalRounds: number;
+  schedule: MatchSeries[][];
+  standings: LeagueStandingRow[];
+  playoffs: SplitState['playoffs'];
+}
+
 export interface SplitState {
   name: 'SPRING' | 'SUMMER';
-  currentRound: number; // 1..7
+  currentRound: number; // 1..18
   totalRounds: number;
-  schedule: MatchSeries[][]; // schedule[roundIdx] = 4 matches
+  schedule: MatchSeries[][]; // schedule[roundIdx] = 5 matches
   standings: LeagueStandingRow[];
   playoffs: {
     byeTeamIds?: string[]; // #1 and #2 seeds with R1 bye in 6-team bracket
@@ -513,6 +523,7 @@ export interface SplitState {
     runnerUpId: string | null;
     qualifiedIds: string[]; // Top 2 for MSI (Spring), Top 4 for Worlds (Summer)
   };
+  academy?: AcademySplitState | null; // Parallel Tier 2 Academy League in Franchise Manager
 }
 
 export interface MsiState {
@@ -532,6 +543,17 @@ export interface WorldsGroup {
   advancingIds: string[]; // top 2
 }
 
+export interface AcademyGauntletState {
+  leagueName: string;
+  autoPromotedTeamId: string; // Summer Academy Champion (automatic Tier 1 spot)
+  seed2TeamId: string;
+  seed3TeamId: string;
+  seed4TeamId: string;
+  semifinal: MatchSeries; // #3 vs #4 (Bo5)
+  final: MatchSeries | null; // #2 vs Winner of Semifinal (Bo5)
+  gauntletWinnerId: string | null; // 2nd Promotion spot to Tier 1!
+}
+
 export interface WorldsState {
   participantIds: string[]; // 16 teams
   groups: WorldsGroup[];
@@ -547,6 +569,7 @@ export interface WorldsState {
     teamName: string;
     points: number;
   };
+  academyGauntlet?: AcademyGauntletState | null; // End-of-season Academy Promotion Gauntlet
 }
 
 export interface H2HRecord {
@@ -573,7 +596,8 @@ export interface RoomState {
   seasonYear: number; // 1, 2, 3...
   settings: RoomSettings;
   teams: Record<string, CompetitorTeam>; // all active teams (human + home league AI + international AI)
-  homeLeagueTeamIds: string[]; // 8 teams in the home league
+  homeLeagueTeamIds: string[]; // Tier 1 Main League (10 teams)
+  academyLeagueTeamIds?: string[]; // Tier 2 Academy League (10 teams in Franchise Manager)
   humanTeamIds: string[]; // 1..4 human team IDs
   spring: SplitState | null;
   msi: MsiState | null;

@@ -124,18 +124,18 @@ export function generateRegionalRegen(params: {
 
   const baseMin = params.minOvr ?? (73 + academyLv * 2);
   const baseMax = params.maxOvr ?? (80 + academyLv * 2);
-  const rating = Math.min(89, Math.max(68, randInt(baseMin, baseMax)));
+  const rating = Math.min(89, Math.max(48, randInt(baseMin, baseMax)));
 
   // High-upside potential so well-managed LEC/LCS squads can genuinely rival LCK/LPL!
   // Academy Lv1 can uncover up to 96 POT, Lv2 up to 97 POT, and maxed Lv3 up to 99 POT!
-  const potFloor = Math.min(92, rating + 5 + academyLv * 2);
+  const potFloor = Math.min(92, Math.max(72, rating + 14 + academyLv * 2));
   const potCeil = academyLv === 1 ? 96 : academyLv === 2 ? 97 : 99;
   const generationalChance = academyLv === 1 ? 0.16 : academyLv === 2 ? 0.24 : 0.34;
   const rawPot =
     Math.random() < generationalChance
-      ? randInt(93, potCeil)
+      ? randInt(92, potCeil)
       : randInt(potFloor, potCeil);
-  const potential = Math.max(rating + 3, Math.min(99, rawPot));
+  const potential = Math.max(rating + 8, Math.min(99, rawPot));
 
   const uid = Math.random().toString(36).slice(2, 7);
   return {
@@ -173,6 +173,8 @@ export function generateRegionalRegenRoster(params: {
   year: number;
   academyLevel?: number;
   usedIgns?: Set<string>;
+  minOvr?: number;
+  maxOvr?: number;
 }): {
   id: string;
   teamName: string;
@@ -195,8 +197,8 @@ export function generateRegionalRegenRoster(params: {
       year: params.year,
       academyLevel: params.academyLevel ?? 2,
       usedIgns: used,
-      minOvr: 74,
-      maxOvr: 84,
+      minOvr: params.minOvr ?? 74,
+      maxOvr: params.maxOvr ?? 84,
     });
     used.add(p.ign.toLowerCase());
     players[role] = p;

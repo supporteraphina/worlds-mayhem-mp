@@ -105,6 +105,13 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
   const [inspectTeamId, setInspectTeamId] = useState<string | null>(null);
   const [selectedRoundIdx, setSelectedRoundIdx] = useState<number>(0);
   const [rankingsOpen, setRankingsOpen] = useState<boolean>(false);
+  const [viewingTier, setViewingTier] = useState<1 | 2>(() => myTeam?.leagueTier ?? 1);
+
+  useEffect(() => {
+    if (myTeam?.leagueTier) {
+      setViewingTier(myTeam.leagueTier);
+    }
+  }, [myTeam?.leagueTier, room.phase]);
 
   const activeSplit: SplitState | null =
     room.phase === 'SPRING_REGULAR' || room.phase === 'SPRING_PLAYOFFS'
@@ -112,6 +119,25 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       : room.phase === 'SUMMER_REGULAR' || room.phase === 'SUMMER_PLAYOFFS'
         ? room.summer
         : null;
+
+  const hasAcademyLeague = Boolean(activeSplit?.academy);
+  const effectiveTier: 1 | 2 = hasAcademyLeague ? viewingTier : 1;
+  const displayedStandings =
+    effectiveTier === 2 && activeSplit?.academy
+      ? activeSplit.academy.standings
+      : activeSplit?.standings ?? [];
+  const displayedSchedule =
+    effectiveTier === 2 && activeSplit?.academy
+      ? activeSplit.academy.schedule
+      : activeSplit?.schedule ?? [];
+  const displayedPlayoffs =
+    effectiveTier === 2 && activeSplit?.academy
+      ? activeSplit.academy.playoffs
+      : activeSplit?.playoffs ?? null;
+  const displayedLeagueTitle =
+    effectiveTier === 2 && activeSplit?.academy
+      ? activeSplit.academy.leagueName
+      : room.settings.homeLeague;
 
   // Auto-follow current round when split advances
   useEffect(() => {
@@ -134,7 +160,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'SPRING_REGULAR': {
         const split = room.spring;
         const allDone = Boolean(
-          split && split.schedule.flat().every((m) => m.status === 'COMPLETED')
+          split &&
+            split.schedule.flat().every((m) => m.status === 'COMPLETED') &&
+            (!split.academy ||
+              split.academy.schedule.flat().every((m) => m.status === 'COMPLETED'))
         );
         const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
         return {
@@ -148,7 +177,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         };
       }
       case 'SPRING_PLAYOFFS': {
-        const finalsDone = room.spring?.playoffs.finals?.status === 'COMPLETED';
+        const finalsDone =
+          room.spring?.playoffs.finals?.status === 'COMPLETED' &&
+          (!room.spring?.academy ||
+            room.spring.academy.playoffs.finals?.status === 'COMPLETED');
         return {
           title: `${league} SPRING PLAYOFFS · TOP 6 DOUBLE-ELIM Bo5`,
           subtitle: 'Top 2 teams qualify for the Mid-Season Invitational (MSI)!',
@@ -182,7 +214,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'SUMMER_REGULAR': {
         const split = room.summer;
         const allDone = Boolean(
-          split && split.schedule.flat().every((m) => m.status === 'COMPLETED')
+          split &&
+            split.schedule.flat().every((m) => m.status === 'COMPLETED') &&
+            (!split.academy ||
+              split.academy.schedule.flat().every((m) => m.status === 'COMPLETED'))
         );
         const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
         return {
@@ -196,7 +231,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         };
       }
       case 'SUMMER_PLAYOFFS': {
-        const finalsDone = room.summer?.playoffs.finals?.status === 'COMPLETED';
+        const finalsDone =
+          room.summer?.playoffs.finals?.status === 'COMPLETED' &&
+          (!room.summer?.academy ||
+            room.summer.academy.playoffs.finals?.status === 'COMPLETED');
         return {
           title: `${league} SUMMER PLAYOFFS · TOP 6 DOUBLE-ELIM Bo5`,
           subtitle: 'Crown the Summer Champion & finalize seeding for the World Championship!',
@@ -226,17 +264,21 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'WORLDS_KNOCKOUT': {
         const w = room.worlds;
         const finalsDone = w?.finals?.status === 'COMPLETED';
-        const subStage = finalsDone
-          ? 'WORLD CHAMPION CROWNED'
-          : w?.finals
-            ? 'GRAND FINALS'
-            : w && w.semifinals.length > 0 && w.semifinals.some((m) => m.status !== 'COMPLETED')
-              ? 'SEMIFINALS'
-              : 'QUARTERFINALS';
+        const gauntletDone = !w?.academyGauntlet || Boolean(w.academyGauntlet.gauntletWinnerId);
+        const subStage =
+          finalsDone && gauntletDone
+            ? 'WORLD CHAMPION CROWNED'
+            : w?.finals
+              ? 'GRAND FINALS'
+              : w && w.semifinals.length > 0 && w.semifinals.some((m) => m.status !== 'COMPLETED')
+                ? 'SEMIFINALS'
+                : 'QUARTERFINALS';
         return {
           title: `WORLD CHAMPIONSHIP · ${subStage}`,
-          subtitle: '8-Team Bo5 Single-Elimination Bracket for the Summoner’s Cup',
-          canAdvance: Boolean(finalsDone),
+          subtitle: w?.academyGauntlet
+            ? '8-Team Worlds Bo5 Bracket + Academy Promotion Gauntlet (Bo5)'
+            : '8-Team Bo5 Single-Elimination Bracket for the Summoner’s Cup',
+          canAdvance: Boolean(finalsDone && gauntletDone),
           advanceLabel: 'View Season Recap & Awards',
           simRoundLabel: 'Sim Round',
           simEndLabel: 'Sim to Worlds Finals End',
@@ -1394,7 +1436,11 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               <Sparkles size={16} />
               {stageMeta.advanceLabel}
             </button>
-          ) : room.phase === 'WORLDS_KNOCKOUT' ? (
+          ) : room.phase === 'WORLDS_KNOCKOUT' &&
+            Boolean(
+              room.worlds &&
+                room.humanTeamIds.some((hid) => room.worlds!.participantIds.includes(hid))
+            ) ? (
             <div
               style={{
                 display: 'inline-flex',
@@ -1466,6 +1512,85 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       </div>
 
       {/* ================================================================= */}
+      {/* TIER 1 / TIER 2 ACADEMY SWITCHER BAR (Franchise Manager)          */}
+      {/* ================================================================= */}
+      {hasAcademyLeague && activeSplit?.academy && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginBottom: 16,
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: 'rgba(8, 15, 28, 0.88)',
+            border: '1px solid rgba(200, 170, 110, 0.28)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {([1, 2] as const).map((tier) => {
+              const active = effectiveTier === tier;
+              const isMyTier = (myTeam?.leagueTier ?? 1) === tier;
+              const label =
+                tier === 1
+                  ? `Tier 1 · ${league}`
+                  : `Tier 2 · ${activeSplit.academy!.leagueName}`;
+              return (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setViewingTier(tier)}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: 8,
+                    border: active
+                      ? tier === 1
+                        ? '1.5px solid #c8aa6e'
+                        : '1.5px solid #0ac8b9'
+                      : '1px solid rgba(148, 163, 184, 0.22)',
+                    background: active
+                      ? tier === 1
+                        ? 'rgba(200, 170, 110, 0.18)'
+                        : 'rgba(10, 200, 185, 0.18)'
+                      : 'rgba(6, 12, 24, 0.6)',
+                    color: active ? (tier === 1 ? '#f5dfa4' : '#5eead4') : '#94a3b8',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>{label}</span>
+                  {isMyTier && (
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 900,
+                        padding: '1px 5px',
+                        borderRadius: 4,
+                        background: tier === 1 ? '#c8aa6e' : '#0ac8b9',
+                        color: '#04121e',
+                      }}
+                    >
+                      YOUR LEAGUE
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <span style={{ fontSize: 11, color: '#94a3b8' }}>
+            Top 2 in {activeSplit.academy.leagueName} promote to {league} · Bottom 2 in {league}{' '}
+            relegate
+          </span>
+        </div>
+      )}
+
+      {/* ================================================================= */}
       {/* VIEW 1: REGULAR SEASON (SPRING_REGULAR / SUMMER_REGULAR)          */}
       {/* ================================================================= */}
       {(room.phase === 'SPRING_REGULAR' || room.phase === 'SUMMER_REGULAR') && activeSplit && (
@@ -1496,18 +1621,25 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   letterSpacing: '0.06em',
                 }}
               >
-                {league} STANDINGS
+                {displayedLeagueTitle} STANDINGS
               </h2>
               <span style={{ fontSize: 11, color: '#94a3b8' }}>Click any team to inspect roster</span>
             </div>
 
-            {renderStandingsTable(activeSplit.standings, 6, 'TOP 6 QUALIFY FOR PLAYOFFS (#1–#2 BYE)', false)}
+            {renderStandingsTable(
+              displayedStandings,
+              6,
+              effectiveTier === 2
+                ? 'TOP 6 QUALIFY FOR PROMOTION PLAYOFFS (TOP 2 → TIER 1)'
+                : 'TOP 6 QUALIFY FOR PLAYOFFS (#1–#2 BYE)',
+              false
+            )}
           </div>
 
-          {/* Right: Round Tabs & 4 Matchups */}
+          {/* Right: Round Tabs & Matchups */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              {activeSplit.schedule.map((roundMatches, idx) => {
+              {displayedSchedule.map((roundMatches, idx) => {
                 const isSelected = idx === selectedRoundIdx;
                 const roundDone = roundMatches.every((m) => m.status === 'COMPLETED');
                 return (
@@ -1539,7 +1671,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {(activeSplit.schedule[selectedRoundIdx] ?? []).map((match) => renderMatchCard(match))}
+              {(displayedSchedule[selectedRoundIdx] ?? []).map((match) => renderMatchCard(match))}
             </div>
           </div>
         </div>
@@ -1548,10 +1680,10 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       {/* ================================================================= */}
       {/* VIEW 2: DOMESTIC PLAYOFFS (SPRING_PLAYOFFS / SUMMER_PLAYOFFS)     */}
       {/* ================================================================= */}
-      {(room.phase === 'SPRING_PLAYOFFS' || room.phase === 'SUMMER_PLAYOFFS') && activeSplit && (
+      {(room.phase === 'SPRING_PLAYOFFS' || room.phase === 'SUMMER_PLAYOFFS') && activeSplit && displayedPlayoffs && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
           {/* Champion & Qualification Banner */}
-          {activeSplit.playoffs.championId && room.teams[activeSplit.playoffs.championId] && (
+          {displayedPlayoffs.championId && room.teams[displayedPlayoffs.championId] && (
             <div
               className="hex-card"
               style={{
@@ -1570,28 +1702,34 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <Trophy size={32} color="#facc15" />
                 <TeamBadge
-                  logo={room.teams[activeSplit.playoffs.championId].logo}
-                  tag={room.teams[activeSplit.playoffs.championId].tag}
-                  teamName={room.teams[activeSplit.playoffs.championId].name}
-                  useOfficialLogo={!room.teams[activeSplit.playoffs.championId].isHuman}
+                  logo={room.teams[displayedPlayoffs.championId].logo}
+                  tag={room.teams[displayedPlayoffs.championId].tag}
+                  teamName={room.teams[displayedPlayoffs.championId].name}
+                  useOfficialLogo={!room.teams[displayedPlayoffs.championId].isHuman}
                   size={48}
                 />
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 800, color: '#facc15', letterSpacing: '0.14em' }}>
-                    {league} {activeSplit.name} CHAMPION
+                    {displayedLeagueTitle} {activeSplit.name} CHAMPION
                   </div>
                   <div style={{ fontFamily: "'Cinzel', serif", fontSize: 22, fontWeight: 800, color: '#f0e6d2' }}>
-                    {room.teams[activeSplit.playoffs.championId].name}
+                    {room.teams[displayedPlayoffs.championId].name}
                   </div>
                 </div>
               </div>
 
-              {activeSplit.playoffs.qualifiedIds.length > 0 && (
+              {displayedPlayoffs.qualifiedIds.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#5eead4' }}>
-                    {activeSplit.name === 'SPRING' ? 'MSI QUALIFIED:' : 'WORLDS QUALIFIED:'}
+                    {effectiveTier === 2
+                      ? activeSplit.name === 'SPRING'
+                        ? 'SPRING ACADEMY FINALISTS:'
+                        : `AUTO-PROMOTED (#1) & GAUNTLET (#2):`
+                      : activeSplit.name === 'SPRING'
+                        ? 'MSI QUALIFIED:'
+                        : 'WORLDS QUALIFIED:'}
                   </span>
-                  {activeSplit.playoffs.qualifiedIds.map((qid) => {
+                  {displayedPlayoffs.qualifiedIds.map((qid) => {
                     const qt = room.teams[qid];
                     if (!qt) return null;
                     return (
@@ -1656,27 +1794,27 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   alignItems: 'center',
                 }}
               >
-                {(activeSplit.playoffs.upperQf1 || activeSplit.playoffs.upperQf2) && (
+                {(displayedPlayoffs.upperQf1 || displayedPlayoffs.upperQf2) && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: '#c8aa6e', letterSpacing: '0.08em' }}>
                       UPPER QUARTERFINALS
                     </div>
-                    {renderBracketCard(activeSplit.playoffs.upperQf1 ?? null, 'UPPER QF 1 (#3 vs #6)')}
-                    {renderBracketCard(activeSplit.playoffs.upperQf2 ?? null, 'UPPER QF 2 (#4 vs #5)')}
+                    {renderBracketCard(displayedPlayoffs.upperQf1 ?? null, 'UPPER QF 1 (#3 vs #6)')}
+                    {renderBracketCard(displayedPlayoffs.upperQf2 ?? null, 'UPPER QF 2 (#4 vs #5)')}
                   </div>
                 )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: '#c8aa6e', letterSpacing: '0.08em' }}>
                     UPPER SEMIFINALS
                   </div>
-                  {renderBracketCard(activeSplit.playoffs.semifinal1, 'UPPER SF 1 (#1 vs QF2 W)')}
-                  {renderBracketCard(activeSplit.playoffs.semifinal2, 'UPPER SF 2 (#2 vs QF1 W)')}
+                  {renderBracketCard(displayedPlayoffs.semifinal1, 'UPPER SF 1 (#1 vs QF2 W)')}
+                  {renderBracketCard(displayedPlayoffs.semifinal2, 'UPPER SF 2 (#2 vs QF1 W)')}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: '#5eead4', letterSpacing: '0.08em' }}>
                     UPPER FINALS
                   </div>
-                  {renderBracketCard(activeSplit.playoffs.upperFinals ?? null, 'UPPER BRACKET FINALS')}
+                  {renderBracketCard(displayedPlayoffs.upperFinals ?? null, 'UPPER BRACKET FINALS')}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div
@@ -1691,8 +1829,8 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                     GRAND FINALS (Bo5)
                   </div>
                   {renderBracketCard(
-                    activeSplit.playoffs.finals,
-                    `${league} ${activeSplit.name} GRAND FINALS`,
+                    displayedPlayoffs.finals,
+                    `${displayedLeagueTitle} ${activeSplit.name} GRAND FINALS`,
                     true
                   )}
                 </div>
@@ -1735,35 +1873,35 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   alignItems: 'center',
                 }}
               >
-                {(activeSplit.playoffs.upperQf1 || activeSplit.playoffs.lowerRound1A) ? (
+                {(displayedPlayoffs.upperQf1 || displayedPlayoffs.lowerRound1A) ? (
                   <>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                       {renderBracketCard(
-                        activeSplit.playoffs.lowerRound1A ?? null,
+                        displayedPlayoffs.lowerRound1A ?? null,
                         'LOWER ROUND 1A (ELIMINATION)'
                       )}
                       {renderBracketCard(
-                        activeSplit.playoffs.lowerRound1B ?? null,
+                        displayedPlayoffs.lowerRound1B ?? null,
                         'LOWER ROUND 1B (ELIMINATION)'
                       )}
                     </div>
                     {renderBracketCard(
-                      activeSplit.playoffs.lowerRound2 ?? null,
+                      displayedPlayoffs.lowerRound2 ?? null,
                       'LOWER ROUND 2 (ELIMINATION)'
                     )}
                     {renderBracketCard(
-                      activeSplit.playoffs.lowerFinals ?? null,
+                      displayedPlayoffs.lowerFinals ?? null,
                       'LOWER BRACKET FINALS (ELIMINATION)'
                     )}
                   </>
                 ) : (
                   <>
                     {renderBracketCard(
-                      activeSplit.playoffs.lowerRound1 ?? null,
+                      displayedPlayoffs.lowerRound1 ?? null,
                       'LOWER ROUND 1 (ELIMINATION)'
                     )}
                     {renderBracketCard(
-                      activeSplit.playoffs.lowerFinals ?? null,
+                      displayedPlayoffs.lowerFinals ?? null,
                       'LOWER BRACKET FINALS (ELIMINATION)'
                     )}
                   </>
@@ -1922,6 +2060,130 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           ))}
         </div>
       )}
+
+      {/* ================================================================= */}
+      {/* ACADEMY PROMOTION GAUNTLET (End-of-Season Bo5, alongside Worlds)  */}
+      {/* ================================================================= */}
+      {(room.phase === 'WORLDS_GROUPS' || room.phase === 'WORLDS_KNOCKOUT') &&
+        room.worlds?.academyGauntlet && (() => {
+          const g = room.worlds!.academyGauntlet!;
+          const autoTeam = room.teams[g.autoPromotedTeamId];
+          const winnerTeam = g.gauntletWinnerId ? room.teams[g.gauntletWinnerId] : null;
+          return (
+            <div
+              className="hex-card"
+              style={{
+                ...cardStyle,
+                padding: '18px 22px',
+                borderColor: 'rgba(10, 200, 185, 0.55)',
+                background:
+                  'linear-gradient(135deg, rgba(10, 200, 185, 0.12) 0%, rgba(12, 22, 39, 0.96) 60%)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 900,
+                      color: '#5eead4',
+                      letterSpacing: '0.14em',
+                    }}
+                  >
+                    {g.leagueName.toUpperCase()} · END-OF-SEASON PROMOTION GAUNTLET (Bo5)
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: "'Cinzel', serif",
+                      fontSize: 18,
+                      fontWeight: 800,
+                      color: '#f0e6d2',
+                      marginTop: 2,
+                    }}
+                  >
+                    Fight for the Final Promotion Spot to Tier 1 {league}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {autoTeam && (
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        background: 'rgba(250, 204, 21, 0.14)',
+                        border: '1px solid rgba(250, 204, 21, 0.5)',
+                        color: '#fef08a',
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      <TeamBadge
+                        logo={autoTeam.logo}
+                        tag={autoTeam.tag}
+                        teamName={autoTeam.name}
+                        useOfficialLogo={!autoTeam.isHuman}
+                        size={18}
+                      />
+                      <span>#1 AUTO-PROMOTED: {autoTeam.name}</span>
+                    </div>
+                  )}
+                  {winnerTeam && (
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        background: 'rgba(10, 200, 185, 0.18)',
+                        border: '1px solid rgba(10, 200, 185, 0.65)',
+                        color: '#5eead4',
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      <TeamBadge
+                        logo={winnerTeam.logo}
+                        tag={winnerTeam.tag}
+                        teamName={winnerTeam.name}
+                        useOfficialLogo={!winnerTeam.isHuman}
+                        size={18}
+                      />
+                      <span>GAUNTLET PROMOTED: {winnerTeam.name}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  gap: 16,
+                  alignItems: 'center',
+                }}
+              >
+                {renderBracketCard(g.semifinal, 'GAUNTLET SEMIFINAL (#3 vs #4 · Bo5)')}
+                {renderBracketCard(g.final, 'GAUNTLET FINAL (#2 vs SF WINNER · Bo5)', true)}
+              </div>
+            </div>
+          );
+        })()}
 
       {/* ================================================================= */}
       {/* VIEW 5: WORLDS KNOCKOUTS (8-TEAM GOLD HEXTECH BRACKET)            */}

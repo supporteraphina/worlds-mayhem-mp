@@ -69,6 +69,25 @@ function findMatchById(room: RoomState | null, matchId: string | null): MatchSer
       room.spring.playoffs.lowerFinals,
       room.spring.playoffs.finals
     );
+    if (room.spring.academy) {
+      for (const round of room.spring.academy.schedule) {
+        pools.push(...round);
+      }
+      const ap = room.spring.academy.playoffs;
+      pools.push(
+        ap.upperQf1,
+        ap.upperQf2,
+        ap.semifinal1,
+        ap.semifinal2,
+        ap.upperFinals,
+        ap.lowerRound1,
+        ap.lowerRound1A,
+        ap.lowerRound1B,
+        ap.lowerRound2,
+        ap.lowerFinals,
+        ap.finals
+      );
+    }
   }
 
   if (room.msi) {
@@ -92,6 +111,25 @@ function findMatchById(room: RoomState | null, matchId: string | null): MatchSer
       room.summer.playoffs.lowerFinals,
       room.summer.playoffs.finals
     );
+    if (room.summer.academy) {
+      for (const round of room.summer.academy.schedule) {
+        pools.push(...round);
+      }
+      const ap = room.summer.academy.playoffs;
+      pools.push(
+        ap.upperQf1,
+        ap.upperQf2,
+        ap.semifinal1,
+        ap.semifinal2,
+        ap.upperFinals,
+        ap.lowerRound1,
+        ap.lowerRound1A,
+        ap.lowerRound1B,
+        ap.lowerRound2,
+        ap.lowerFinals,
+        ap.finals
+      );
+    }
   }
 
   if (room.worlds) {

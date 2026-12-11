@@ -36,6 +36,7 @@ import {
 import {
   generateRegionalRegen,
   generateRegionalRegenRoster,
+  getScoutGrade,
 } from '../../shared/regenGenerator.js';
 import { DEFAULT_HUMAN_LOGOS, LOGO_ICONS } from '../../shared/logos.js';
 import {
@@ -84,7 +85,7 @@ function defaultFacilities(): FacilityLevels {
   return { training: 1, academy: 1, analytics: 1 };
 }
 
-function enrichFranchisePlayer(p: ProPlayer): ProPlayer {
+function enrichFranchisePlayer(p: ProPlayer, scouted = false): ProPlayer {
   const cloned = clonePlayer(p);
   if (cloned.age === undefined) {
     cloned.age = randInt(19, 25);
@@ -99,7 +100,74 @@ function enrichFranchisePlayer(p: ProPlayer): ProPlayer {
       Math.min(97, Math.max(cloned.rating + 2, cloned.rating + randInt(2, 6)));
     cloned.trainingFocus = cloned.trainingFocus ?? 'MECHANICS';
   }
+  cloned.scoutGrade = cloned.scoutGrade ?? getScoutGrade(cloned.potential);
+  cloned.scouted = cloned.scouted ?? scouted;
   return cloned;
+}
+
+function getModernFranchisePlayers(region?: Region): ProPlayer[] {
+  const modern = ALL_PLAYERS.filter(
+    (p) => p.year >= 2022 && (!region || p.region === region)
+  ).sort((a, b) => b.year - a.year || b.rating - a.rating);
+  const seenIgns = new Set<string>();
+  const deduped: ProPlayer[] = [];
+  for (const p of modern) {
+    const key = p.ign.toLowerCase();
+    if (seenIgns.has(key)) continue;
+    seenIgns.add(key);
+    deduped.push(p);
+  }
+  return deduped;
+}
+
+function getModernFranchiseTeams(
+  homeLeague: HomeLeague,
+  seasonYear: number,
+  allRegions = false
+): HistoricalTeam[] {
+  const modern = HISTORICAL_TEAMS.filter(
+    (ht) => ht.year >= 2022 && (allRegions || ht.region === homeLeague)
+  ).sort((a, b) => b.year - a.year);
+
+  const seenOrgs = new Set<string>();
+  const seenPlayerIgns = new Set<string>();
+  const result: HistoricalTeam[] = [];
+
+  for (const ht of modern) {
+    const orgKey = `${ht.region}:${ht.shortName.toLowerCase()}`;
+    if (seenOrgs.has(orgKey)) continue;
+    seenOrgs.add(orgKey);
+
+    const players = {} as Record<Role, ProPlayer>;
+    for (const r of ROLES) {
+      const orig = ht.players[r];
+      const ignKey = orig.ign.toLowerCase();
+      if (seenPlayerIgns.has(ignKey)) {
+        const regen = generateRegionalRegen({
+          region: homeLeague,
+          role: r,
+          year: 2025 + seasonYear,
+          academyLevel: 2,
+          usedIgns: seenPlayerIgns,
+          minOvr: 75,
+          maxOvr: 84,
+        });
+        players[r] = regen;
+        seenPlayerIgns.add(regen.ign.toLowerCase());
+      } else {
+        players[r] = enrichFranchisePlayer(orig, false);
+        seenPlayerIgns.add(ignKey);
+      }
+    }
+
+    result.push({
+      ...ht,
+      worldsResult: `Current ${ht.region} Roster`,
+      players,
+    });
+  }
+
+  return result;
 }
 
 function uid(prefix: string): string {
@@ -1833,6 +1901,7 @@ export class RoomManager {
       this.recalcTeamRating(team);
       team.draftRound = 1;
       team.rerollsLeft = room.settings.rerollsPerPlayer;
+      team.scoutReportsLeft = 5;
       team.currentDraftOffer = null;
       team.preSpringTransfer = defaultPreSpringState();
       team.preSummerTransfer = defaultPreSummerState();
@@ -1965,7 +2034,7 @@ export class RoomManager {
     }
 
     const basePool = isFranchise
-      ? HISTORICAL_TEAMS.filter((ht) => ht.region === homeLeague)
+      ? getModernFranchiseTeams(homeLeague, room.seasonYear, false)
       : HISTORICAL_TEAMS;
     const sourcePool = basePool.length > 0 ? basePool : HISTORICAL_TEAMS;
 
@@ -1985,7 +2054,11 @@ export class RoomManager {
         );
       });
 
-    const targetHistoricalCount = isFranchise && count >= 3 ? count - 1 : count;
+    // In Franchise Manager, mix Current Pro Teams (up to 2) + Fresh Academy Prospect Teams (1-2)
+    const targetHistoricalCount =
+      isFranchise && count >= 3
+        ? Math.min(count - 1, basePool.length >= 4 ? 2 : 1)
+        : count;
 
     const preferred = shuffle(
       sourcePool.filter(
@@ -2033,7 +2106,7 @@ export class RoomManager {
       const enrichedPicked = picked.map((ht) => {
         const players = {} as Record<Role, ProPlayer>;
         for (const r of ROLES) {
-          players[r] = enrichFranchisePlayer(ht.players[r]);
+          players[r] = enrichFranchisePlayer(ht.players[r], false);
         }
         return {
           ...ht,
@@ -2041,19 +2114,23 @@ export class RoomManager {
         };
       });
 
-      if (count >= 3) {
-        const usedIgns = new Set<string>([...ownIgns, ...otherHumanIgns]);
-        for (const ht of enrichedPicked) {
-          for (const r of ROLES) {
-            usedIgns.add(ht.players[r].ign.toLowerCase());
-          }
+      const usedIgns = new Set<string>([...ownIgns, ...otherHumanIgns]);
+      for (const ht of enrichedPicked) {
+        for (const r of ROLES) {
+          usedIgns.add(ht.players[r].ign.toLowerCase());
         }
+      }
+
+      while (enrichedPicked.length < count) {
         const regenRoster = generateRegionalRegenRoster({
           region: homeLeague,
           year: 2025 + room.seasonYear,
           academyLevel: 2,
           usedIgns,
         });
+        for (const r of ROLES) {
+          usedIgns.add(regenRoster.players[r].ign.toLowerCase());
+        }
         enrichedPicked.push(regenRoster);
       }
 
@@ -2132,6 +2209,42 @@ export class RoomManager {
     }
 
     team.currentDraftOffer.selectedTeamId = historicalTeamId;
+    return room;
+  }
+
+  public scoutDraftOfferTeam(
+    code: string,
+    playerId: string,
+    historicalTeamId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'DRAFT') {
+      throw new Error('Not currently in the Draft phase.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (!team.currentDraftOffer) {
+      throw new Error('No active draft offer.');
+    }
+    const reportsLeft = team.scoutReportsLeft ?? 0;
+    if (reportsLeft <= 0) {
+      throw new Error('No Scout Reports remaining for this draft.');
+    }
+    const target = team.currentDraftOffer.teams.find(
+      (t) => t.id === historicalTeamId
+    );
+    if (!target) {
+      throw new Error('Team not found in your current draft offer.');
+    }
+    const alreadyScouted = ROLES.every((r) => Boolean(target.players[r].scouted));
+    if (alreadyScouted) {
+      return room;
+    }
+    for (const r of ROLES) {
+      const enriched = enrichFranchisePlayer(target.players[r], true);
+      enriched.scouted = true;
+      target.players[r] = enriched;
+    }
+    team.scoutReportsLeft = reportsLeft - 1;
     return room;
   }
 
@@ -2214,6 +2327,7 @@ export class RoomManager {
     }
 
     this.applyDraftContract(team, player, role, contractYears);
+    player.scouted = true;
 
     team.roster[role] = player;
     this.recalcTeamRating(team);
@@ -2278,7 +2392,10 @@ export class RoomManager {
         continue;
       }
 
-      const pool = PLAYERS_BY_ROLE[role].filter(
+      const roleSource = franchiseOpts
+        ? getModernFranchisePlayers().filter((p) => p.role === role)
+        : PLAYERS_BY_ROLE[role];
+      const pool = roleSource.filter(
         (p) =>
           !usedPlayerIds.has(p.id) &&
           !teamIgns.has(p.ign.toLowerCase()) &&
@@ -2287,7 +2404,7 @@ export class RoomManager {
       const effectivePool =
         pool.length > 0
           ? pool
-          : PLAYERS_BY_ROLE[role].filter(
+          : roleSource.filter(
               (p) =>
                 !teamIgns.has(p.ign.toLowerCase()) &&
                 (!excludedIgns || !excludedIgns.has(p.ign.toLowerCase()))
@@ -2295,9 +2412,7 @@ export class RoomManager {
       const safePool =
         effectivePool.length > 0
           ? effectivePool
-          : PLAYERS_BY_ROLE[role].filter(
-              (p) => !teamIgns.has(p.ign.toLowerCase())
-            );
+          : roleSource.filter((p) => !teamIgns.has(p.ign.toLowerCase()));
 
       // In Franchise Manager, AI Home League teams strongly prefer homeLeague players
       const regionScopedPool = franchiseOpts
@@ -2775,9 +2890,12 @@ export class RoomManager {
       const otherHumanIgns = isFranchise
         ? this.getTakenIgns(room, team.id, false)
         : new Set<string>();
+      const sourceTeams = isFranchise
+        ? getModernFranchiseTeams(room.settings.homeLeague, room.seasonYear, true)
+        : HISTORICAL_TEAMS;
       // Spin 5 distinct random HistoricalTeams (5 options instead of 3!)
       const valid = shuffle(
-        HISTORICAL_TEAMS.filter((ht) =>
+        sourceTeams.filter((ht) =>
           ROLES.some((role) => {
             const p = ht.players[role];
             const otherIgns = ROLES.filter((r) => r !== role)
@@ -5052,11 +5170,12 @@ export class RoomManager {
     const offerIgns = new Set<string>();
     const offerIds = new Set<string>();
 
+    const benchSource = isFranchise ? getModernFranchisePlayers() : ALL_PLAYERS;
     const pickUnused = (
       predicate: (p: ProPlayer) => boolean
     ): ProPlayer | null => {
       const pool = shuffle(
-        ALL_PLAYERS.filter(
+        benchSource.filter(
           (p) =>
             !usedIds.has(p.id) &&
             !ownIgns.has(p.ign.toLowerCase()) &&
@@ -5206,8 +5325,10 @@ export class RoomManager {
     const candidates: ProPlayer[] = [];
     const usedCandidateIgns = new Set<string>();
 
+    const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+    const auctionSource = isFranchise ? getModernFranchisePlayers() : ALL_PLAYERS;
     for (const role of chosenRoles) {
-      const starPool = ALL_PLAYERS.filter(
+      const starPool = auctionSource.filter(
         (p) =>
           p.role === role &&
           p.rating >= 85 &&
@@ -5216,7 +5337,7 @@ export class RoomManager {
           !humanIgns.has(p.ign.toLowerCase()) &&
           !usedCandidateIgns.has(p.ign.toLowerCase())
       );
-      const fallbackPool = ALL_PLAYERS.filter(
+      const fallbackPool = auctionSource.filter(
         (p) =>
           p.role === role &&
           !humanPlayerIds.has(p.id) &&
@@ -5225,7 +5346,9 @@ export class RoomManager {
       const pool = starPool.length > 0 ? starPool : fallbackPool;
       if (pool.length === 0) continue;
 
-      const pick = clonePlayer(pool[Math.floor(Math.random() * pool.length)]);
+      const pick = isFranchise
+        ? enrichFranchisePlayer(pool[Math.floor(Math.random() * pool.length)], true)
+        : clonePlayer(pool[Math.floor(Math.random() * pool.length)]);
       candidates.push(pick);
       usedCandidateIgns.add(pick.ign.toLowerCase());
     }
@@ -5871,6 +5994,7 @@ export class RoomManager {
         progressionNotes,
         currentOffer: null,
         rerollsLeft: 2 + (hasCoachPerk(team.coach, 'EXTRA_REROLL') ? 1 : 0),
+        scoutReportsLeft: 4,
       };
     }
 
@@ -5909,8 +6033,10 @@ export class RoomManager {
         }
       }
 
+      const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
+      const topUpSource = isFranchise ? getModernFranchisePlayers() : ALL_PLAYERS;
       const topUpPool = shuffle(
-        ALL_PLAYERS.filter(
+        topUpSource.filter(
           (p) =>
             p.rating >= 85 &&
             p.rating <= 95 &&
@@ -5922,7 +6048,9 @@ export class RoomManager {
       );
       for (const fa of topUpPool) {
         if (candidates.length >= 4) break;
-        const cloned = clonePlayer(fa);
+        const cloned = isFranchise
+          ? enrichFranchisePlayer(fa, true)
+          : clonePlayer(fa);
         candidates.push(cloned);
         candidateOrigins[cloned.id] = 'Free Agent';
         seenCandidateIds.add(cloned.id);
@@ -6114,6 +6242,42 @@ export class RoomManager {
     return room;
   }
 
+  public offseasonScoutOfferTeam(
+    code: string,
+    playerId: string,
+    historicalTeamId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'OFFSEASON') {
+      throw new Error('Not currently in the Offseason phase.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (!team.offseason || !team.offseason.currentOffer) {
+      throw new Error('No active offseason redraft offer.');
+    }
+    const reportsLeft = team.offseason.scoutReportsLeft ?? 0;
+    if (reportsLeft <= 0) {
+      throw new Error('No Scout Reports remaining for this offseason.');
+    }
+    const target = team.offseason.currentOffer.teams.find(
+      (t) => t.id === historicalTeamId
+    );
+    if (!target) {
+      throw new Error('Team not found in your current offer.');
+    }
+    const alreadyScouted = ROLES.every((r) => Boolean(target.players[r].scouted));
+    if (alreadyScouted) {
+      return room;
+    }
+    for (const r of ROLES) {
+      const enriched = enrichFranchisePlayer(target.players[r], true);
+      enriched.scouted = true;
+      target.players[r] = enriched;
+    }
+    team.offseason.scoutReportsLeft = reportsLeft - 1;
+    return room;
+  }
+
   public offseasonPickPlayer(
     code: string,
     playerId: string,
@@ -6163,6 +6327,7 @@ export class RoomManager {
     }
 
     this.applyDraftContract(team, player, role, contractYears);
+    player.scouted = true;
 
     team.roster[role] = player;
     team.offseason.currentOffer = null;

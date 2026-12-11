@@ -8308,7 +8308,8 @@ export class RoomManager {
   public signAcademyRegen(
     code: string,
     playerId: string,
-    regenId: string
+    regenId: string,
+    replaceTarget?: string
   ): RoomState {
     const room = this.requireRoom(code);
     if (room.settings.gameMode !== 'FRANCHISE_MANAGER') {
@@ -8331,25 +8332,38 @@ export class RoomManager {
       );
     }
 
-    this.awardBudget(team, -cost);
     const signed = clonePlayer(chosen);
     signed.acquiredStageKey = this.getStageKey(room);
     signed.purchasePriceM = cost;
     signed.scouted = true;
-    let replacedIgn: string | null = null;
-    if (team.bench.length < 2) {
+
+    let replacedDesc: string | null = null;
+
+    if (replaceTarget === 'STARTER') {
+      const oldStarter = team.roster[signed.role];
+      this.assertImportLimit(room, team, signed, signed.role);
+      team.roster[signed.role] = signed;
+      replacedDesc = oldStarter
+        ? `directly into starting ${signed.role} (released ${oldStarter.ign})`
+        : `directly into starting ${signed.role}`;
+    } else if (team.bench.length < 2 && !replaceTarget) {
       team.bench.push(signed);
     } else {
-      let lowestIdx = 0;
-      for (let i = 1; i < team.bench.length; i++) {
-        if (team.bench[i].rating < team.bench[lowestIdx].rating) {
-          lowestIdx = i;
-        }
+      if (!replaceTarget) {
+        throw new Error(
+          'Your bench is full (2/2). Choose which bench player or starter to replace.'
+        );
       }
-      replacedIgn = team.bench[lowestIdx].ign;
-      team.bench[lowestIdx] = signed;
+      const benchIdx = team.bench.findIndex((b) => b.id === replaceTarget);
+      if (benchIdx === -1) {
+        throw new Error('Selected bench player to replace was not found.');
+      }
+      const oldBench = team.bench[benchIdx];
+      team.bench[benchIdx] = signed;
+      replacedDesc = `replaced ${oldBench.ign} on bench`;
     }
 
+    this.awardBudget(team, -cost);
     team.academyScoutOffer = null;
     this.recalcTeamRating(team);
     this.refreshPendingMatchesAndStandings(room);
@@ -8357,7 +8371,7 @@ export class RoomManager {
     this.addSystemMessage(
       room,
       `🎓 ${team.name} promoted ${signed.ign} (${signed.role}, ${signed.age ?? 18}y, ${signed.rating} OVR / ${signed.potential ?? 92} POT) from the ${room.settings.homeLeague} Youth Academy for $${cost.toFixed(1)}M${
-        replacedIgn ? ` (replaced ${replacedIgn} on bench)` : ''
+        replacedDesc ? ` (${replacedDesc})` : ''
       }!`
     );
     return room;

@@ -954,6 +954,10 @@ export class RoomManager {
       for (const m of room.worlds.quarterfinals) this.refreshPendingMatch(room, m);
       for (const m of room.worlds.semifinals) this.refreshPendingMatch(room, m);
       this.refreshPendingMatch(room, room.worlds.finals);
+      if (room.worlds.academyGauntlet) {
+        this.refreshPendingMatch(room, room.worlds.academyGauntlet.semifinal);
+        this.refreshPendingMatch(room, room.worlds.academyGauntlet.final);
+      }
     }
   }
 
@@ -4048,14 +4052,16 @@ export class RoomManager {
       p.runnerUpId = runnerId;
 
       if (isAcademy) {
-        p.qualifiedIds = [champId, runnerId]; // Promoted to Tier 1!
+        p.qualifiedIds = [champId, runnerId];
         const champTeam = room.teams[champId];
         const runnerTeam = room.teams[runnerId];
         if (champTeam?.isHuman) this.awardBudget(champTeam, 1.0);
         if (runnerTeam?.isHuman) this.awardBudget(runnerTeam, 0.5);
         this.addSystemMessage(
           room,
-          `🏆 ${champTeam?.name ?? champId} wins ${split.academy?.leagueName ?? 'Academy'} Playoffs (${p.finals.scoreA}-${p.finals.scoreB})! Both finalists earn PROMOTION to Tier 1 ${room.settings.homeLeague}!`
+          isSpring
+            ? `🏆 ${champTeam?.name ?? champId} wins ${split.academy?.leagueName ?? 'Academy'} Spring Playoffs (${p.finals.scoreA}-${p.finals.scoreB})!`
+            : `🏆 ${champTeam?.name ?? champId} wins ${split.academy?.leagueName ?? 'Academy'} Summer Playoffs (${p.finals.scoreA}-${p.finals.scoreB}) and clinches AUTOMATIC PROMOTION to Tier 1 ${room.settings.homeLeague}!`
         );
         return { match: p.finals, wasAlreadyCompleted: false };
       }
@@ -4723,6 +4729,61 @@ export class RoomManager {
       return { match: worlds.finals, wasAlreadyCompleted: false };
     }
 
+    // Check End-of-Season Academy Promotion Gauntlet matches
+    if (worlds.academyGauntlet) {
+      const g = worlds.academyGauntlet;
+      if (g.semifinal.id === matchId) {
+        if (g.semifinal.status === 'COMPLETED') {
+          return { match: g.semifinal, wasAlreadyCompleted: true };
+        }
+        g.semifinal = simulateMatchSeries(
+          g.semifinal,
+          room.teams[g.semifinal.teamAId],
+          room.teams[g.semifinal.teamBId],
+          room.activeMeta
+        );
+        this.recordMvpAndH2H(room, g.semifinal);
+        if (!g.final && g.semifinal.winnerId) {
+          g.final = createPendingMatch({
+            id: 'acad-gauntlet-final',
+            stage: 'WORLDS_KNOCKOUT',
+            label: 'Promotion Gauntlet Final (#2 vs SF Winner)',
+            roundIndex: 1,
+            bestOf: 5,
+            teamA: room.teams[g.seed2TeamId],
+            teamB: room.teams[g.semifinal.winnerId],
+          });
+        }
+        return { match: g.semifinal, wasAlreadyCompleted: false };
+      }
+      if (g.final?.id === matchId) {
+        if (g.final.status === 'COMPLETED') {
+          return { match: g.final, wasAlreadyCompleted: true };
+        }
+        g.final = simulateMatchSeries(
+          g.final,
+          room.teams[g.final.teamAId],
+          room.teams[g.final.teamBId],
+          room.activeMeta
+        );
+        this.recordMvpAndH2H(room, g.final);
+        g.gauntletWinnerId = g.final.winnerId;
+        const winner = g.gauntletWinnerId ? room.teams[g.gauntletWinnerId] : null;
+        if (winner) {
+          this.addSystemMessage(
+            room,
+            `🚀 ${winner.name} wins the ${g.leagueName} Promotion Gauntlet (${g.final.scoreA}-${g.final.scoreB}) and clinches PROMOTION to Tier 1 ${room.settings.homeLeague}!`
+          );
+          this.pushNews(
+            room,
+            'AWARD',
+            `[PROMOTION GAUNTLET] ${winner.name} wins the ${g.leagueName} Gauntlet and earns promotion to ${room.settings.homeLeague}!`
+          );
+        }
+        return { match: g.final, wasAlreadyCompleted: false };
+      }
+    }
+
     return null;
   }
 
@@ -4938,11 +4999,23 @@ export class RoomManager {
       case 'WORLDS_KNOCKOUT': {
         const w = room.worlds;
         if (!w) return [];
+        const gauntletPending: MatchSeries[] = [];
+        if (w.academyGauntlet) {
+          if (w.academyGauntlet.semifinal.status !== 'COMPLETED') {
+            gauntletPending.push(w.academyGauntlet.semifinal);
+          } else if (
+            w.academyGauntlet.final &&
+            w.academyGauntlet.final.status !== 'COMPLETED'
+          ) {
+            gauntletPending.push(w.academyGauntlet.final);
+          }
+        }
         const qfs = w.quarterfinals.filter((m) => m.status !== 'COMPLETED');
-        if (qfs.length > 0) return qfs;
+        if (qfs.length > 0) return [...qfs, ...gauntletPending];
         const sfs = w.semifinals.filter((m) => m.status !== 'COMPLETED');
-        if (sfs.length > 0) return sfs;
-        return w.finals && w.finals.status !== 'COMPLETED' ? [w.finals] : [];
+        if (sfs.length > 0) return [...sfs, ...gauntletPending];
+        const fin = w.finals && w.finals.status !== 'COMPLETED' ? [w.finals] : [];
+        return [...fin, ...gauntletPending];
       }
       default:
         return [];
@@ -4954,9 +5027,17 @@ export class RoomManager {
     this.requireHumanTeam(room, playerId);
 
     if (room.phase === 'WORLDS_KNOCKOUT') {
-      throw new Error(
-        'Worlds Knockout matches must be played one by one so you never accidentally skip the bracket.'
+      const anyHumanInWorlds = Boolean(
+        room.worlds &&
+          room.humanTeamIds.some((hid) =>
+            room.worlds!.participantIds.includes(hid)
+          )
       );
+      if (anyHumanInWorlds) {
+        throw new Error(
+          'Worlds Knockout matches must be played one by one so you never accidentally skip the bracket.'
+        );
+      }
     }
 
     const pending = this.getPendingMatchesForCurrentRound(room);
@@ -4980,9 +5061,17 @@ export class RoomManager {
     this.requireHumanTeam(room, playerId);
 
     if (room.phase === 'WORLDS_KNOCKOUT') {
-      throw new Error(
-        'Worlds Knockout matches must be played one by one so you never accidentally skip the bracket.'
+      const anyHumanInWorlds = Boolean(
+        room.worlds &&
+          room.humanTeamIds.some((hid) =>
+            room.worlds!.participantIds.includes(hid)
+          )
       );
+      if (anyHumanInWorlds) {
+        throw new Error(
+          'Worlds Knockout matches must be played one by one so you never accidentally skip the bracket.'
+        );
+      }
     }
 
     // Loop up to 30 iterations to finish all rounds/bracket layers in current stage
@@ -5234,7 +5323,11 @@ export class RoomManager {
     };
   }
 
-  private applyPromotionAndRelegation(room: RoomState, split: SplitState): void {
+  private applyPromotionAndRelegation(
+    room: RoomState,
+    split: SplitState,
+    promotedOverride?: string[]
+  ): void {
     if (
       !split.academy ||
       !room.academyLeagueTeamIds ||
@@ -5242,7 +5335,13 @@ export class RoomManager {
     ) {
       return;
     }
-    const promoted = split.academy.playoffs.qualifiedIds.slice(0, 2);
+    const promoted = (
+      promotedOverride && promotedOverride.length > 0
+        ? promotedOverride
+        : split.academy.playoffs.qualifiedIds
+    )
+      .filter((id, idx, arr) => Boolean(id) && arr.indexOf(id) === idx)
+      .slice(0, 2);
     if (promoted.length === 0) return;
 
     const relegated = split.standings
@@ -5439,8 +5538,6 @@ export class RoomManager {
           throw new Error('Finish all Spring Playoffs Finals first.');
         }
 
-        this.applyPromotionAndRelegation(room, sp);
-
         const homeTop2 = sp.playoffs.qualifiedIds.slice(0, 2);
         // Evaluate SAFE sponsors at the end of Spring Split
         for (const hid of room.humanTeamIds) {
@@ -5532,10 +5629,49 @@ export class RoomManager {
           runnerUpId: null,
         };
 
+        const anyHumanInMsi = room.humanTeamIds.some((hid) =>
+          homeTop2.includes(hid)
+        );
         room.phase = 'MSI';
         room.activeMatchId = null;
         this.resetStageTraining(room);
         this.computePowerRankings(room, 'MSI', room.msi.participantIds);
+
+        if (!anyHumanInMsi) {
+          // Neither human qualified for MSI -> auto-sim MSI and jump straight to Pre-Summer Auction!
+          for (let guard = 0; guard < 8; guard++) {
+            const pending = this.getPendingMatchesForCurrentRound(room);
+            if (pending.length === 0) break;
+            for (const m of pending) {
+              this.findAndApplyCompletedMatch(room, m.id);
+            }
+          }
+          const msiChamp = room.msi.championId
+            ? room.teams[room.msi.championId]?.name ?? 'MSI Champion'
+            : 'MSI Champion';
+          const msiRunner = room.msi.runnerUpId
+            ? room.teams[room.msi.runnerUpId]?.name ?? 'Finalist'
+            : 'Finalist';
+          this.addSystemMessage(
+            room,
+            `⏭️ Neither manager qualified for MSI — auto-simulated! 🏆 ${msiChamp} defeated ${msiRunner} to win Year ${room.seasonYear} MSI.`
+          );
+          const candidates = this.buildPreSummerAuctionCandidates(room);
+          this.auctionBidYearsByRoom.delete(room.code);
+          room.auction = {
+            candidates,
+            bidsByTeam: {},
+            lockedTeamIds: [],
+            resolved: false,
+            results: [],
+          };
+          room.phase = 'PRE_SUMMER_AUCTION';
+          this.addSystemMessage(
+            room,
+            `🔨 Pre-Summer Secret Auction is open! Bid blindly from your budget on 4 free agents.`
+          );
+          return room;
+        }
         this.addSystemMessage(
           room,
           `Mid-Season Invitational (MSI) is live! 8 international titans battle in Bo5 knockouts.`
@@ -5699,8 +5835,6 @@ export class RoomManager {
           throw new Error('Finish all Summer Playoffs Finals first.');
         }
 
-        this.applyPromotionAndRelegation(room, su);
-
         const homeTop4 = su.playoffs.qualifiedIds.slice(0, 4);
         for (const tid of homeTop4) {
           const t = room.teams[tid];
@@ -5747,6 +5881,57 @@ export class RoomManager {
           )
         );
 
+        let academyGauntlet: WorldsState['academyGauntlet'] = null;
+        if (su.academy && su.academy.playoffs.championId) {
+          const ap = su.academy.playoffs;
+          const autoPromotedTeamId = ap.championId!;
+          const candidatesOrdered: string[] = [];
+          const pushUniq = (id?: string | null) => {
+            if (id && id !== autoPromotedTeamId && !candidatesOrdered.includes(id)) {
+              candidatesOrdered.push(id);
+            }
+          };
+          pushUniq(ap.runnerUpId);
+          if (ap.lowerFinals?.winnerId) {
+            pushUniq(
+              ap.lowerFinals.winnerId === ap.lowerFinals.teamAId
+                ? ap.lowerFinals.teamBId
+                : ap.lowerFinals.teamAId
+            );
+          }
+          if (ap.lowerRound2?.winnerId) {
+            pushUniq(
+              ap.lowerRound2.winnerId === ap.lowerRound2.teamAId
+                ? ap.lowerRound2.teamBId
+                : ap.lowerRound2.teamAId
+            );
+          }
+          for (const row of su.academy.standings) {
+            pushUniq(row.teamId);
+          }
+          if (candidatesOrdered.length >= 3) {
+            const [seed2, seed3, seed4] = candidatesOrdered;
+            academyGauntlet = {
+              leagueName: su.academy.leagueName,
+              autoPromotedTeamId,
+              seed2TeamId: seed2,
+              seed3TeamId: seed3,
+              seed4TeamId: seed4,
+              semifinal: createPendingMatch({
+                id: 'acad-gauntlet-sf',
+                stage: 'WORLDS_KNOCKOUT',
+                label: 'Promotion Gauntlet SF (#3 vs #4)',
+                roundIndex: 0,
+                bestOf: 5,
+                teamA: room.teams[seed3],
+                teamB: room.teams[seed4],
+              }),
+              final: null,
+              gauntletWinnerId: null,
+            };
+          }
+        }
+
         room.worlds = {
           participantIds: [...homeTop4, ...intl12],
           groups,
@@ -5756,6 +5941,7 @@ export class RoomManager {
           finals: null,
           championId: null,
           runnerUpId: null,
+          academyGauntlet,
         };
 
         room.phase = 'WORLDS_GROUPS';
@@ -5883,6 +6069,17 @@ export class RoomManager {
         const w = room.worlds;
         if (!w || w.finals?.status !== 'COMPLETED') {
           throw new Error('Finish the Worlds Grand Finals first.');
+        }
+        if (w.academyGauntlet && !w.academyGauntlet.gauntletWinnerId) {
+          throw new Error('Finish the Academy Promotion Gauntlet Final first.');
+        }
+
+        // Apply end-of-season Promotion & Relegation (Summer Academy Champ + Gauntlet Winner -> Tier 1!)
+        if (room.summer && w.academyGauntlet?.gauntletWinnerId) {
+          this.applyPromotionAndRelegation(room, room.summer, [
+            w.academyGauntlet.autoPromotedTeamId,
+            w.academyGauntlet.gauntletWinnerId,
+          ]);
         }
 
         const springChampId = room.spring?.playoffs.championId ?? null;

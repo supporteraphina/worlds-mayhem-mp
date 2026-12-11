@@ -136,7 +136,13 @@ function findMatchById(room: RoomState | null, matchId: string | null): MatchSer
     for (const group of room.worlds.groups) {
       pools.push(...group.matches);
     }
-    pools.push(...room.worlds.quarterfinals, ...room.worlds.semifinals, room.worlds.finals);
+    pools.push(
+      ...room.worlds.quarterfinals,
+      ...room.worlds.semifinals,
+      room.worlds.finals,
+      room.worlds.academyGauntlet?.semifinal,
+      room.worlds.academyGauntlet?.final
+    );
   }
 
   for (const m of pools) {

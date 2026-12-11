@@ -543,6 +543,17 @@ export interface WorldsGroup {
   advancingIds: string[]; // top 2
 }
 
+export interface AcademyGauntletState {
+  leagueName: string;
+  autoPromotedTeamId: string; // Summer Academy Champion (automatic Tier 1 spot)
+  seed2TeamId: string;
+  seed3TeamId: string;
+  seed4TeamId: string;
+  semifinal: MatchSeries; // #3 vs #4 (Bo5)
+  final: MatchSeries | null; // #2 vs Winner of Semifinal (Bo5)
+  gauntletWinnerId: string | null; // 2nd Promotion spot to Tier 1!
+}
+
 export interface WorldsState {
   participantIds: string[]; // 16 teams
   groups: WorldsGroup[];
@@ -558,6 +569,7 @@ export interface WorldsState {
     teamName: string;
     points: number;
   };
+  academyGauntlet?: AcademyGauntletState | null; // End-of-season Academy Promotion Gauntlet
 }
 
 export interface H2HRecord {

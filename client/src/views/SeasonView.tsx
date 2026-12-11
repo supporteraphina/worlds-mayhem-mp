@@ -264,17 +264,21 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'WORLDS_KNOCKOUT': {
         const w = room.worlds;
         const finalsDone = w?.finals?.status === 'COMPLETED';
-        const subStage = finalsDone
-          ? 'WORLD CHAMPION CROWNED'
-          : w?.finals
-            ? 'GRAND FINALS'
-            : w && w.semifinals.length > 0 && w.semifinals.some((m) => m.status !== 'COMPLETED')
-              ? 'SEMIFINALS'
-              : 'QUARTERFINALS';
+        const gauntletDone = !w?.academyGauntlet || Boolean(w.academyGauntlet.gauntletWinnerId);
+        const subStage =
+          finalsDone && gauntletDone
+            ? 'WORLD CHAMPION CROWNED'
+            : w?.finals
+              ? 'GRAND FINALS'
+              : w && w.semifinals.length > 0 && w.semifinals.some((m) => m.status !== 'COMPLETED')
+                ? 'SEMIFINALS'
+                : 'QUARTERFINALS';
         return {
           title: `WORLD CHAMPIONSHIP · ${subStage}`,
-          subtitle: '8-Team Bo5 Single-Elimination Bracket for the Summoner’s Cup',
-          canAdvance: Boolean(finalsDone),
+          subtitle: w?.academyGauntlet
+            ? '8-Team Worlds Bo5 Bracket + Academy Promotion Gauntlet (Bo5)'
+            : '8-Team Bo5 Single-Elimination Bracket for the Summoner’s Cup',
+          canAdvance: Boolean(finalsDone && gauntletDone),
           advanceLabel: 'View Season Recap & Awards',
           simRoundLabel: 'Sim Round',
           simEndLabel: 'Sim to Worlds Finals End',
@@ -1432,7 +1436,11 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               <Sparkles size={16} />
               {stageMeta.advanceLabel}
             </button>
-          ) : room.phase === 'WORLDS_KNOCKOUT' ? (
+          ) : room.phase === 'WORLDS_KNOCKOUT' &&
+            Boolean(
+              room.worlds &&
+                room.humanTeamIds.some((hid) => room.worlds!.participantIds.includes(hid))
+            ) ? (
             <div
               style={{
                 display: 'inline-flex',
@@ -1714,7 +1722,9 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#5eead4' }}>
                     {effectiveTier === 2
-                      ? `PROMOTED TO ${league}:`
+                      ? activeSplit.name === 'SPRING'
+                        ? 'SPRING ACADEMY FINALISTS:'
+                        : `AUTO-PROMOTED (#1) & GAUNTLET (#2):`
                       : activeSplit.name === 'SPRING'
                         ? 'MSI QUALIFIED:'
                         : 'WORLDS QUALIFIED:'}
@@ -2050,6 +2060,130 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           ))}
         </div>
       )}
+
+      {/* ================================================================= */}
+      {/* ACADEMY PROMOTION GAUNTLET (End-of-Season Bo5, alongside Worlds)  */}
+      {/* ================================================================= */}
+      {(room.phase === 'WORLDS_GROUPS' || room.phase === 'WORLDS_KNOCKOUT') &&
+        room.worlds?.academyGauntlet && (() => {
+          const g = room.worlds!.academyGauntlet!;
+          const autoTeam = room.teams[g.autoPromotedTeamId];
+          const winnerTeam = g.gauntletWinnerId ? room.teams[g.gauntletWinnerId] : null;
+          return (
+            <div
+              className="hex-card"
+              style={{
+                ...cardStyle,
+                padding: '18px 22px',
+                borderColor: 'rgba(10, 200, 185, 0.55)',
+                background:
+                  'linear-gradient(135deg, rgba(10, 200, 185, 0.12) 0%, rgba(12, 22, 39, 0.96) 60%)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 900,
+                      color: '#5eead4',
+                      letterSpacing: '0.14em',
+                    }}
+                  >
+                    {g.leagueName.toUpperCase()} · END-OF-SEASON PROMOTION GAUNTLET (Bo5)
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: "'Cinzel', serif",
+                      fontSize: 18,
+                      fontWeight: 800,
+                      color: '#f0e6d2',
+                      marginTop: 2,
+                    }}
+                  >
+                    Fight for the Final Promotion Spot to Tier 1 {league}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {autoTeam && (
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        background: 'rgba(250, 204, 21, 0.14)',
+                        border: '1px solid rgba(250, 204, 21, 0.5)',
+                        color: '#fef08a',
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      <TeamBadge
+                        logo={autoTeam.logo}
+                        tag={autoTeam.tag}
+                        teamName={autoTeam.name}
+                        useOfficialLogo={!autoTeam.isHuman}
+                        size={18}
+                      />
+                      <span>#1 AUTO-PROMOTED: {autoTeam.name}</span>
+                    </div>
+                  )}
+                  {winnerTeam && (
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        background: 'rgba(10, 200, 185, 0.18)',
+                        border: '1px solid rgba(10, 200, 185, 0.65)',
+                        color: '#5eead4',
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      <TeamBadge
+                        logo={winnerTeam.logo}
+                        tag={winnerTeam.tag}
+                        teamName={winnerTeam.name}
+                        useOfficialLogo={!winnerTeam.isHuman}
+                        size={18}
+                      />
+                      <span>GAUNTLET PROMOTED: {winnerTeam.name}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  gap: 16,
+                  alignItems: 'center',
+                }}
+              >
+                {renderBracketCard(g.semifinal, 'GAUNTLET SEMIFINAL (#3 vs #4 · Bo5)')}
+                {renderBracketCard(g.final, 'GAUNTLET FINAL (#2 vs SF WINNER · Bo5)', true)}
+              </div>
+            </div>
+          );
+        })()}
 
       {/* ================================================================= */}
       {/* VIEW 5: WORLDS KNOCKOUTS (8-TEAM GOLD HEXTECH BRACKET)            */}

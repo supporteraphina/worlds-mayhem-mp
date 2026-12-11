@@ -1000,7 +1000,7 @@ export const App: React.FC = () => {
       )}
 
       {/* ACTIVE GAME PHASE VIEW */}
-      <main>
+      <main key={room?.phase ?? 'LOBBY'} className="wm-phase-enter">
         {!room || room.phase === 'LOBBY' ? (
           <LobbyView
             room={room}

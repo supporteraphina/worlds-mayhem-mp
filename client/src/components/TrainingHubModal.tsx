@@ -39,7 +39,7 @@ const FONT_SERIF = "var(--font-serif, 'Cinzel', serif)";
 const FONT_DISPLAY = "var(--font-display, 'Bebas Neue', sans-serif)";
 const FONT_BODY = "var(--font-sans, 'Inter', system-ui, sans-serif)";
 
-const BOOTCAMP_COST_M = 2.5;
+const BOOTCAMP_COST_M = 3.5;
 const REGEN_SIGN_COST_M = 1.2;
 
 interface TrainingProgramConfig {
@@ -107,8 +107,8 @@ interface FacilityConfig {
 }
 
 function getFacilityUpgradeCost(level: 1 | 2 | 3): number | null {
-  if (level === 1) return 4.0;
-  if (level === 2) return 7.0;
+  if (level === 1) return 5.0;
+  if (level === 2) return 9.0;
   return null;
 }
 
@@ -171,9 +171,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
     myTeam.trainingUsesThisStage ?? (myTeam.trainingUsedThisStage ? 1 : 0);
   const trainingRemaining = Math.max(0, maxTrainingPerStage - trainingUses);
   const trainingUsed = trainingUses >= maxTrainingPerStage;
-  const academyScoutUsed = Boolean(myTeam.academyScoutUsedThisStage);
+  const academyScoutsUsed =
+    myTeam.academyScoutsThisStage ?? (myTeam.academyScoutUsedThisStage ? 3 : 0);
+  const academyScoutsLeft = Math.max(0, 3 - academyScoutsUsed);
+  const academyScoutUsed = academyScoutsLeft <= 0;
   const effectiveBootcampCost =
-    myTeam.coach?.perkId === 'GAME5_CLUTCH' ? 1.5 : BOOTCAMP_COST_M;
+    myTeam.coach?.perkId === 'GAME5_CLUTCH' ? 2.2 : BOOTCAMP_COST_M;
   const effectiveRegenSignCost =
     myTeam.coach?.perkId === 'PLAYOFF_PREP' ? 0.7 : REGEN_SIGN_COST_M;
   const facilityDiscountMult =
@@ -206,11 +209,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
         key: 'academy',
         title: 'Youth Academy',
         icon: GraduationCap,
-        perk: `Produces higher-potential ${room.settings.homeLeague} regens with ceilings up to 97 POT at max level.`,
+        perk: `Produces higher-potential ${room.settings.homeLeague} regens with ceilings up to 99 POT at max level.`,
         tiers: [
-          'Lv 1: Regional scouting pipeline',
-          'Lv 2: High-upside domestic talent intake',
-          'Lv 3: Generational regens up to 97 POT',
+          'Lv 1: Regional scouting pipeline (up to 96 POT)',
+          'Lv 2: High-upside domestic talent intake (up to 97 POT)',
+          'Lv 3: Generational regens up to 99 POT',
         ],
       },
       {
@@ -1365,8 +1368,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   <GraduationCap size={16} strokeWidth={2} />
                   <span>
                     {academyScoutUsed
-                      ? 'Scouted This Stage'
-                      : 'Scout 3 Regional Prospects'}
+                      ? 'All 3 Scouts Used This Stage'
+                      : `Scout 3 Prospects (${academyScoutsLeft}/3 left)`}
                   </span>
                 </button>
               </div>

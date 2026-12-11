@@ -53,7 +53,12 @@ export function calculateTeamRating(
     };
   }
 
-  const sum = players.reduce((acc, p) => acc + p.rating, 0);
+  const effectiveRating = (p: ProPlayer): number =>
+    Math.min(
+      99,
+      Math.max(58, p.rating + (p.fatigued ? -2 : 0) + (p.freshSubBoost ? 2 : 0))
+    );
+  const sum = players.reduce((acc, p) => acc + effectiveRating(p), 0);
   const baseAvg = Math.round((sum / players.length) * 10) / 10;
 
   if (players.length < 2) {

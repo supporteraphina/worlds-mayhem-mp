@@ -480,10 +480,16 @@ function createSplitState(
     schedule,
     standings,
     playoffs: {
+      byeTeamIds: [],
+      upperQf1: null,
+      upperQf2: null,
       semifinal1: null,
       semifinal2: null,
       upperFinals: null,
       lowerRound1: null,
+      lowerRound1A: null,
+      lowerRound1B: null,
+      lowerRound2: null,
       lowerFinals: null,
       finals: null,
       championId: null,
@@ -820,10 +826,15 @@ export class RoomManager {
       for (const rd of room.spring.schedule) {
         for (const m of rd) this.refreshPendingMatch(room, m);
       }
+      this.refreshPendingMatch(room, room.spring.playoffs.upperQf1 ?? null);
+      this.refreshPendingMatch(room, room.spring.playoffs.upperQf2 ?? null);
       this.refreshPendingMatch(room, room.spring.playoffs.semifinal1);
       this.refreshPendingMatch(room, room.spring.playoffs.semifinal2);
       this.refreshPendingMatch(room, room.spring.playoffs.upperFinals ?? null);
       this.refreshPendingMatch(room, room.spring.playoffs.lowerRound1 ?? null);
+      this.refreshPendingMatch(room, room.spring.playoffs.lowerRound1A ?? null);
+      this.refreshPendingMatch(room, room.spring.playoffs.lowerRound1B ?? null);
+      this.refreshPendingMatch(room, room.spring.playoffs.lowerRound2 ?? null);
       this.refreshPendingMatch(room, room.spring.playoffs.lowerFinals ?? null);
       this.refreshPendingMatch(room, room.spring.playoffs.finals);
     }
@@ -839,10 +850,15 @@ export class RoomManager {
       for (const rd of room.summer.schedule) {
         for (const m of rd) this.refreshPendingMatch(room, m);
       }
+      this.refreshPendingMatch(room, room.summer.playoffs.upperQf1 ?? null);
+      this.refreshPendingMatch(room, room.summer.playoffs.upperQf2 ?? null);
       this.refreshPendingMatch(room, room.summer.playoffs.semifinal1);
       this.refreshPendingMatch(room, room.summer.playoffs.semifinal2);
       this.refreshPendingMatch(room, room.summer.playoffs.upperFinals ?? null);
       this.refreshPendingMatch(room, room.summer.playoffs.lowerRound1 ?? null);
+      this.refreshPendingMatch(room, room.summer.playoffs.lowerRound1A ?? null);
+      this.refreshPendingMatch(room, room.summer.playoffs.lowerRound1B ?? null);
+      this.refreshPendingMatch(room, room.summer.playoffs.lowerRound2 ?? null);
       this.refreshPendingMatch(room, room.summer.playoffs.lowerFinals ?? null);
       this.refreshPendingMatch(room, room.summer.playoffs.finals);
     }
@@ -1986,7 +2002,9 @@ export class RoomManager {
         t.trainingUsedThisStage = false;
         t.trainingUsesThisStage = 0;
         t.benchScoutUsedThisStage = false;
+        t.benchScoutsThisStage = 0;
         t.academyScoutUsedThisStage = false;
+        t.academyScoutsThisStage = 0;
         t.aiSalesThisStage = 0;
       }
     }
@@ -2630,15 +2648,15 @@ export class RoomManager {
     const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
     const rawBands = isFranchise
       ? [
+          avgHumanOvr + 1.2,
           avgHumanOvr + 0.5,
           avgHumanOvr - 0.2,
           avgHumanOvr - 0.9,
-          avgHumanOvr - 1.6,
-          avgHumanOvr - 2.4,
-          avgHumanOvr - 3.2,
-          avgHumanOvr - 4.0,
-          avgHumanOvr - 4.8,
-          avgHumanOvr - 5.8,
+          avgHumanOvr - 1.7,
+          avgHumanOvr - 2.5,
+          avgHumanOvr - 3.4,
+          avgHumanOvr - 4.3,
+          avgHumanOvr - 5.2,
         ].map((v) => Math.max(78, Math.min(92, Math.round(v))))
       : [90, 89, 88, 86, 85, 84, 82, 81, 79];
     const targetBands = shuffle(rawBands).slice(0, chosenOrgs.length);
@@ -3533,7 +3551,17 @@ export class RoomManager {
     const prefix = isSpring ? 'spring' : 'summer';
 
     const simBracketSlot = (
-      slot: 'semifinal1' | 'semifinal2' | 'upperFinals' | 'lowerRound1' | 'lowerFinals'
+      slot:
+        | 'upperQf1'
+        | 'upperQf2'
+        | 'semifinal1'
+        | 'semifinal2'
+        | 'upperFinals'
+        | 'lowerRound1'
+        | 'lowerRound1A'
+        | 'lowerRound1B'
+        | 'lowerRound2'
+        | 'lowerFinals'
     ): { match: MatchSeries; wasAlreadyCompleted: boolean } | null => {
       const m = p[slot];
       if (!m || m.id !== matchId) return null;
@@ -3553,10 +3581,15 @@ export class RoomManager {
     };
 
     for (const slot of [
+      'upperQf1',
+      'upperQf2',
       'semifinal1',
       'semifinal2',
       'upperFinals',
       'lowerRound1',
+      'lowerRound1A',
+      'lowerRound1B',
+      'lowerRound2',
       'lowerFinals',
     ] as const) {
       const res = simBracketSlot(slot);
@@ -3620,16 +3653,31 @@ export class RoomManager {
         }
         this.refreshPendingMatchesAndStandings(room);
       } else {
-        const playoffFour = new Set<string>([champId, runnerId]);
+        // Top 4 finishers qualify for Worlds: Champion, Runner-Up, Lower Finals loser, Lower R2 loser
+        const top4Worlds = new Set<string>([champId, runnerId]);
+        if (p.lowerFinals?.winnerId) {
+          const lfLoser =
+            p.lowerFinals.winnerId === p.lowerFinals.teamAId
+              ? p.lowerFinals.teamBId
+              : p.lowerFinals.teamAId;
+          top4Worlds.add(lfLoser);
+        }
+        if (p.lowerRound2?.winnerId) {
+          const lr2Loser =
+            p.lowerRound2.winnerId === p.lowerRound2.teamAId
+              ? p.lowerRound2.teamBId
+              : p.lowerRound2.teamAId;
+          top4Worlds.add(lr2Loser);
+        }
         if (p.semifinal1) {
-          playoffFour.add(p.semifinal1.teamAId);
-          playoffFour.add(p.semifinal1.teamBId);
+          top4Worlds.add(p.semifinal1.teamAId);
+          top4Worlds.add(p.semifinal1.teamBId);
         }
         if (p.semifinal2) {
-          playoffFour.add(p.semifinal2.teamAId);
-          playoffFour.add(p.semifinal2.teamBId);
+          top4Worlds.add(p.semifinal2.teamAId);
+          top4Worlds.add(p.semifinal2.teamBId);
         }
-        p.qualifiedIds = Array.from(playoffFour);
+        p.qualifiedIds = Array.from(top4Worlds).slice(0, 4);
       }
 
       this.addSystemMessage(
@@ -3659,8 +3707,161 @@ export class RoomManager {
     prefix: string
   ): void {
     const p = split.playoffs;
+    const is6Team = Boolean(p.upperQf1 && p.upperQf2);
 
-    // Step 1: Both Upper Semifinals done -> create Upper Bracket Finals & Lower Bracket R1
+    if (is6Team) {
+      // Step 1: Upper QF1 (#3 vs #6) & Upper QF2 (#4 vs #5) done -> Upper Semifinals (#1 vs W(QF2), #2 vs W(QF1))
+      if (
+        p.upperQf1?.status === 'COMPLETED' &&
+        p.upperQf2?.status === 'COMPLETED' &&
+        p.upperQf1.winnerId &&
+        p.upperQf2.winnerId &&
+        p.byeTeamIds &&
+        p.byeTeamIds.length >= 2
+      ) {
+        if (!p.semifinal1) {
+          p.semifinal1 = createPendingMatch({
+            id: `${prefix}-sf-1`,
+            stage,
+            label: 'Upper SF 1 (#1 Seed vs QF2 Winner)',
+            roundIndex: 1,
+            bestOf: 5,
+            teamA: room.teams[p.byeTeamIds[0]],
+            teamB: room.teams[p.upperQf2.winnerId],
+          });
+        }
+        if (!p.semifinal2) {
+          p.semifinal2 = createPendingMatch({
+            id: `${prefix}-sf-2`,
+            stage,
+            label: 'Upper SF 2 (#2 Seed vs QF1 Winner)',
+            roundIndex: 1,
+            bestOf: 5,
+            teamA: room.teams[p.byeTeamIds[1]],
+            teamB: room.teams[p.upperQf1.winnerId],
+          });
+        }
+      }
+
+      // Step 2: Upper Semifinals done -> Upper Finals + Lower R1A & Lower R1B
+      if (
+        p.semifinal1?.status === 'COMPLETED' &&
+        p.semifinal2?.status === 'COMPLETED' &&
+        p.semifinal1.winnerId &&
+        p.semifinal2.winnerId &&
+        p.upperQf1?.winnerId &&
+        p.upperQf2?.winnerId
+      ) {
+        const wSf1 = p.semifinal1.winnerId;
+        const lSf1 =
+          wSf1 === p.semifinal1.teamAId ? p.semifinal1.teamBId : p.semifinal1.teamAId;
+        const wSf2 = p.semifinal2.winnerId;
+        const lSf2 =
+          wSf2 === p.semifinal2.teamAId ? p.semifinal2.teamBId : p.semifinal2.teamAId;
+        const lQf1 =
+          p.upperQf1.winnerId === p.upperQf1.teamAId ? p.upperQf1.teamBId : p.upperQf1.teamAId;
+        const lQf2 =
+          p.upperQf2.winnerId === p.upperQf2.teamAId ? p.upperQf2.teamBId : p.upperQf2.teamAId;
+
+        if (!p.upperFinals) {
+          p.upperFinals = createPendingMatch({
+            id: `${prefix}-upper-finals`,
+            stage,
+            label: 'Upper Bracket Finals',
+            roundIndex: 2,
+            bestOf: 5,
+            teamA: room.teams[wSf1],
+            teamB: room.teams[wSf2],
+          });
+        }
+        if (!p.lowerRound1A) {
+          p.lowerRound1A = createPendingMatch({
+            id: `${prefix}-lower-r1a`,
+            stage,
+            label: 'Lower Round 1A (Elimination)',
+            roundIndex: 2,
+            bestOf: 5,
+            teamA: room.teams[lSf1],
+            teamB: room.teams[lQf1],
+          });
+        }
+        if (!p.lowerRound1B) {
+          p.lowerRound1B = createPendingMatch({
+            id: `${prefix}-lower-r1b`,
+            stage,
+            label: 'Lower Round 1B (Elimination)',
+            roundIndex: 2,
+            bestOf: 5,
+            teamA: room.teams[lSf2],
+            teamB: room.teams[lQf2],
+          });
+        }
+      }
+
+      // Step 3: Lower R1A & Lower R1B done -> Lower Round 2
+      if (
+        !p.lowerRound2 &&
+        p.lowerRound1A?.status === 'COMPLETED' &&
+        p.lowerRound1B?.status === 'COMPLETED' &&
+        p.lowerRound1A.winnerId &&
+        p.lowerRound1B.winnerId
+      ) {
+        p.lowerRound2 = createPendingMatch({
+          id: `${prefix}-lower-r2`,
+          stage,
+          label: 'Lower Round 2 (Elimination)',
+          roundIndex: 3,
+          bestOf: 5,
+          teamA: room.teams[p.lowerRound1A.winnerId],
+          teamB: room.teams[p.lowerRound1B.winnerId],
+        });
+      }
+
+      // Step 4: Upper Finals & Lower R2 done -> Lower Bracket Finals
+      if (
+        !p.lowerFinals &&
+        p.upperFinals?.status === 'COMPLETED' &&
+        p.lowerRound2?.status === 'COMPLETED' &&
+        p.upperFinals.winnerId &&
+        p.lowerRound2.winnerId
+      ) {
+        const upperLoser =
+          p.upperFinals.winnerId === p.upperFinals.teamAId
+            ? p.upperFinals.teamBId
+            : p.upperFinals.teamAId;
+        p.lowerFinals = createPendingMatch({
+          id: `${prefix}-lower-finals`,
+          stage,
+          label: 'Lower Bracket Finals (Elimination)',
+          roundIndex: 4,
+          bestOf: 5,
+          teamA: room.teams[upperLoser],
+          teamB: room.teams[p.lowerRound2.winnerId],
+        });
+      }
+
+      // Step 5: Upper Finals & Lower Finals done -> Grand Finals
+      if (
+        !p.finals &&
+        p.upperFinals?.status === 'COMPLETED' &&
+        p.lowerFinals?.status === 'COMPLETED' &&
+        p.upperFinals.winnerId &&
+        p.lowerFinals.winnerId
+      ) {
+        p.finals = createPendingMatch({
+          id: `${prefix}-finals`,
+          stage,
+          label: 'Grand Finals',
+          roundIndex: 5,
+          bestOf: 5,
+          teamA: room.teams[p.upperFinals.winnerId],
+          teamB: room.teams[p.lowerFinals.winnerId],
+        });
+      }
+      return;
+    }
+
+    // Legacy 4-team double-elim fallback
     if (
       p.semifinal1?.status === 'COMPLETED' &&
       p.semifinal2?.status === 'COMPLETED' &&
@@ -3698,7 +3899,6 @@ export class RoomManager {
       }
     }
 
-    // Step 2: Upper Finals & Lower R1 done -> create Lower Bracket Finals
     if (
       !p.lowerFinals &&
       p.upperFinals?.status === 'COMPLETED' &&
@@ -3721,7 +3921,6 @@ export class RoomManager {
       });
     }
 
-    // Step 3: Upper Finals & Lower Finals done -> create Grand Finals
     if (
       !p.finals &&
       p.upperFinals?.status === 'COMPLETED' &&
@@ -4210,14 +4409,21 @@ export class RoomManager {
       case 'SPRING_PLAYOFFS': {
         const p = room.spring?.playoffs;
         if (!p) return [];
+        const qfs = [p.upperQf1, p.upperQf2].filter(
+          (m): m is MatchSeries => Boolean(m && m.status !== 'COMPLETED')
+        );
+        if (qfs.length > 0) return qfs;
         const r0 = [p.semifinal1, p.semifinal2].filter(
           (m): m is MatchSeries => Boolean(m && m.status !== 'COMPLETED')
         );
         if (r0.length > 0) return r0;
-        const r1 = [p.upperFinals, p.lowerRound1].filter(
+        const r1 = [p.upperFinals, p.lowerRound1, p.lowerRound1A, p.lowerRound1B].filter(
           (m): m is MatchSeries => Boolean(m && m.status !== 'COMPLETED')
         );
         if (r1.length > 0) return r1;
+        if (p.lowerRound2 && p.lowerRound2.status !== 'COMPLETED') {
+          return [p.lowerRound2];
+        }
         if (p.lowerFinals && p.lowerFinals.status !== 'COMPLETED') {
           return [p.lowerFinals];
         }
@@ -4247,14 +4453,21 @@ export class RoomManager {
       case 'SUMMER_PLAYOFFS': {
         const p = room.summer?.playoffs;
         if (!p) return [];
+        const qfs = [p.upperQf1, p.upperQf2].filter(
+          (m): m is MatchSeries => Boolean(m && m.status !== 'COMPLETED')
+        );
+        if (qfs.length > 0) return qfs;
         const r0 = [p.semifinal1, p.semifinal2].filter(
           (m): m is MatchSeries => Boolean(m && m.status !== 'COMPLETED')
         );
         if (r0.length > 0) return r0;
-        const r1 = [p.upperFinals, p.lowerRound1].filter(
+        const r1 = [p.upperFinals, p.lowerRound1, p.lowerRound1A, p.lowerRound1B].filter(
           (m): m is MatchSeries => Boolean(m && m.status !== 'COMPLETED')
         );
         if (r1.length > 0) return r1;
+        if (p.lowerRound2 && p.lowerRound2.status !== 'COMPLETED') {
+          return [p.lowerRound2];
+        }
         if (p.lowerFinals && p.lowerFinals.status !== 'COMPLETED') {
           return [p.lowerFinals];
         }
@@ -4566,8 +4779,8 @@ export class RoomManager {
           throw new Error('Finish all Spring Regular Season matches first.');
         }
 
-        const top4 = sp.standings.slice(0, 4).map((s) => s.teamId);
-        const top4Set = new Set(top4);
+        const top6 = sp.standings.slice(0, 6).map((s) => s.teamId);
+        const top6Set = new Set(top6);
         const firstPlaceId = sp.standings[0]?.teamId ?? null;
 
         // Apply regular season hot streaks / form, dynamic player ratings, payouts & Spring cohesion milestones
@@ -4577,21 +4790,21 @@ export class RoomManager {
         for (const teamId of room.homeLeagueTeamIds) {
           const team = room.teams[teamId];
           if (!team) continue;
-          team.madeSpringPlayoffs = top4Set.has(teamId);
+          team.madeSpringPlayoffs = top6Set.has(teamId);
           team.wonSpringRegular = firstPlaceId === teamId;
           if (team.isHuman) {
             if (firstPlaceId === teamId) {
-              this.awardBudget(team, 2.0);
+              this.awardBudget(team, 1.5);
               this.addSystemMessage(
                 room,
-                `💰 ${team.name} earned +$2.0M for finishing #1 in Spring Regular Season!`
+                `💰 ${team.name} earned +$1.5M for finishing #1 in Spring Regular Season!`
               );
             }
-            if (top4Set.has(teamId)) {
-              this.awardBudget(team, 1.0);
+            if (top6Set.has(teamId)) {
+              this.awardBudget(team, 0.8);
               this.addSystemMessage(
                 room,
-                `💰 ${team.name} earned +$1.0M for qualifying for Spring Playoffs.`
+                `💰 ${team.name} earned +$0.8M for qualifying for Spring Playoffs.`
               );
             }
           }
@@ -4600,26 +4813,32 @@ export class RoomManager {
         this.refreshPendingMatchesAndStandings(room);
 
         sp.playoffs = {
-          semifinal1: createPendingMatch({
-            id: 'spring-sf-1',
+          byeTeamIds: [top6[0], top6[1]],
+          upperQf1: createPendingMatch({
+            id: 'spring-uqf-1',
             stage: 'SPRING_PLAYOFFS',
-            label: 'Upper SF 1 (#1 vs #4)',
+            label: 'Upper QF 1 (#3 vs #6)',
             roundIndex: 0,
             bestOf: 5,
-            teamA: room.teams[top4[0]],
-            teamB: room.teams[top4[3]],
+            teamA: room.teams[top6[2]],
+            teamB: room.teams[top6[5]],
           }),
-          semifinal2: createPendingMatch({
-            id: 'spring-sf-2',
+          upperQf2: createPendingMatch({
+            id: 'spring-uqf-2',
             stage: 'SPRING_PLAYOFFS',
-            label: 'Upper SF 2 (#2 vs #3)',
+            label: 'Upper QF 2 (#4 vs #5)',
             roundIndex: 0,
             bestOf: 5,
-            teamA: room.teams[top4[1]],
-            teamB: room.teams[top4[2]],
+            teamA: room.teams[top6[3]],
+            teamB: room.teams[top6[4]],
           }),
+          semifinal1: null,
+          semifinal2: null,
           upperFinals: null,
           lowerRound1: null,
+          lowerRound1A: null,
+          lowerRound1B: null,
+          lowerRound2: null,
           lowerFinals: null,
           finals: null,
           championId: null,
@@ -4632,7 +4851,7 @@ export class RoomManager {
         this.resetStageTraining(room);
         this.addSystemMessage(
           room,
-          `${room.settings.homeLeague} Spring Playoffs have begun! Top 2 qualify for MSI.`
+          `${room.settings.homeLeague} 6-Team Double-Elimination Spring Playoffs have begun! #1 & #2 get a Round 1 bye; Top 2 qualify for MSI.`
         );
         return room;
       }
@@ -4779,8 +4998,8 @@ export class RoomManager {
           throw new Error('Finish all Summer Regular Season matches first.');
         }
 
-        const top4 = su.standings.slice(0, 4).map((s) => s.teamId);
-        const top4Set = new Set(top4);
+        const top6 = su.standings.slice(0, 6).map((s) => s.teamId);
+        const top6Set = new Set(top6);
         const firstPlaceId = su.standings[0]?.teamId ?? null;
 
         // Apply Summer regular season dynamic ratings, payouts & hot streaks / form before creating playoffs
@@ -4791,43 +5010,49 @@ export class RoomManager {
           const team = room.teams[teamId];
           if (!team?.isHuman) continue;
           if (firstPlaceId === teamId) {
-            this.awardBudget(team, 2.0);
+            this.awardBudget(team, 1.5);
             this.addSystemMessage(
               room,
-              `💰 ${team.name} earned +$2.0M for finishing #1 in Summer Regular Season!`
+              `💰 ${team.name} earned +$1.5M for finishing #1 in Summer Regular Season!`
             );
           }
-          if (top4Set.has(teamId)) {
-            this.awardBudget(team, 1.0);
+          if (top6Set.has(teamId)) {
+            this.awardBudget(team, 0.8);
             this.addSystemMessage(
               room,
-              `💰 ${team.name} earned +$1.0M for qualifying for Summer Playoffs.`
+              `💰 ${team.name} earned +$0.8M for qualifying for Summer Playoffs.`
             );
           }
         }
         this.refreshPendingMatchesAndStandings(room);
 
         su.playoffs = {
-          semifinal1: createPendingMatch({
-            id: 'summer-sf-1',
+          byeTeamIds: [top6[0], top6[1]],
+          upperQf1: createPendingMatch({
+            id: 'summer-uqf-1',
             stage: 'SUMMER_PLAYOFFS',
-            label: 'Upper SF 1 (#1 vs #4)',
+            label: 'Upper QF 1 (#3 vs #6)',
             roundIndex: 0,
             bestOf: 5,
-            teamA: room.teams[top4[0]],
-            teamB: room.teams[top4[3]],
+            teamA: room.teams[top6[2]],
+            teamB: room.teams[top6[5]],
           }),
-          semifinal2: createPendingMatch({
-            id: 'summer-sf-2',
+          upperQf2: createPendingMatch({
+            id: 'summer-uqf-2',
             stage: 'SUMMER_PLAYOFFS',
-            label: 'Upper SF 2 (#2 vs #3)',
+            label: 'Upper QF 2 (#4 vs #5)',
             roundIndex: 0,
             bestOf: 5,
-            teamA: room.teams[top4[1]],
-            teamB: room.teams[top4[2]],
+            teamA: room.teams[top6[3]],
+            teamB: room.teams[top6[4]],
           }),
+          semifinal1: null,
+          semifinal2: null,
           upperFinals: null,
           lowerRound1: null,
+          lowerRound1A: null,
+          lowerRound1B: null,
+          lowerRound2: null,
           lowerFinals: null,
           finals: null,
           championId: null,
@@ -4840,7 +5065,7 @@ export class RoomManager {
         this.resetStageTraining(room);
         this.addSystemMessage(
           room,
-          `${room.settings.homeLeague} Summer Playoffs have begun! All 4 playoff teams qualify for Worlds!`
+          `${room.settings.homeLeague} 6-Team Double-Elimination Summer Playoffs have begun! Top 4 finishers qualify for Worlds!`
         );
         return room;
       }
@@ -5343,9 +5568,11 @@ export class RoomManager {
     if (team.bench.length >= 2) {
       throw new Error('Your bench is already full (2/2). Release a player first.');
     }
-    if (team.benchScoutUsedThisStage) {
+    const benchScoutsUsed =
+      team.benchScoutsThisStage ?? (team.benchScoutUsedThisStage ? 3 : 0);
+    if (benchScoutsUsed >= 3) {
       throw new Error(
-        'You have already scouted bench free agents this stage. Next scouting trip unlocks in the next stage.'
+        'You have used all 3 bench scouting rounds this stage. Next scouting rounds unlock in the next stage.'
       );
     }
 
@@ -5441,7 +5668,8 @@ export class RoomManager {
     }
 
     team.benchScoutOffer = offer;
-    team.benchScoutUsedThisStage = true;
+    team.benchScoutsThisStage = benchScoutsUsed + 1;
+    team.benchScoutUsedThisStage = team.benchScoutsThisStage >= 3;
     return room;
   }
 
@@ -5458,9 +5686,11 @@ export class RoomManager {
     if (team.bench.length >= 2) {
       throw new Error('Your bench is already full (2/2). Release a player first.');
     }
-    if (team.benchScoutUsedThisStage) {
+    const benchScoutsUsed =
+      team.benchScoutsThisStage ?? (team.benchScoutUsedThisStage ? 3 : 0);
+    if (benchScoutsUsed >= 3) {
       throw new Error(
-        'You have already scouted bench free agents this stage. Next scouting trip unlocks in the next stage.'
+        'You have used all 3 bench scouting rounds this stage. Next scouting rounds unlock in the next stage.'
       );
     }
     if (!team.benchScoutOffer || team.benchScoutOffer.length === 0) {
@@ -6615,10 +6845,17 @@ export class RoomManager {
       team.offseason = undefined;
       for (const r of ROLES) {
         const sp = team.roster[r];
-        if (sp) sp.seasonGrowthApplied = 0;
+        if (sp) {
+          sp.seasonGrowthApplied = 0;
+          sp.trainingGrowthThisSeason = 0;
+          if (!team.isHuman && (sp.age ?? 22) <= 23 && sp.rating < (sp.potential ?? 93)) {
+            sp.rating = Math.min(sp.potential ?? 93, sp.rating + (Math.random() < 0.65 ? 2 : 1));
+          }
+        }
       }
       for (const bp of team.bench) {
         bp.seasonGrowthApplied = 0;
+        bp.trainingGrowthThisSeason = 0;
       }
       this.resetDynamicTeamState(team);
       this.recomputeCohesion(team);
@@ -7723,16 +7960,25 @@ export class RoomManager {
     );
     const allPlayers: ProPlayer[] = [...starters, ...(team.bench ?? [])];
 
+    const hasProspectCoach = hasCoachPerk(team.coach, 'PROSPECT_DEV');
     const trainPlayer = (p: ProPlayer, gain: number): number => {
       if (gain <= 0) return 0;
       const cap = Math.min(99, p.potential ?? 96);
       if (p.rating >= cap) return 0;
+      const isYoung = (p.age ?? 22) <= 22 || p.isProspect || p.isRegen;
+      const maxSeasonTrain = isYoung ? (hasProspectCoach ? 4 : 3) : 2;
+      const usedSeasonTrain = p.trainingGrowthThisSeason ?? 0;
+      const remainingSeasonTrain = Math.max(0, maxSeasonTrain - usedSeasonTrain);
+      if (remainingSeasonTrain <= 0) return 0;
+
+      const allowedGain = Math.min(gain, remainingSeasonTrain);
       p.baseRating = p.baseRating ?? p.rating;
-      const nextRating = Math.min(cap, p.rating + gain);
+      const nextRating = Math.min(cap, p.rating + allowedGain);
       const actual = nextRating - p.rating;
       if (actual > 0) {
         p.rating = nextRating;
         p.dynamicDelta = p.rating - p.baseRating;
+        p.trainingGrowthThisSeason = usedSeasonTrain + actual;
       }
       return actual;
     };
@@ -7740,29 +7986,34 @@ export class RoomManager {
     const logEntries: string[] = [];
 
     if (program === 'MECHANICS_GRIND') {
-      const hasProspectCoach = hasCoachPerk(team.coach, 'PROSPECT_DEV');
       const hasUnderdogCoach = hasCoachPerk(team.coach, 'UNDERDOG_SPIRIT');
       const hasNoFatigueCoach = hasCoachPerk(team.coach, 'META_ADAPTATION');
       const upgraded: string[] = [];
-      for (const p of allPlayers) {
+
+      // Targeted growth: 2 players at Lv1, 3 at Lv2, 4 at Lv3 (prioritizing young players below season cap)
+      const maxTargets = fac.training >= 3 ? 4 : fac.training >= 2 ? 3 : 2;
+      const eligible = allPlayers.filter((p) => {
         const cap = Math.min(99, p.potential ?? 96);
-        if (p.rating >= cap) continue;
         const isYoung = (p.age ?? 22) <= 22 || p.isProspect || p.isRegen;
-        let gain = 0;
-        if (isYoung) {
-          if (fac.training >= 3) {
-            gain = Math.random() < 0.85 ? 2 : 1;
-          } else if (fac.training >= 2) {
-            gain = Math.random() < 0.5 ? 2 : 1;
-          } else {
-            gain = 1;
-          }
-          if (hasProspectCoach) gain += 1;
-        } else {
-          const chance = 0.4 + fac.training * 0.15;
-          if (Math.random() < chance) {
-            gain = 1;
-          }
+        const maxSeasonTrain = isYoung ? (hasProspectCoach ? 4 : 3) : 2;
+        return p.rating < cap && (p.trainingGrowthThisSeason ?? 0) < maxSeasonTrain;
+      });
+      const youngEligible = shuffle(
+        eligible.filter((p) => (p.age ?? 22) <= 22 || p.isProspect || p.isRegen)
+      );
+      const vetEligible = shuffle(
+        eligible.filter((p) => !((p.age ?? 22) <= 22 || p.isProspect || p.isRegen))
+      );
+      const targets = [...youngEligible, ...vetEligible].slice(0, maxTargets);
+
+      for (const p of targets) {
+        const isYoung = (p.age ?? 22) <= 22 || p.isProspect || p.isRegen;
+        let gain = 1;
+        if (isYoung && fac.training >= 3 && Math.random() < 0.35) {
+          gain = 2;
+        }
+        if (isYoung && hasProspectCoach && Math.random() < 0.5) {
+          gain += 1;
         }
         const actual = trainPlayer(p, gain);
         if (actual > 0) {
@@ -7797,14 +8048,16 @@ export class RoomManager {
 
       logEntries.push(
         `⚡ Mechanics Grind: ${
-          upgraded.length > 0 ? upgraded.join(', ') : 'All players at potential cap'
+          upgraded.length > 0
+            ? upgraded.join(', ')
+            : 'All players reached season training cap or potential'
         }${fatiguedIgn ? ` · ⚠️ ${fatiguedIgn} fatigued` : ''}.`
       );
     } else if (program === 'MACRO_LAB') {
       const prevCohesion = team.cohesionBonus ?? 0;
-      const cohesionGain = hasCoachPerk(team.coach, 'SYNERGY_MASTER') ? 0.6 : 0.4;
+      const cohesionGain = hasCoachPerk(team.coach, 'SYNERGY_MASTER') ? 0.4 : 0.3;
       team.cohesionBonus = Math.min(
-        1.5,
+        1.2,
         Math.round((prevCohesion + cohesionGain) * 10) / 10
       );
       team.cohesionNotes = [
@@ -7821,7 +8074,7 @@ export class RoomManager {
       const others = shuffle(
         eligibleStarters.filter((p) => p.trainingFocus !== 'MACRO')
       );
-      const targets = [...macroFocused, ...others].slice(0, 2);
+      const targets = [...macroFocused, ...others].slice(0, 1);
       const upgraded: string[] = [];
       for (const p of targets) {
         const actual = trainPlayer(p, 1);
@@ -7836,33 +8089,29 @@ export class RoomManager {
         }.`
       );
     } else if (program === 'KOREA_BOOTCAMP') {
-      const cost = hasCoachPerk(team.coach, 'GAME5_CLUTCH') ? 1.5 : 2.5;
+      const cost = hasCoachPerk(team.coach, 'GAME5_CLUTCH') ? 2.2 : 3.5;
       if (team.budget < cost - 0.001) {
         throw new Error(
           `Not enough budget for Korea/China Bootcamp ($${cost.toFixed(1)}M required, you have $${team.budget.toFixed(1)}M).`
         );
       }
       this.awardBudget(team, -cost);
-      team.formBonus = 0.6;
-      team.formNotes = ['Korea/China Bootcamp (+0.6)'];
+      team.formBonus = 0.5;
+      team.formNotes = ['Korea/China Bootcamp (+0.5)'];
 
-      const hasProspectCoach = hasCoachPerk(team.coach, 'PROSPECT_DEV');
       const upgraded: string[] = [];
-      for (const p of starters) {
-        const cap = Math.min(99, p.potential ?? 96);
-        if (p.rating >= cap) continue;
-        const isYoungProdigy =
-          (p.age ?? 22) <= 22 && (p.isRegen || p.isProspect);
-        let gain = isYoungProdigy && fac.training >= 2 ? 2 : 1;
-        if (hasProspectCoach && (p.age ?? 22) <= 22) gain += 1;
-        const actual = trainPlayer(p, gain);
+      const bootcampTargets = shuffle(
+        starters.filter((p) => p.rating < Math.min(99, p.potential ?? 96))
+      ).slice(0, 3);
+      for (const p of bootcampTargets) {
+        const actual = trainPlayer(p, 1);
         if (actual > 0) {
           upgraded.push(`${p.ign} +${actual} (${p.rating})`);
         }
       }
 
       logEntries.push(
-        `✈️ Korea/China Bootcamp (-$${cost.toFixed(1)}M): Form +0.6${
+        `✈️ Korea/China Bootcamp (-$${cost.toFixed(1)}M): Form +0.5${
           upgraded.length > 0 ? ` · ${upgraded.join(', ')}` : ''
         }.`
       );
@@ -7974,7 +8223,7 @@ export class RoomManager {
       throw new Error('Already max level (Lv 3).');
     }
 
-    const baseCost = lv === 1 ? 4.0 : 7.0;
+    const baseCost = lv === 1 ? 5.0 : 9.0;
     const cost = hasCoachPerk(team.coach, 'CONTRACT_NEGOTIATOR')
       ? Math.round(baseCost * 0.8 * 10) / 10
       : baseCost;
@@ -8017,9 +8266,11 @@ export class RoomManager {
     }
 
     const team = this.requireHumanTeam(room, playerId);
-    if (team.academyScoutUsedThisStage) {
+    const academyScoutsUsed =
+      team.academyScoutsThisStage ?? (team.academyScoutUsedThisStage ? 3 : 0);
+    if (academyScoutsUsed >= 3) {
       throw new Error(
-        'You have already scouted Youth Academy prospects this stage. Next batch unlocks in the next stage.'
+        'You have used all 3 Youth Academy scouting rounds this stage. Next scouting rounds unlock in the next stage.'
       );
     }
     const academyLevel = team.facilities?.academy ?? 1;
@@ -8049,7 +8300,8 @@ export class RoomManager {
     }
 
     team.academyScoutOffer = offer;
-    team.academyScoutUsedThisStage = true;
+    team.academyScoutsThisStage = academyScoutsUsed + 1;
+    team.academyScoutUsedThisStage = team.academyScoutsThisStage >= 3;
     return room;
   }
 

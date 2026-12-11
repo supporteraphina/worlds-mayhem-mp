@@ -7,7 +7,7 @@ export const LEGENDARY_COACHES: HeadCoach[] = [
     region: 'LCK',
     cost: 3.5,
     perkId: 'GAME5_CLUTCH',
-    perkLabel: '+0.8 OVR in Bo5s · Korea Bootcamp 40% off ($1.5M)',
+    perkLabel: '+0.8 OVR in Bo5s · Korea Bootcamp 37% off ($2.2M)',
     accentColor: '#f87171',
   },
   {

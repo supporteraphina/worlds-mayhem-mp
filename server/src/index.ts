@@ -257,6 +257,27 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'draft:scoutTeam',
+    (
+      payload: { code: string; playerId: string; historicalTeamId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.scoutDraftOfferTeam(
+            payload.code,
+            payload.playerId,
+            payload.historicalTeamId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
     'draft:pickPlayer',
     (
       payload: {
@@ -743,6 +764,27 @@ io.on('connection', (socket) => {
         payload?.playerId,
         () =>
           roomManager.offseasonSelectTeam(
+            payload.code,
+            payload.playerId,
+            payload.historicalTeamId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'offseason:scoutTeam',
+    (
+      payload: { code: string; playerId: string; historicalTeamId: string },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.offseasonScoutOfferTeam(
             payload.code,
             payload.playerId,
             payload.historicalTeamId

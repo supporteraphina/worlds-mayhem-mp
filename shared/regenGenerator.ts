@@ -83,6 +83,17 @@ function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+export type ScoutGrade = 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B';
+
+export function getScoutGrade(potential: number): ScoutGrade {
+  if (potential >= 94) return 'S+';
+  if (potential >= 91) return 'S';
+  if (potential >= 88) return 'A+';
+  if (potential >= 85) return 'A';
+  if (potential >= 82) return 'B+';
+  return 'B';
+}
+
 export function generateRegionalRegen(params: {
   region: HomeLeague;
   role: Role;
@@ -138,6 +149,8 @@ export function generateRegionalRegen(params: {
     isRegen: true,
     age,
     potential,
+    scouted: false,
+    scoutGrade: getScoutGrade(potential),
     nationality: country,
     trainingFocus: 'MECHANICS',
     benchTrait: 'PRODIGY',

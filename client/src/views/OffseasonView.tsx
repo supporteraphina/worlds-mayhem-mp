@@ -8,6 +8,7 @@ import {
   Crown,
   Dices,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -235,6 +236,16 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
       }
     }
   }
+
+  const scoutReportsLeft = offseason.scoutReportsLeft ?? 0;
+
+  const handleScoutTeam = async (historicalTeamId: string) => {
+    await onAction('offseason:scoutTeam', {
+      code: room.code,
+      playerId,
+      historicalTeamId,
+    });
+  };
 
   const pendingFriends = humanTeams.filter(
     (t) => t.id !== myTeam.id && t.offseason?.status !== 'DONE'
@@ -940,13 +951,23 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                                     fontFamily: "'Bebas Neue', sans-serif",
                                     fontSize: 15,
                                     letterSpacing: '0.08em',
-                                    color: '#0ac8b9',
-                                    background: 'rgba(10, 200, 185, 0.14)',
+                                    color:
+                                      isFranchise && hTeam.id.startsWith('regen-team-')
+                                        ? '#f5dfa4'
+                                        : '#0ac8b9',
+                                    background:
+                                      isFranchise && hTeam.id.startsWith('regen-team-')
+                                        ? 'rgba(200, 170, 110, 0.18)'
+                                        : 'rgba(10, 200, 185, 0.14)',
                                     padding: '1px 8px',
                                     borderRadius: 4,
                                   }}
                                 >
-                                  {hTeam.year}
+                                  {isFranchise
+                                    ? hTeam.id.startsWith('regen-team-')
+                                      ? 'PROSPECTS'
+                                      : 'CURRENT'
+                                    : hTeam.year}
                                 </span>
                                 <span
                                   style={{
@@ -967,21 +988,70 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                             </div>
                           </div>
 
-                          <span
-                            style={{
-                              padding: '6px 12px',
-                              borderRadius: 6,
-                              background: 'rgba(200, 170, 110, 0.18)',
-                              border: '1px solid rgba(200, 170, 110, 0.5)',
-                              color: '#f5dfa4',
-                              fontSize: 11,
-                              fontWeight: 800,
-                              letterSpacing: '0.07em',
-                              textTransform: 'uppercase',
-                            }}
-                          >
-                            Select Team →
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            {isFranchise && (() => {
+                              const isTeamScouted = ROLES.every((r) => Boolean(hTeam.players[r].scouted));
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={busy || isTeamScouted || scoutReportsLeft <= 0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleScoutTeam(hTeam.id);
+                                  }}
+                                  style={{
+                                    padding: '6px 11px',
+                                    borderRadius: 6,
+                                    background: isTeamScouted
+                                      ? 'rgba(52, 211, 153, 0.14)'
+                                      : scoutReportsLeft > 0
+                                        ? 'rgba(10, 200, 185, 0.16)'
+                                        : 'rgba(15, 23, 42, 0.5)',
+                                    border: isTeamScouted
+                                      ? '1px solid rgba(52, 211, 153, 0.45)'
+                                      : scoutReportsLeft > 0
+                                        ? '1px solid rgba(10, 200, 185, 0.55)'
+                                        : '1px solid rgba(148, 163, 184, 0.2)',
+                                    color: isTeamScouted
+                                      ? '#6ee7b7'
+                                      : scoutReportsLeft > 0
+                                        ? '#5eead4'
+                                        : '#64748b',
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    letterSpacing: '0.06em',
+                                    textTransform: 'uppercase',
+                                    cursor:
+                                      busy || isTeamScouted || scoutReportsLeft <= 0
+                                        ? 'not-allowed'
+                                        : 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 5,
+                                  }}
+                                >
+                                  <Search size={12} />
+                                  {isTeamScouted ? 'Scouted ✓' : `Scout Upside (${scoutReportsLeft})`}
+                                </button>
+                              );
+                            })()}
+
+                            <span
+                              style={{
+                                padding: '6px 12px',
+                                borderRadius: 6,
+                                background: 'rgba(200, 170, 110, 0.18)',
+                                border: '1px solid rgba(200, 170, 110, 0.5)',
+                                color: '#f5dfa4',
+                                fontSize: 11,
+                                fontWeight: 800,
+                                letterSpacing: '0.07em',
+                                textTransform: 'uppercase',
+                              }}
+                            >
+                              Select Team →
+                            </span>
+                          </div>
                         </div>
 
                         <div
@@ -1055,8 +1125,32 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                                           ? 'TAKEN'
                                           : isDupIgn
                                             ? 'DUPLICATE'
-                                            : ROLE_LABELS[role]}
+                                            : isFranchise && p.age
+                                              ? `${ROLE_LABELS[role]} · ${p.age}y`
+                                              : ROLE_LABELS[role]}
                                     </div>
+                                    {isFranchise && !isFilled && !isTakenByOther && !isDupIgn && (
+                                      <div
+                                        style={{
+                                          fontSize: 9,
+                                          marginTop: 1,
+                                          fontWeight: 800,
+                                          color: p.scouted
+                                            ? (p.potential ?? 0) >= 94
+                                              ? '#facc15'
+                                              : (p.potential ?? 0) >= 91
+                                                ? '#5eead4'
+                                                : (p.potential ?? 0) >= 88
+                                                  ? '#6ee7b7'
+                                                  : '#cbd5e1'
+                                            : '#64748b',
+                                        }}
+                                      >
+                                        {p.scouted && p.potential
+                                          ? `${p.scoutGrade ?? 'A'} · ${p.potential} POT`
+                                          : 'Upside: ???'}
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
@@ -1255,7 +1349,13 @@ export const OffseasonView: React.FC<OffseasonViewProps> = ({
                                 ? 'Already signed by another manager — unavailable'
                                 : isDuplicate
                                   ? 'Already on your roster — duplicate disabled'
-                                  : `${selectedHistoricalTeam.teamName} '${String(selectedHistoricalTeam.year).slice(-2)} · ${ROLE_LABELS[role]}`
+                                  : isFranchise
+                                    ? `${selectedHistoricalTeam.teamName} · ${ROLE_LABELS[role]}${player.age ? ` · Age ${player.age}` : ''}${
+                                        player.scouted && player.potential
+                                          ? ` · ${player.scoutGrade ?? 'A'} Upside (${player.potential} POT)`
+                                          : ' · Unscouted Upside'
+                                      }`
+                                    : `${selectedHistoricalTeam.teamName} '${String(selectedHistoricalTeam.year).slice(-2)} · ${ROLE_LABELS[role]}`
                             }
                           />
 

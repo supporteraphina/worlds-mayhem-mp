@@ -100,6 +100,8 @@ export interface ProPlayer {
   isRegen?: boolean; // procedurally generated regional player
   age?: number; // 17..28
   potential?: number; // ceiling OVR (up to 98) in Franchise Manager
+  scouted?: boolean; // true once manager has scouted exact upside/potential
+  scoutGrade?: 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B'; // upside ceiling grade
   nationality?: string; // e.g. 'DE', 'HR', 'KR', 'CN'
   trainingFocus?: PlayerTrainingFocus;
   primaryColor: string;
@@ -236,6 +238,7 @@ export interface OffseasonTeamState {
   progressionNotes: string[];
   currentOffer: DraftRoundOffer | null;
   rerollsLeft: number;
+  scoutReportsLeft?: number;
 }
 
 export interface DynastySeasonRecord {
@@ -381,6 +384,7 @@ export interface CompetitorTeam {
   // Draft state (for human teams)
   draftRound: number; // 1..5, 6 when done
   rerollsLeft: number;
+  scoutReportsLeft?: number;
   currentDraftOffer: DraftRoundOffer | null;
   // Transfer states
   preSpringTransfer: PreSpringTransferState;

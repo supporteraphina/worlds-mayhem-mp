@@ -1236,6 +1236,9 @@ export const App: React.FC = () => {
           teamA={modalTeamA}
           teamB={modalTeamB}
           viewerTeamId={myTeam?.id}
+          roomCode={room?.code}
+          playerId={playerId}
+          onAction={handleAction}
           onClose={handleCloseMatchModal}
         />
       )}

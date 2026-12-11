@@ -165,7 +165,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
   }, [myTeam.trainingLog]);
 
   const academyOffer = myTeam.academyScoutOffer ?? [];
-  const trainingUsed = Boolean(myTeam.trainingUsedThisStage);
+  const maxTrainingPerStage =
+    room.phase === 'SPRING_REGULAR' || room.phase === 'SUMMER_REGULAR' ? 2 : 1;
+  const trainingUses =
+    myTeam.trainingUsesThisStage ?? (myTeam.trainingUsedThisStage ? 1 : 0);
+  const trainingRemaining = Math.max(0, maxTrainingPerStage - trainingUses);
+  const trainingUsed = trainingUses >= maxTrainingPerStage;
   const academyScoutUsed = Boolean(myTeam.academyScoutUsedThisStage);
   const effectiveBootcampCost =
     myTeam.coach?.perkId === 'GAME5_CLUTCH' ? 1.5 : BOOTCAMP_COST_M;
@@ -602,7 +607,9 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                     <Check size={14} strokeWidth={1.75} />
                     {trainingUsed
                       ? 'Session completed for this stage'
-                      : '1 session available this stage'}
+                      : `${trainingRemaining} of ${maxTrainingPerStage} session${
+                          maxTrainingPerStage === 1 ? '' : 's'
+                        } available this stage`}
                   </span>
                   {trainingUsed && activeProgramTitle && (
                     <span style={{ fontSize: 12.5, color: '#9fb0c8' }}>

@@ -139,7 +139,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
         return {
           title: `${league} SPRING SPLIT · ROUND ${curRound} / ${split?.totalRounds ?? 7}`,
-          subtitle: 'Single Round Robin (Bo1) · Top 4 teams qualify for Spring Playoffs',
+          subtitle: 'Double Round Robin (18 Rounds) · Top 6 qualify for Spring Playoffs (#1–#2 Bye)',
           canAdvance: allDone,
           advanceLabel: 'Advance to Spring Playoffs',
           simRoundLabel: `Sim Round ${curRound}`,
@@ -150,7 +150,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'SPRING_PLAYOFFS': {
         const finalsDone = room.spring?.playoffs.finals?.status === 'COMPLETED';
         return {
-          title: `${league} SPRING PLAYOFFS · TOP 4 Bo5`,
+          title: `${league} SPRING PLAYOFFS · TOP 6 DOUBLE-ELIM Bo5`,
           subtitle: 'Top 2 teams qualify for the Mid-Season Invitational (MSI)!',
           canAdvance: Boolean(finalsDone),
           advanceLabel: 'Proceed to MSI',
@@ -187,7 +187,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         const curRound = split ? Math.min(split.currentRound, split.totalRounds) : 1;
         return {
           title: `${league} SUMMER SPLIT · ROUND ${curRound} / ${split?.totalRounds ?? 7}`,
-          subtitle: 'Single Round Robin (Bo1) · Top 4 qualify for Summer Playoffs & Worlds!',
+          subtitle: 'Double Round Robin (18 Rounds) · Top 6 qualify for Summer Playoffs (Top 4 → Worlds!)',
           canAdvance: allDone,
           advanceLabel: 'Advance to Summer Playoffs',
           simRoundLabel: `Sim Round ${curRound}`,
@@ -198,7 +198,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'SUMMER_PLAYOFFS': {
         const finalsDone = room.summer?.playoffs.finals?.status === 'COMPLETED';
         return {
-          title: `${league} SUMMER PLAYOFFS · TOP 4 Bo5`,
+          title: `${league} SUMMER PLAYOFFS · TOP 6 DOUBLE-ELIM Bo5`,
           subtitle: 'Crown the Summer Champion & finalize seeding for the World Championship!',
           canAdvance: Boolean(finalsDone),
           advanceLabel: 'Proceed to Worlds Groups',
@@ -1501,7 +1501,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               <span style={{ fontSize: 11, color: '#94a3b8' }}>Click any team to inspect roster</span>
             </div>
 
-            {renderStandingsTable(activeSplit.standings, 4, 'TOP 4 QUALIFY FOR PLAYOFFS', false)}
+            {renderStandingsTable(activeSplit.standings, 6, 'TOP 6 QUALIFY FOR PLAYOFFS (#1–#2 BYE)', false)}
           </div>
 
           {/* Right: Round Tabs & 4 Matchups */}
@@ -1635,6 +1635,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
+                  flexWrap: 'wrap',
                   fontFamily: "'Cinzel', serif",
                   fontSize: 13,
                   fontWeight: 800,
@@ -1644,22 +1645,37 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               >
                 <span>WINNERS BRACKET (Bo5)</span>
                 <span style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', color: '#94a3b8', fontWeight: 500 }}>
-                  Losers drop to the Lower Bracket
+                  #1 & #2 get a Round 1 Bye · Losers drop to the Lower Bracket
                 </span>
               </div>
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                  gap: 20,
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                  gap: 18,
                   alignItems: 'center',
                 }}
               >
+                {(activeSplit.playoffs.upperQf1 || activeSplit.playoffs.upperQf2) && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: '#c8aa6e', letterSpacing: '0.08em' }}>
+                      UPPER QUARTERFINALS
+                    </div>
+                    {renderBracketCard(activeSplit.playoffs.upperQf1 ?? null, 'UPPER QF 1 (#3 vs #6)')}
+                    {renderBracketCard(activeSplit.playoffs.upperQf2 ?? null, 'UPPER QF 2 (#4 vs #5)')}
+                  </div>
+                )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {renderBracketCard(activeSplit.playoffs.semifinal1, 'UPPER SF 1 (#1 vs #4)')}
-                  {renderBracketCard(activeSplit.playoffs.semifinal2, 'UPPER SF 2 (#2 vs #3)')}
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#c8aa6e', letterSpacing: '0.08em' }}>
+                    UPPER SEMIFINALS
+                  </div>
+                  {renderBracketCard(activeSplit.playoffs.semifinal1, 'UPPER SF 1 (#1 vs QF2 W)')}
+                  {renderBracketCard(activeSplit.playoffs.semifinal2, 'UPPER SF 2 (#2 vs QF1 W)')}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#5eead4', letterSpacing: '0.08em' }}>
+                    UPPER FINALS
+                  </div>
                   {renderBracketCard(activeSplit.playoffs.upperFinals ?? null, 'UPPER BRACKET FINALS')}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1698,6 +1714,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
+                  flexWrap: 'wrap',
                   fontFamily: "'Cinzel', serif",
                   fontSize: 13,
                   fontWeight: 800,
@@ -1713,18 +1730,43 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                  gap: 20,
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                  gap: 18,
                   alignItems: 'center',
                 }}
               >
-                {renderBracketCard(
-                  activeSplit.playoffs.lowerRound1 ?? null,
-                  'LOWER ROUND 1 (ELIMINATION)'
-                )}
-                {renderBracketCard(
-                  activeSplit.playoffs.lowerFinals ?? null,
-                  'LOWER BRACKET FINALS (ELIMINATION)'
+                {(activeSplit.playoffs.upperQf1 || activeSplit.playoffs.lowerRound1A) ? (
+                  <>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      {renderBracketCard(
+                        activeSplit.playoffs.lowerRound1A ?? null,
+                        'LOWER ROUND 1A (ELIMINATION)'
+                      )}
+                      {renderBracketCard(
+                        activeSplit.playoffs.lowerRound1B ?? null,
+                        'LOWER ROUND 1B (ELIMINATION)'
+                      )}
+                    </div>
+                    {renderBracketCard(
+                      activeSplit.playoffs.lowerRound2 ?? null,
+                      'LOWER ROUND 2 (ELIMINATION)'
+                    )}
+                    {renderBracketCard(
+                      activeSplit.playoffs.lowerFinals ?? null,
+                      'LOWER BRACKET FINALS (ELIMINATION)'
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {renderBracketCard(
+                      activeSplit.playoffs.lowerRound1 ?? null,
+                      'LOWER ROUND 1 (ELIMINATION)'
+                    )}
+                    {renderBracketCard(
+                      activeSplit.playoffs.lowerFinals ?? null,
+                      'LOWER BRACKET FINALS (ELIMINATION)'
+                    )}
+                  </>
                 )}
               </div>
             </div>

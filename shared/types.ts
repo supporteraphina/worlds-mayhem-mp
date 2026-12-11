@@ -94,6 +94,7 @@ export interface ProPlayer {
   contractYearsLeft?: number; // 1..3 when locked; 0 = expiring free agent
   annualSalary?: number; // tier-based salary in $M
   seasonGrowthApplied?: number; // caps dynamic change to +/-1 per season
+  trainingGrowthThisSeason?: number; // caps Franchise training OVR gains per season
   benchTrait?: 'CLUTCH_SUB' | 'META_SPECIALIST' | 'PRODIGY' | 'FRESH_SUB';
   fatigued?: boolean; // -2 OVR temporary until rested on bench
   freshSubBoost?: boolean; // +2 OVR temporary when subbed in off bench
@@ -379,7 +380,9 @@ export interface CompetitorTeam {
   trainingUsedThisStage?: boolean;
   trainingUsesThisStage?: number;
   benchScoutUsedThisStage?: boolean;
+  benchScoutsThisStage?: number;
   academyScoutUsedThisStage?: boolean;
+  academyScoutsThisStage?: number;
   aiSalesThisStage?: number;
   trainingLog?: string[];
   activeShopOffer?: AiShopOffer | null; // instant AI buyout & swap offers for a shopped player
@@ -492,11 +495,17 @@ export interface SplitState {
   schedule: MatchSeries[][]; // schedule[roundIdx] = 4 matches
   standings: LeagueStandingRow[];
   playoffs: {
-    semifinal1: MatchSeries | null; // Upper Bracket SF 1 (#1 vs #4)
-    semifinal2: MatchSeries | null; // Upper Bracket SF 2 (#2 vs #3)
+    byeTeamIds?: string[]; // #1 and #2 seeds with R1 bye in 6-team bracket
+    upperQf1?: MatchSeries | null; // Upper QF 1 (#3 vs #6)
+    upperQf2?: MatchSeries | null; // Upper QF 2 (#4 vs #5)
+    semifinal1: MatchSeries | null; // Upper Bracket SF 1 (#1 vs Winner UQF2)
+    semifinal2: MatchSeries | null; // Upper Bracket SF 2 (#2 vs Winner UQF1)
     upperFinals?: MatchSeries | null; // Upper Bracket Finals (Winner USF1 vs Winner USF2)
-    lowerRound1?: MatchSeries | null; // Lower Bracket R1 Elimination (Loser USF1 vs Loser USF2)
-    lowerFinals?: MatchSeries | null; // Lower Bracket Finals Elimination (Loser UF vs Winner LR1)
+    lowerRound1?: MatchSeries | null; // Legacy 4-team Lower R1 (kept for old saves)
+    lowerRound1A?: MatchSeries | null; // Lower R1A (Loser USF1 vs Loser UQF1)
+    lowerRound1B?: MatchSeries | null; // Lower R1B (Loser USF2 vs Loser UQF2)
+    lowerRound2?: MatchSeries | null; // Lower R2 (Winner LR1A vs Winner LR1B)
+    lowerFinals?: MatchSeries | null; // Lower Bracket Finals (Loser UF vs Winner LR2)
     finals: MatchSeries | null; // Grand Finals (Winner UF vs Winner LF)
     championId: string | null;
     runnerUpId: string | null;

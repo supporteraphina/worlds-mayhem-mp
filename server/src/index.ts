@@ -1158,7 +1158,12 @@ io.on('connection', (socket) => {
   socket.on(
     'academy:signRegen',
     (
-      payload: { code: string; playerId: string; regenId: string },
+      payload: {
+        code: string;
+        playerId: string;
+        regenId: string;
+        replaceTarget?: string;
+      },
       ack?: AckFn
     ) => {
       handleAction(
@@ -1169,7 +1174,8 @@ io.on('connection', (socket) => {
           roomManager.signAcademyRegen(
             payload.code,
             payload.playerId,
-            payload.regenId
+            payload.regenId,
+            payload.replaceTarget
           ),
         ack
       );

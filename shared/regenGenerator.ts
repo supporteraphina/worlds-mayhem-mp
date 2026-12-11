@@ -127,15 +127,15 @@ export function generateRegionalRegen(params: {
   const rating = Math.min(89, Math.max(68, randInt(baseMin, baseMax)));
 
   // High-upside potential so well-managed LEC/LCS squads can genuinely rival LCK/LPL!
-  // Academy Lv1 can still uncover rare 94-96 POT generational talents; Lv2-3 raise floor & odds up to 98 POT.
+  // Academy Lv1 can uncover up to 96 POT, Lv2 up to 97 POT, and maxed Lv3 up to 99 POT!
   const potFloor = Math.min(92, rating + 5 + academyLv * 2);
-  const potCeil = academyLv === 1 ? 96 : academyLv === 2 ? 97 : 98;
+  const potCeil = academyLv === 1 ? 96 : academyLv === 2 ? 97 : 99;
   const generationalChance = academyLv === 1 ? 0.16 : academyLv === 2 ? 0.24 : 0.34;
   const rawPot =
     Math.random() < generationalChance
       ? randInt(93, potCeil)
       : randInt(potFloor, potCeil);
-  const potential = Math.max(rating + 3, Math.min(98, rawPot));
+  const potential = Math.max(rating + 3, Math.min(99, rawPot));
 
   const uid = Math.random().toString(36).slice(2, 7);
   return {

@@ -39,7 +39,7 @@ const FONT_SERIF = "var(--font-serif, 'Cinzel', serif)";
 const FONT_DISPLAY = "var(--font-display, 'Bebas Neue', sans-serif)";
 const FONT_BODY = "var(--font-sans, 'Inter', system-ui, sans-serif)";
 
-const BOOTCAMP_COST_M = 2.5;
+const BOOTCAMP_COST_M = 3.5;
 const REGEN_SIGN_COST_M = 1.2;
 
 interface TrainingProgramConfig {
@@ -107,8 +107,8 @@ interface FacilityConfig {
 }
 
 function getFacilityUpgradeCost(level: 1 | 2 | 3): number | null {
-  if (level === 1) return 4.0;
-  if (level === 2) return 7.0;
+  if (level === 1) return 5.0;
+  if (level === 2) return 9.0;
   return null;
 }
 
@@ -125,6 +125,7 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<HubTab>('training');
+  const [replacingRegenId, setReplacingRegenId] = useState<string | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -171,9 +172,12 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
     myTeam.trainingUsesThisStage ?? (myTeam.trainingUsedThisStage ? 1 : 0);
   const trainingRemaining = Math.max(0, maxTrainingPerStage - trainingUses);
   const trainingUsed = trainingUses >= maxTrainingPerStage;
-  const academyScoutUsed = Boolean(myTeam.academyScoutUsedThisStage);
+  const academyScoutsUsed =
+    myTeam.academyScoutsThisStage ?? (myTeam.academyScoutUsedThisStage ? 3 : 0);
+  const academyScoutsLeft = Math.max(0, 3 - academyScoutsUsed);
+  const academyScoutUsed = academyScoutsLeft <= 0;
   const effectiveBootcampCost =
-    myTeam.coach?.perkId === 'GAME5_CLUTCH' ? 1.5 : BOOTCAMP_COST_M;
+    myTeam.coach?.perkId === 'GAME5_CLUTCH' ? 2.2 : BOOTCAMP_COST_M;
   const effectiveRegenSignCost =
     myTeam.coach?.perkId === 'PLAYOFF_PREP' ? 0.7 : REGEN_SIGN_COST_M;
   const facilityDiscountMult =
@@ -206,11 +210,11 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
         key: 'academy',
         title: 'Youth Academy',
         icon: GraduationCap,
-        perk: `Produces higher-potential ${room.settings.homeLeague} regens with ceilings up to 97 POT at max level.`,
+        perk: `Produces higher-potential ${room.settings.homeLeague} regens with ceilings up to 99 POT at max level.`,
         tiers: [
-          'Lv 1: Regional scouting pipeline',
-          'Lv 2: High-upside domestic talent intake',
-          'Lv 3: Generational regens up to 97 POT',
+          'Lv 1: Regional scouting pipeline (up to 96 POT)',
+          'Lv 2: High-upside domestic talent intake (up to 97 POT)',
+          'Lv 3: Generational regens up to 99 POT',
         ],
       },
       {
@@ -255,13 +259,21 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
     });
   };
 
-  const handleSignRegen = async (regenId: string) => {
+  const handleSignRegen = async (regenId: string, replaceTarget?: string) => {
     if (busy || myTeam.budget < effectiveRegenSignCost) return;
-    await onAction('academy:signRegen', {
+    if ((myTeam.bench?.length ?? 0) >= 2 && !replaceTarget) {
+      setReplacingRegenId(regenId);
+      return;
+    }
+    const ok = await onAction('academy:signRegen', {
       code: room.code,
       playerId,
       regenId,
+      replaceTarget,
     });
+    if (ok) {
+      setReplacingRegenId(null);
+    }
   };
 
   const handleUpgradeFacility = async (facility: FacilityKey, costM: number) => {
@@ -1365,8 +1377,8 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                   <GraduationCap size={16} strokeWidth={2} />
                   <span>
                     {academyScoutUsed
-                      ? 'Scouted This Stage'
-                      : 'Scout 3 Regional Prospects'}
+                      ? 'All 3 Scouts Used This Stage'
+                      : `Scout 3 Prospects (${academyScoutsLeft}/3 left)`}
                   </span>
                 </button>
               </div>
@@ -1634,33 +1646,114 @@ export const TrainingHubModal: React.FC<TrainingHubModalProps> = ({
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          className="thm-btn-teal"
-                          disabled={busy || !canAfford}
-                          onClick={() => handleSignRegen(prospect.id)}
-                          style={{
-                            width: '100%',
-                            padding: '10px 14px',
-                            borderRadius: 8,
-                            border: canAfford
-                              ? '1px solid rgba(10, 200, 185, 0.55)'
-                              : '1px solid rgba(200, 170, 110, 0.16)',
-                            background: canAfford
-                              ? 'rgba(10, 200, 185, 0.16)'
-                              : 'rgba(16, 27, 46, 0.65)',
-                            color: canAfford ? '#5eead4' : '#64748b',
-                            fontFamily: FONT_BODY,
-                            fontSize: 13,
-                            fontWeight: 700,
-                            cursor: busy || !canAfford ? 'not-allowed' : 'pointer',
-                            opacity: busy ? 0.6 : 1,
-                          }}
-                        >
-                          {canAfford
-                            ? `Sign (${formatMoney(effectiveRegenSignCost)})`
-                            : `Need ${formatMoney(effectiveRegenSignCost)}`}
-                        </button>
+                        {replacingRegenId === prospect.id ? (
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 6,
+                              padding: 10,
+                              borderRadius: 8,
+                              background: 'rgba(6, 13, 24, 0.9)',
+                              border: '1px solid rgba(200, 170, 110, 0.45)',
+                            }}
+                          >
+                            <div style={{ fontSize: 11, fontWeight: 800, color: '#f5dfa4' }}>
+                              Bench Full (2/2) — Choose who to replace:
+                            </div>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleSignRegen(prospect.id, 'STARTER')}
+                              style={{
+                                width: '100%',
+                                padding: '7px 10px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(10, 200, 185, 0.55)',
+                                background: 'rgba(10, 200, 185, 0.14)',
+                                color: '#5eead4',
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                textAlign: 'left',
+                                cursor: busy ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              Start at {prospect.role} — replace{' '}
+                              {myTeam.roster[prospect.role]?.ign ?? 'Starter'} (
+                              {myTeam.roster[prospect.role]?.rating ?? '?'} OVR)
+                            </button>
+                            {(myTeam.bench ?? []).map((b) => (
+                              <button
+                                key={b.id}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleSignRegen(prospect.id, b.id)}
+                                style={{
+                                  width: '100%',
+                                  padding: '7px 10px',
+                                  borderRadius: 6,
+                                  border: '1px solid rgba(248, 113, 113, 0.45)',
+                                  background: 'rgba(248, 113, 113, 0.1)',
+                                  color: '#fca5a5',
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                  textAlign: 'left',
+                                  cursor: busy ? 'not-allowed' : 'pointer',
+                                }}
+                              >
+                                Replace Bench: {b.ign} ({b.role} · {b.rating} OVR
+                                {b.potential ? ` / ${b.potential} POT` : ''})
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => setReplacingRegenId(null)}
+                              style={{
+                                width: '100%',
+                                padding: '5px 8px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(148, 163, 184, 0.25)',
+                                background: 'transparent',
+                                color: '#94a3b8',
+                                fontSize: 11,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="thm-btn-teal"
+                            disabled={busy || !canAfford}
+                            onClick={() => void handleSignRegen(prospect.id)}
+                            style={{
+                              width: '100%',
+                              padding: '10px 14px',
+                              borderRadius: 8,
+                              border: canAfford
+                                ? '1px solid rgba(10, 200, 185, 0.55)'
+                                : '1px solid rgba(200, 170, 110, 0.16)',
+                              background: canAfford
+                                ? 'rgba(10, 200, 185, 0.16)'
+                                : 'rgba(16, 27, 46, 0.65)',
+                              color: canAfford ? '#5eead4' : '#64748b',
+                              fontFamily: FONT_BODY,
+                              fontSize: 13,
+                              fontWeight: 700,
+                              cursor: busy || !canAfford ? 'not-allowed' : 'pointer',
+                              opacity: busy ? 0.6 : 1,
+                            }}
+                          >
+                            {canAfford
+                              ? (myTeam.bench?.length ?? 0) >= 2
+                                ? `Sign & Choose Slot (${formatMoney(effectiveRegenSignCost)})`
+                                : `Sign (${formatMoney(effectiveRegenSignCost)})`
+                              : `Need ${formatMoney(effectiveRegenSignCost)}`}
+                          </button>
+                        )}
                       </div>
                     );
                   })}

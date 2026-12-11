@@ -480,12 +480,17 @@ export interface SmiteAttempt {
 }
 
 export interface SmiteDuelState {
-  status: 'WAITING' | 'RESOLVED';
+  status: 'READY_CHECK' | 'WAITING' | 'RESOLVED';
   objective: 'BARON' | 'ELDER';
   startHp: number;
   smiteThreshold: number;
   keyframes: Array<{ ms: number; hp: number }>;
   startedAt: number; // epoch ms when HP drop begins (after 3-2-1 countdown)
+  serverNow?: number; // server epoch ms when startedAt was set (eliminates client clock skew)
+  readySides?: {
+    A: boolean;
+    B: boolean;
+  };
   smiteAttempts: {
     A: SmiteAttempt | null;
     B: SmiteAttempt | null;

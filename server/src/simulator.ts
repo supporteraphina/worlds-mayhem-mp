@@ -586,6 +586,9 @@ export function simulateMatchSeries(
     status: 'COMPLETED',
     games,
     tacticalNote: tactical.note,
+    smiteDuel: series.smiteDuel
+      ? { ...series.smiteDuel, status: 'RESOLVED' }
+      : series.smiteDuel,
     mvpPlayer: {
       id: finalMvp.id,
       ign: finalMvp.ign,

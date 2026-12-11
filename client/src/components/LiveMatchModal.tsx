@@ -135,10 +135,15 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
   const games = match.games ?? [];
   const totalGames = games.length;
   const smiteDuel = match.smiteDuel ?? null;
-  const isSmiteWaiting = Boolean(smiteDuel && smiteDuel.status === 'WAITING');
+  const isSmiteReadyCheck =
+    match.status !== 'COMPLETED' && smiteDuel?.status === 'READY_CHECK';
+  const isSmiteWaiting =
+    match.status !== 'COMPLETED' && smiteDuel?.status === 'WAITING';
+  const isSmiteActive = isSmiteReadyCheck || isSmiteWaiting;
 
-  // Baron / Elder 50-50 Smite Fight live animation state
+  // Baron / Elder 50-50 Smite Fight live animation state (clock-skew compensated!)
   const [smiteNow, setSmiteNow] = useState(() => Date.now());
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [localSmiteClick, setLocalSmiteClick] = useState<{
     hp: number;
     early: boolean;
@@ -147,13 +152,20 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
 
   useEffect(() => {
     setLocalSmiteClick(null);
-  }, [match.id, smiteDuel?.startedAt]);
+    if (smiteDuel?.serverNow) {
+      setClockOffsetMs(Date.now() - smiteDuel.serverNow);
+    } else {
+      setClockOffsetMs(0);
+    }
+    setSmiteNow(Date.now());
+  }, [match.id, smiteDuel?.startedAt, smiteDuel?.status, smiteDuel?.serverNow]);
 
   const mySmiteSide: 'A' | 'B' | null =
     viewerTeamId === teamA.id ? 'A' : viewerTeamId === teamB.id ? 'B' : null;
   const alreadySmited =
     Boolean(localSmiteClick) ||
     Boolean(mySmiteSide && smiteDuel?.smiteAttempts?.[mySmiteSide]);
+  const mySideReady = Boolean(mySmiteSide && smiteDuel?.readySides?.[mySmiteSide]);
 
   const evalSmiteHp = (ms: number): number => {
     if (!smiteDuel) return 0;
@@ -170,20 +182,37 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     return 0;
   };
 
-  const smiteElapsedMs = smiteDuel ? smiteNow - smiteDuel.startedAt : 0;
+  const smiteElapsedMs =
+    smiteDuel && isSmiteWaiting ? smiteNow - clockOffsetMs - smiteDuel.startedAt : -3000;
   const smiteCountdownSec =
-    smiteDuel && smiteElapsedMs < 0 ? Math.ceil(-smiteElapsedMs / 1000) : 0;
-  const smiteCurrentHp = smiteDuel ? evalSmiteHp(smiteElapsedMs) : 0;
+    isSmiteWaiting && smiteElapsedMs < 0 ? Math.ceil(-smiteElapsedMs / 1000) : 0;
+  const smiteCurrentHp =
+    smiteDuel && isSmiteWaiting
+      ? evalSmiteHp(smiteElapsedMs)
+      : smiteDuel?.startHp ?? 4600;
   const smiteInZone =
+    isSmiteWaiting &&
     Boolean(smiteDuel) &&
     smiteElapsedMs >= 0 &&
     smiteCurrentHp > 0 &&
     smiteCurrentHp <= (smiteDuel?.smiteThreshold ?? 1200);
 
+  const handleSmiteReady = () => {
+    if (!isSmiteReadyCheck || !mySmiteSide || mySideReady || !onAction || !roomCode || !playerId) {
+      return;
+    }
+    void onAction('match:smite', {
+      code: roomCode,
+      playerId,
+      matchId: match.id,
+      ready: true,
+    });
+  };
+
   const handleSmitePress = () => {
     if (!isSmiteWaiting || !smiteDuel || !mySmiteSide || alreadySmited) return;
-    if (smiteElapsedMs < 0) return; // Still in 3-2-1 countdown
-    const elapsed = Math.max(0, Date.now() - smiteDuel.startedAt);
+    const elapsed = Date.now() - clockOffsetMs - smiteDuel.startedAt;
+    if (elapsed < 0) return; // Still in 3-2-1 countdown
     const hp = evalSmiteHp(elapsed);
     const early = hp > smiteDuel.smiteThreshold;
     const missed = hp <= 0;
@@ -194,13 +223,13 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
         playerId,
         matchId: match.id,
         hpAtClick: hp,
-        ms: elapsed,
+        ms: Math.round(elapsed),
       });
     }
   };
 
   const handleSmiteSkip = () => {
-    if (!isSmiteWaiting || !onAction || !roomCode || !playerId) return;
+    if (!isSmiteActive || !onAction || !roomCode || !playerId) return;
     void onAction('match:smite', {
       code: roomCode,
       playerId,
@@ -216,7 +245,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     const tick = () => {
       const now = Date.now();
       setSmiteNow(now);
-      const elapsed = now - smiteDuel.startedAt;
+      const elapsed = now - clockOffsetMs - smiteDuel.startedAt;
       if (elapsed >= 0 && evalSmiteHp(elapsed) <= 0) {
         if (mySmiteSide && !alreadySmited && onAction && roomCode && playerId) {
           setLocalSmiteClick({ hp: 0, early: false, missed: true });
@@ -225,7 +254,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
             playerId,
             matchId: match.id,
             hpAtClick: 0,
-            ms: elapsed,
+            ms: Math.round(elapsed),
           });
         }
         return;
@@ -234,7 +263,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [isSmiteWaiting, smiteDuel, mySmiteSide, alreadySmited, match.id, roomCode, playerId]);
+  }, [isSmiteWaiting, smiteDuel, clockOffsetMs, mySmiteSide, alreadySmited, match.id, roomCode, playerId]);
 
   // Keyboard hotkey (D / F / Space) for instant LoL Smite reflex!
   useEffect(() => {
@@ -577,7 +606,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
         </div>
 
         {/* BARON / ELDER 50-50 SMITE FIGHT OVERLAY (Active before close/PvP Bo5s) */}
-        {isSmiteWaiting && smiteDuel ? (
+        {isSmiteActive && smiteDuel ? (
           <div
             style={{
               padding: '32px 26px',
@@ -702,7 +731,77 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
             </div>
 
             {/* Action Area */}
-            {smiteCountdownSec > 0 ? (
+            {isSmiteReadyCheck ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <div
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: 999,
+                      border: smiteDuel.readySides?.A
+                        ? '1px solid #34d399'
+                        : '1px solid rgba(148, 163, 184, 0.35)',
+                      background: smiteDuel.readySides?.A
+                        ? 'rgba(16, 185, 129, 0.16)'
+                        : 'rgba(15, 23, 42, 0.7)',
+                      color: smiteDuel.readySides?.A ? '#6ee7b7' : '#94a3b8',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    {teamA.name}: {smiteDuel.readySides?.A ? '✅ READY' : '⏳ Waiting...'}
+                  </div>
+                  <div
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: 999,
+                      border: smiteDuel.readySides?.B
+                        ? '1px solid #34d399'
+                        : '1px solid rgba(148, 163, 184, 0.35)',
+                      background: smiteDuel.readySides?.B
+                        ? 'rgba(16, 185, 129, 0.16)'
+                        : 'rgba(15, 23, 42, 0.7)',
+                      color: smiteDuel.readySides?.B ? '#6ee7b7' : '#94a3b8',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    {teamB.name}: {smiteDuel.readySides?.B ? '✅ READY' : '⏳ Waiting...'}
+                  </div>
+                </div>
+                {mySmiteSide ? (
+                  mySideReady ? (
+                    <div style={{ fontSize: 14, fontWeight: 800, color: '#5eead4' }}>
+                      ✅ Locked in! Waiting for your opponent to click Ready...
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleSmiteReady}
+                      style={{
+                        padding: '15px 42px',
+                        borderRadius: 12,
+                        border: '2px solid #fef08a',
+                        background: 'linear-gradient(135deg, #facc15 0%, #c8aa6e 100%)',
+                        color: '#09111f',
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 18,
+                        fontWeight: 900,
+                        letterSpacing: '0.1em',
+                        cursor: 'pointer',
+                        boxShadow: '0 0 28px rgba(250, 204, 21, 0.45)',
+                      }}
+                    >
+                      ⚡ I&apos;M READY TO SMITE!
+                    </button>
+                  )
+                ) : (
+                  <div style={{ fontSize: 13, color: '#94a3b8' }}>
+                    Waiting for {teamA.name} and {teamB.name} to ready up...
+                  </div>
+                )}
+              </div>
+            ) : smiteCountdownSec > 0 ? (
               <div
                 style={{
                   fontFamily: "'Cinzel', serif",

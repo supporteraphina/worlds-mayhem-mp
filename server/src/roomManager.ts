@@ -9133,24 +9133,34 @@ export class RoomManager {
   // ==================== TRADE BLOCK (AI UNLOAD/SWAP & FRIEND-TO-FRIEND) ====================
 
   private createAcademyCallup(team: CompetitorTeam, role: Role): ProPlayer {
+    const otherRatings = ROLES.filter((r) => r !== role)
+      .map((r) => team.roster[r]?.rating)
+      .filter((v): v is number => typeof v === 'number');
+    const teamAvg =
+      otherRatings.length > 0
+        ? Math.round(otherRatings.reduce((a, b) => a + b, 0) / otherRatings.length)
+        : Math.round(team.rating.baseAvg || 56);
+    const tierCap = team.leagueTier === 2 ? 52 : 68;
+    const emergencyOvr = Math.max(45, Math.min(tierCap, teamAvg - 6));
     return {
       id: uid(`acad-${role.toLowerCase()}`),
-      ign: `${team.tag} Academy ${role}`,
+      ign: `${team.tag} Emergency ${role}`,
       role,
       year: 2025,
       teamId: `${team.id}-acad`,
-      teamName: `${team.name} Academy`,
+      teamName: `${team.name} Sub`,
       teamShort: team.tag,
       region: team.region,
-      rating: 76,
-      baseRating: 76,
+      rating: emergencyOvr,
+      baseRating: emergencyOvr,
+      potential: Math.min(70, emergencyOvr + 6),
       dynamicDelta: 0,
       seasonsPlayed: 0,
-      isProspect: true,
+      isProspect: false,
       careerTitles: 0,
       careerMvps: 0,
       contractYearsLeft: 1,
-      annualSalary: getPlayerAnnualSalary(76),
+      annualSalary: getPlayerAnnualSalary(emergencyOvr),
       seasonGrowthApplied: 0,
       primaryColor: team.logo.primaryColor,
       accentColor: team.logo.accentColor,
@@ -9289,11 +9299,18 @@ export class RoomManager {
         .map((b) => b.ign.toLowerCase()),
     ]);
 
+    const shopLeagueIds =
+      team.leagueTier === 2 &&
+      room.academyLeagueTeamIds &&
+      room.academyLeagueTeamIds.length > 0
+        ? room.academyLeagueTeamIds
+        : room.homeLeagueTeamIds;
     const aiHomeTeams = shuffle(
-      room.homeLeagueTeamIds
+      shopLeagueIds
         .map((id) => room.teams[id])
         .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman))
     );
+    const maxSwapOvr = Math.round((team.rating.baseAvg || 60) + 5);
 
     const swapCandidates: Array<{
       aiTeam: CompetitorTeam;
@@ -9311,6 +9328,7 @@ export class RoomManager {
         if (!aiPlayer) continue;
         if (aiPlayer.id === target.id) continue;
         if (Math.abs(aiPlayer.rating - target.rating) > 6) continue;
+        if (aiPlayer.rating > maxSwapOvr) continue;
         if (ownOtherIgns.has(aiPlayer.ign.toLowerCase())) continue;
         swapCandidates.push({ aiTeam, aiPlayer });
       }

@@ -1630,10 +1630,7 @@ export class RoomManager {
       let prospect: ProPlayer;
 
       if (isFranchise) {
-        const capOvr =
-          team.leagueTier === 2
-            ? Math.min(72, teamBaseAvg + 5)
-            : Math.min(88, teamBaseAvg + 5);
+        const capOvr = Math.min(96, teamBaseAvg + 5);
         const minOvr = Math.max(50, Math.min(capOvr - 2, teamBaseAvg));
         prospect = generateRegionalRegen({
           region: room.settings.homeLeague,
@@ -3204,10 +3201,7 @@ export class RoomManager {
     if (options.length < 5) {
       const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
       const teamBaseAvg = Math.round(humanTeam.rating.baseAvg || 60);
-      const capOvr =
-        humanTeam.leagueTier === 2
-          ? Math.min(72, teamBaseAvg + 5)
-          : Math.min(97, teamBaseAvg + 5);
+      const capOvr = Math.min(97, teamBaseAvg + 5);
 
       if (isFranchise && humanTeam.leagueTier === 2) {
         while (options.length < 5) {
@@ -3463,10 +3457,7 @@ export class RoomManager {
 
       if (isFranchise) {
         const teamBaseAvg = Math.round(team.rating.baseAvg || 60);
-        const maxOvr =
-          team.leagueTier === 2
-            ? Math.min(72, teamBaseAvg + 6)
-            : Math.min(96, teamBaseAvg + 6);
+        const maxOvr = Math.min(96, teamBaseAvg + 6);
         const minOvr = Math.max(50, Math.min(maxOvr - 3, teamBaseAvg - 2));
         const usedIgns = new Set<string>([
           ...this.getTakenIgns(room, team.id, false),
@@ -6997,9 +6988,7 @@ export class RoomManager {
 
     const teamBaseAvg = Math.round(team.rating.baseAvg || 60);
     const maxOfferOvr = isFranchise
-      ? team.leagueTier === 2
-        ? Math.min(72, teamBaseAvg + 5)
-        : Math.min(95, teamBaseAvg + 5)
+      ? Math.min(95, teamBaseAvg + 5)
       : 99;
 
     if (isFranchise && team.leagueTier === 2) {
@@ -7245,9 +7234,7 @@ export class RoomManager {
           55
         )
       );
-      const capOvr = anyHumanTier1
-        ? Math.min(97, maxHumanAvg + 5)
-        : Math.min(72, maxHumanAvg + 5);
+      const capOvr = Math.min(97, maxHumanAvg + 5);
       const minOvr = Math.max(52, Math.min(capOvr - 2, maxHumanAvg - 1));
 
       if (!anyHumanTier1) {
@@ -8243,9 +8230,7 @@ export class RoomManager {
         )
       );
       const capOvr = isFranchise
-        ? anyHumanTier1
-          ? Math.min(96, maxHumanAvg + 5)
-          : Math.min(72, maxHumanAvg + 5)
+        ? Math.min(96, maxHumanAvg + 5)
         : 95;
 
       if (isFranchise && !anyHumanTier1) {
@@ -9133,24 +9118,33 @@ export class RoomManager {
   // ==================== TRADE BLOCK (AI UNLOAD/SWAP & FRIEND-TO-FRIEND) ====================
 
   private createAcademyCallup(team: CompetitorTeam, role: Role): ProPlayer {
+    const otherRatings = ROLES.filter((r) => r !== role)
+      .map((r) => team.roster[r]?.rating)
+      .filter((v): v is number => typeof v === 'number');
+    const teamAvg =
+      otherRatings.length > 0
+        ? Math.round(otherRatings.reduce((a, b) => a + b, 0) / otherRatings.length)
+        : Math.round(team.rating.baseAvg || 56);
+    const emergencyOvr = Math.max(45, teamAvg - 6);
     return {
       id: uid(`acad-${role.toLowerCase()}`),
-      ign: `${team.tag} Academy ${role}`,
+      ign: `${team.tag} Emergency ${role}`,
       role,
       year: 2025,
       teamId: `${team.id}-acad`,
-      teamName: `${team.name} Academy`,
+      teamName: `${team.name} Sub`,
       teamShort: team.tag,
       region: team.region,
-      rating: 76,
-      baseRating: 76,
+      rating: emergencyOvr,
+      baseRating: emergencyOvr,
+      potential: Math.min(95, emergencyOvr + 6),
       dynamicDelta: 0,
       seasonsPlayed: 0,
-      isProspect: true,
+      isProspect: false,
       careerTitles: 0,
       careerMvps: 0,
       contractYearsLeft: 1,
-      annualSalary: getPlayerAnnualSalary(76),
+      annualSalary: getPlayerAnnualSalary(emergencyOvr),
       seasonGrowthApplied: 0,
       primaryColor: team.logo.primaryColor,
       accentColor: team.logo.accentColor,
@@ -9289,11 +9283,18 @@ export class RoomManager {
         .map((b) => b.ign.toLowerCase()),
     ]);
 
+    const shopLeagueIds =
+      team.leagueTier === 2 &&
+      room.academyLeagueTeamIds &&
+      room.academyLeagueTeamIds.length > 0
+        ? room.academyLeagueTeamIds
+        : room.homeLeagueTeamIds;
     const aiHomeTeams = shuffle(
-      room.homeLeagueTeamIds
+      shopLeagueIds
         .map((id) => room.teams[id])
         .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman))
     );
+    const maxSwapOvr = Math.round((team.rating.baseAvg || 60) + 5);
 
     const swapCandidates: Array<{
       aiTeam: CompetitorTeam;
@@ -9311,6 +9312,7 @@ export class RoomManager {
         if (!aiPlayer) continue;
         if (aiPlayer.id === target.id) continue;
         if (Math.abs(aiPlayer.rating - target.rating) > 6) continue;
+        if (aiPlayer.rating > maxSwapOvr) continue;
         if (ownOtherIgns.has(aiPlayer.ign.toLowerCase())) continue;
         swapCandidates.push({ aiTeam, aiPlayer });
       }

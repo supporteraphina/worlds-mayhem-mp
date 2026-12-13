@@ -107,7 +107,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
   const [inspectTeamId, setInspectTeamId] = useState<string | null>(null);
   const [selectedRoundIdx, setSelectedRoundIdx] = useState<number>(0);
   const [rankingsOpen, setRankingsOpen] = useState<boolean>(false);
-  const [viewingTier, setViewingTier] = useState<1 | 2>(() => myTeam?.leagueTier ?? 1);
+  const [viewingTier, setViewingTier] = useState<1 | 2 | 3>(() => myTeam?.leagueTier ?? 1);
 
   useEffect(() => {
     if (myTeam?.leagueTier) {
@@ -123,23 +123,37 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
         : null;
 
   const hasAcademyLeague = Boolean(activeSplit?.academy);
-  const effectiveTier: 1 | 2 = hasAcademyLeague ? viewingTier : 1;
+  const hasAmateurLeague = Boolean(activeSplit?.amateur);
+  const effectiveTier: 1 | 2 | 3 =
+    viewingTier === 3 && hasAmateurLeague
+      ? 3
+      : viewingTier === 2 && hasAcademyLeague
+        ? 2
+        : 1;
   const displayedStandings =
-    effectiveTier === 2 && activeSplit?.academy
-      ? activeSplit.academy.standings
-      : activeSplit?.standings ?? [];
+    effectiveTier === 3 && activeSplit?.amateur
+      ? activeSplit.amateur.standings
+      : effectiveTier === 2 && activeSplit?.academy
+        ? activeSplit.academy.standings
+        : activeSplit?.standings ?? [];
   const displayedSchedule =
-    effectiveTier === 2 && activeSplit?.academy
-      ? activeSplit.academy.schedule
-      : activeSplit?.schedule ?? [];
+    effectiveTier === 3 && activeSplit?.amateur
+      ? activeSplit.amateur.schedule
+      : effectiveTier === 2 && activeSplit?.academy
+        ? activeSplit.academy.schedule
+        : activeSplit?.schedule ?? [];
   const displayedPlayoffs =
-    effectiveTier === 2 && activeSplit?.academy
-      ? activeSplit.academy.playoffs
-      : activeSplit?.playoffs ?? null;
+    effectiveTier === 3 && activeSplit?.amateur
+      ? activeSplit.amateur.playoffs
+      : effectiveTier === 2 && activeSplit?.academy
+        ? activeSplit.academy.playoffs
+        : activeSplit?.playoffs ?? null;
   const displayedLeagueTitle =
-    effectiveTier === 2 && activeSplit?.academy
-      ? activeSplit.academy.leagueName
-      : room.settings.homeLeague;
+    effectiveTier === 3 && activeSplit?.amateur
+      ? activeSplit.amateur.leagueName
+      : effectiveTier === 2 && activeSplit?.academy
+        ? activeSplit.academy.leagueName
+        : room.settings.homeLeague;
 
   // Auto-follow current round when split advances
   useEffect(() => {
@@ -266,7 +280,9 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       case 'WORLDS_KNOCKOUT': {
         const w = room.worlds;
         const finalsDone = w?.finals?.status === 'COMPLETED';
-        const gauntletDone = !w?.academyGauntlet || Boolean(w.academyGauntlet.gauntletWinnerId);
+        const gauntletDone =
+          (!w?.academyGauntlet || Boolean(w.academyGauntlet.gauntletWinnerId)) &&
+          (!w?.amateurGauntlet || Boolean(w.amateurGauntlet.gauntletWinnerId));
         const subStage =
           finalsDone && gauntletDone
             ? 'WORLD CHAMPION CROWNED'
@@ -1534,7 +1550,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       {/* ================================================================= */}
       {/* TIER 1 / TIER 2 ACADEMY SWITCHER BAR (Franchise Manager)          */}
       {/* ================================================================= */}
-      {hasAcademyLeague && activeSplit?.academy && (
+      {(hasAcademyLeague || hasAmateurLeague) && (
         <div
           style={{
             display: 'flex',
@@ -1550,61 +1566,61 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {([1, 2] as const).map((tier) => {
-              const active = effectiveTier === tier;
-              const isMyTier = (myTeam?.leagueTier ?? 1) === tier;
-              const label =
-                tier === 1
-                  ? `Tier 1 · ${league}`
-                  : `Tier 2 · ${activeSplit.academy!.leagueName}`;
-              return (
-                <button
-                  key={tier}
-                  type="button"
-                  onClick={() => setViewingTier(tier)}
-                  style={{
-                    padding: '7px 14px',
-                    borderRadius: 8,
-                    border: active
-                      ? tier === 1
-                        ? '1.5px solid #c8aa6e'
-                        : '1.5px solid #0ac8b9'
-                      : '1px solid rgba(148, 163, 184, 0.22)',
-                    background: active
-                      ? tier === 1
-                        ? 'rgba(200, 170, 110, 0.18)'
-                        : 'rgba(10, 200, 185, 0.18)'
-                      : 'rgba(6, 12, 24, 0.6)',
-                    color: active ? (tier === 1 ? '#f5dfa4' : '#5eead4') : '#94a3b8',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <span>{label}</span>
-                  {isMyTier && (
-                    <span
-                      style={{
-                        fontSize: 9,
-                        fontWeight: 900,
-                        padding: '1px 5px',
-                        borderRadius: 4,
-                        background: tier === 1 ? '#c8aa6e' : '#0ac8b9',
-                        color: '#04121e',
-                      }}
-                    >
-                      YOUR LEAGUE
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {([1, 2, 3] as const)
+              .filter((t) => (t === 2 ? hasAcademyLeague : t === 3 ? hasAmateurLeague : true))
+              .map((tier) => {
+                const active = effectiveTier === tier;
+                const isMyTier = (myTeam?.leagueTier ?? 1) === tier;
+                const label =
+                  tier === 1
+                    ? `Tier 1 · ${league}`
+                    : tier === 2
+                      ? `Tier 2 · ${activeSplit!.academy!.leagueName}`
+                      : `Tier 3 · ${activeSplit!.amateur!.leagueName}`;
+                const accent = tier === 1 ? '#c8aa6e' : tier === 2 ? '#0ac8b9' : '#a855f7';
+                const textCol = tier === 1 ? '#f5dfa4' : tier === 2 ? '#5eead4' : '#d8b4fe';
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setViewingTier(tier)}
+                    style={{
+                      padding: '7px 14px',
+                      borderRadius: 8,
+                      border: active
+                        ? `1.5px solid ${accent}`
+                        : '1px solid rgba(148, 163, 184, 0.22)',
+                      background: active ? `${accent}2c` : 'rgba(6, 12, 24, 0.6)',
+                      color: active ? textCol : '#94a3b8',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <span>{label}</span>
+                    {isMyTier && (
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 900,
+                          padding: '1px 5px',
+                          borderRadius: 4,
+                          background: accent,
+                          color: '#04121e',
+                        }}
+                      >
+                        YOUR LEAGUE
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
           </div>
           <span style={{ fontSize: 11, color: '#94a3b8' }}>
-            #1 Summer Champion auto-promotes · #2–#4 fight in End-of-Season Promotion Gauntlet
+            3-Tier Pyramid: Amateur → Academy → {league} (#1 auto-promotes, #2–#4 fight in Gauntlet)
           </span>
         </div>
       )}
@@ -2158,128 +2174,149 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       )}
 
       {/* ================================================================= */}
-      {/* ACADEMY PROMOTION GAUNTLET (End-of-Season Bo5, alongside Worlds)  */}
+      {/* PROMOTION GAUNTLETS (Tier 3 Amateur -> Tier 2 & Tier 2 -> Tier 1) */}
       {/* ================================================================= */}
       {(room.phase === 'WORLDS_GROUPS' || room.phase === 'WORLDS_KNOCKOUT') &&
-        room.worlds?.academyGauntlet && (() => {
-          const g = room.worlds!.academyGauntlet!;
-          const autoTeam = room.teams[g.autoPromotedTeamId];
-          const winnerTeam = g.gauntletWinnerId ? room.teams[g.gauntletWinnerId] : null;
-          return (
-            <div
-              className="hex-card"
-              style={{
-                ...cardStyle,
-                padding: '18px 22px',
-                borderColor: 'rgba(10, 200, 185, 0.55)',
-                background:
-                  'linear-gradient(135deg, rgba(10, 200, 185, 0.12) 0%, rgba(12, 22, 39, 0.96) 60%)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 16,
-              }}
-            >
+        [
+          room.worlds?.amateurGauntlet
+            ? {
+                key: 'amateur',
+                g: room.worlds.amateurGauntlet,
+                targetLabel: `Tier 2 Academy`,
+                accent: '#a855f7',
+                textCol: '#d8b4fe',
+              }
+            : null,
+          room.worlds?.academyGauntlet
+            ? {
+                key: 'academy',
+                g: room.worlds.academyGauntlet,
+                targetLabel: `Tier 1 ${league}`,
+                accent: '#0ac8b9',
+                textCol: '#5eead4',
+              }
+            : null,
+        ]
+          .filter((item): item is NonNullable<typeof item> => Boolean(item))
+          .map(({ key, g, targetLabel, accent, textCol }) => {
+            const autoTeam = room.teams[g.autoPromotedTeamId];
+            const winnerTeam = g.gauntletWinnerId ? room.teams[g.gauntletWinnerId] : null;
+            return (
               <div
+                key={key}
+                className="hex-card"
                 style={{
+                  ...cardStyle,
+                  padding: '18px 22px',
+                  borderColor: `${accent}88`,
+                  background: `linear-gradient(135deg, ${accent}1f 0%, rgba(12, 22, 39, 0.96) 60%)`,
                   display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                }}
-              >
-                <div>
-                  <div
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 900,
-                      color: '#5eead4',
-                      letterSpacing: '0.14em',
-                    }}
-                  >
-                    {g.leagueName.toUpperCase()} · END-OF-SEASON PROMOTION GAUNTLET (Bo5)
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: "'Cinzel', serif",
-                      fontSize: 18,
-                      fontWeight: 800,
-                      color: '#f0e6d2',
-                      marginTop: 2,
-                    }}
-                  >
-                    Fight for the Final Promotion Spot to Tier 1 {league}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  {autoTeam && (
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '6px 12px',
-                        borderRadius: 999,
-                        background: 'rgba(250, 204, 21, 0.14)',
-                        border: '1px solid rgba(250, 204, 21, 0.5)',
-                        color: '#fef08a',
-                        fontSize: 12,
-                        fontWeight: 800,
-                      }}
-                    >
-                      <TeamBadge
-                        logo={autoTeam.logo}
-                        tag={autoTeam.tag}
-                        teamName={autoTeam.name}
-                        useOfficialLogo={!autoTeam.isHuman}
-                        size={18}
-                      />
-                      <span>#1 AUTO-PROMOTED: {autoTeam.name}</span>
-                    </div>
-                  )}
-                  {winnerTeam && (
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '6px 12px',
-                        borderRadius: 999,
-                        background: 'rgba(10, 200, 185, 0.18)',
-                        border: '1px solid rgba(10, 200, 185, 0.65)',
-                        color: '#5eead4',
-                        fontSize: 12,
-                        fontWeight: 800,
-                      }}
-                    >
-                      <TeamBadge
-                        logo={winnerTeam.logo}
-                        tag={winnerTeam.tag}
-                        teamName={winnerTeam.name}
-                        useOfficialLogo={!winnerTeam.isHuman}
-                        size={18}
-                      />
-                      <span>GAUNTLET PROMOTED: {winnerTeam.name}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  flexDirection: 'column',
                   gap: 16,
-                  alignItems: 'center',
+                  marginBottom: 16,
                 }}
               >
-                {renderBracketCard(g.semifinal, 'GAUNTLET SEMIFINAL (#3 vs #4 · Bo5)')}
-                {renderBracketCard(g.final, 'GAUNTLET FINAL (#2 vs SF WINNER · Bo5)', true)}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 900,
+                        color: textCol,
+                        letterSpacing: '0.14em',
+                      }}
+                    >
+                      {g.leagueName.toUpperCase()} · END-OF-SEASON PROMOTION GAUNTLET (Bo5)
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: "'Cinzel', serif",
+                        fontSize: 18,
+                        fontWeight: 800,
+                        color: '#f0e6d2',
+                        marginTop: 2,
+                      }}
+                    >
+                      Fight for the Final Promotion Spot to {targetLabel}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    {autoTeam && (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 12px',
+                          borderRadius: 999,
+                          background: 'rgba(250, 204, 21, 0.14)',
+                          border: '1px solid rgba(250, 204, 21, 0.5)',
+                          color: '#fef08a',
+                          fontSize: 12,
+                          fontWeight: 800,
+                        }}
+                      >
+                        <TeamBadge
+                          logo={autoTeam.logo}
+                          tag={autoTeam.tag}
+                          teamName={autoTeam.name}
+                          useOfficialLogo={!autoTeam.isHuman}
+                          size={18}
+                        />
+                        <span>#1 AUTO-PROMOTED: {autoTeam.name}</span>
+                      </div>
+                    )}
+                    {winnerTeam && (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 12px',
+                          borderRadius: 999,
+                          background: `${accent}2b`,
+                          border: `1px solid ${accent}`,
+                          color: textCol,
+                          fontSize: 12,
+                          fontWeight: 800,
+                        }}
+                      >
+                        <TeamBadge
+                          logo={winnerTeam.logo}
+                          tag={winnerTeam.tag}
+                          teamName={winnerTeam.name}
+                          useOfficialLogo={!winnerTeam.isHuman}
+                          size={18}
+                        />
+                        <span>GAUNTLET PROMOTED: {winnerTeam.name}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                    gap: 16,
+                    alignItems: 'center',
+                  }}
+                >
+                  {renderBracketCard(g.semifinal, 'GAUNTLET SEMIFINAL (#3 vs #4 · Bo5)')}
+                  {renderBracketCard(g.final, 'GAUNTLET FINAL (#2 vs SF WINNER · Bo5)', true)}
+                </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })}
 
       {/* ================================================================= */}
       {/* VIEW 5: WORLDS KNOCKOUTS (8-TEAM GOLD HEXTECH BRACKET)            */}

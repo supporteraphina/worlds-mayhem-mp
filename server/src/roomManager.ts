@@ -65,6 +65,8 @@ import {
 import {
   ACADEMY_LEAGUE_NAMES,
   ACADEMY_ORGS,
+  AMATEUR_LEAGUE_NAMES,
+  AMATEUR_ORGS,
   LeagueOrgTemplate,
   MINOR_REGION_ORGS,
   REGIONAL_ORGS,
@@ -498,7 +500,8 @@ function createSplitState(
   name: 'SPRING' | 'SUMMER',
   teamIds: string[],
   teams: Record<string, CompetitorTeam>,
-  academyOpts?: { teamIds: string[]; leagueName: string }
+  academyOpts?: { teamIds: string[]; leagueName: string },
+  amateurOpts?: { teamIds: string[]; leagueName: string }
 ): SplitState {
   const ordered = shuffle(teamIds);
   const stage = name === 'SPRING' ? 'SPRING_REGULAR' : 'SUMMER_REGULAR';
@@ -551,6 +554,36 @@ function createSplitState(
     };
   }
 
+  let amateur: AcademySplitState | null = null;
+  if (amateurOpts && amateurOpts.teamIds.length >= 4) {
+    const amatOrdered = shuffle(amateurOpts.teamIds);
+    const amatSched = buildDoubleRoundRobinSchedule(
+      `${name.toLowerCase()}-amat`,
+      stage,
+      amatOrdered,
+      teams
+    );
+    const amatStandings = sortStandings(
+      amatOrdered.map((teamId) => ({
+        teamId,
+        wins: 0,
+        losses: 0,
+        ovr: teams[teamId].rating.totalOvr,
+        streak: 0,
+        headToHeadWins: {},
+      })),
+      teams
+    );
+    amateur = {
+      leagueName: amateurOpts.leagueName,
+      currentRound: 1,
+      totalRounds: amatSched.totalRounds,
+      schedule: amatSched.schedule,
+      standings: amatStandings,
+      playoffs: emptyPlayoffsState(),
+    };
+  }
+
   return {
     name,
     currentRound: 1,
@@ -559,6 +592,7 @@ function createSplitState(
     standings,
     playoffs: emptyPlayoffsState(),
     academy,
+    amateur,
   };
 }
 
@@ -916,6 +950,20 @@ export class RoomManager {
           this.refreshPendingMatch(room, m ?? null);
         }
       }
+      if (room.spring.amateur) {
+        refreshStandingsRows(room.spring.amateur.standings);
+        for (const rd of room.spring.amateur.schedule) {
+          for (const m of rd) this.refreshPendingMatch(room, m);
+        }
+        const amp = room.spring.amateur.playoffs;
+        for (const m of [
+          amp.upperQf1, amp.upperQf2, amp.semifinal1, amp.semifinal2,
+          amp.upperFinals, amp.lowerRound1, amp.lowerRound1A, amp.lowerRound1B,
+          amp.lowerRound2, amp.lowerFinals, amp.finals,
+        ]) {
+          this.refreshPendingMatch(room, m ?? null);
+        }
+      }
     }
 
     if (room.msi) {
@@ -954,6 +1002,20 @@ export class RoomManager {
           this.refreshPendingMatch(room, m ?? null);
         }
       }
+      if (room.summer.amateur) {
+        refreshStandingsRows(room.summer.amateur.standings);
+        for (const rd of room.summer.amateur.schedule) {
+          for (const m of rd) this.refreshPendingMatch(room, m);
+        }
+        const amp = room.summer.amateur.playoffs;
+        for (const m of [
+          amp.upperQf1, amp.upperQf2, amp.semifinal1, amp.semifinal2,
+          amp.upperFinals, amp.lowerRound1, amp.lowerRound1A, amp.lowerRound1B,
+          amp.lowerRound2, amp.lowerFinals, amp.finals,
+        ]) {
+          this.refreshPendingMatch(room, m ?? null);
+        }
+      }
     }
 
     if (room.worlds) {
@@ -967,6 +1029,10 @@ export class RoomManager {
       if (room.worlds.academyGauntlet) {
         this.refreshPendingMatch(room, room.worlds.academyGauntlet.semifinal);
         this.refreshPendingMatch(room, room.worlds.academyGauntlet.final);
+      }
+      if (room.worlds.amateurGauntlet) {
+        this.refreshPendingMatch(room, room.worlds.amateurGauntlet.semifinal);
+        this.refreshPendingMatch(room, room.worlds.amateurGauntlet.final);
       }
     }
   }
@@ -1692,32 +1758,46 @@ export class RoomManager {
     };
 
     const buildTier1Buyout = (): GmDilemma | null => {
-      if (team.leagueTier !== 2) return null;
+      const tier = team.leagueTier ?? 1;
+      if (tier !== 2 && tier !== 3) return null;
       const star = highestStarter;
-      if (!star || star.rating < 66) return null;
-      const t1Orgs = room.homeLeagueTeamIds
+      const minRating = tier === 3 ? 52 : 66;
+      if (!star || star.rating < minRating) return null;
+      const buyerIds =
+        tier === 3
+          ? room.academyLeagueTeamIds ?? []
+          : room.homeLeagueTeamIds;
+      const buyerOrgs = buyerIds
         .map((id) => room.teams[id])
         .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman));
       const buyer =
-        t1Orgs.length > 0
-          ? t1Orgs[Math.floor(Math.random() * t1Orgs.length)]
+        buyerOrgs.length > 0
+          ? buyerOrgs[Math.floor(Math.random() * buyerOrgs.length)]
           : null;
-      const buyerName = buyer?.name ?? `a Tier 1 ${room.settings.homeLeague} org`;
-      const buyoutM =
-        Math.round(Math.min(9.5, Math.max(4.5, (star.rating - 56) * 0.45)) * 2) / 2;
+      const nextLeagueLabel =
+        tier === 3
+          ? ACADEMY_LEAGUE_NAMES[room.settings.homeLeague]
+          : room.settings.homeLeague;
+      const buyerName = buyer?.name ?? `a ${nextLeagueLabel} org`;
+      // Realistic scaled buyouts: $0.8M-$1.8M in Amateur, $1.5M-$3.2M in Academy!
+      const rawBuyout =
+        tier === 3
+          ? Math.min(1.8, Math.max(0.8, 0.8 + (star.rating - 50) * 0.08))
+          : Math.min(3.2, Math.max(1.5, 1.5 + (star.rating - 64) * 0.14));
+      const buyoutM = Math.round(rawBuyout * 10) / 10;
 
       return {
         id: uid('dil'),
         type: 'TIER1_BUYOUT',
-        title: `Tier 1 Buyout Offer: ${buyerName} Wants ${star.ign}`,
-        description: `${buyerName} (${room.settings.homeLeague}) is impressed by ${star.ign}'s breakout Academy split (${star.rating} OVR) and tabled an official $${buyoutM.toFixed(1)}M buyout offer.`,
+        title: `${tier === 3 ? 'Academy' : 'Tier 1'} Buyout Offer: ${buyerName} Wants ${star.ign}`,
+        description: `${buyerName} (${nextLeagueLabel}) is impressed by ${star.ign}'s breakout ${tier === 3 ? 'Amateur' : 'Academy'} split (${star.rating} OVR) and tabled an official $${buyoutM.toFixed(1)}M buyout offer.`,
         playerId: star.id,
         playerIgn: star.ign,
         buyoutOfferM: buyoutM,
         buyerTeamName: buyerName,
         choiceA: {
           label: `Accept $${buyoutM.toFixed(1)}M Buyout`,
-          detail: `Sell ${star.ign} to ${buyerName} for +$${buyoutM.toFixed(1)}M cash and promote an Academy replacement`,
+          detail: `Sell ${star.ign} to ${buyerName} for +$${buyoutM.toFixed(1)}M cash and promote a replacement`,
           cost: 0,
         },
         choiceB: {
@@ -1730,7 +1810,10 @@ export class RoomManager {
 
     let dilemma: GmDilemma | null = null;
     const roll = Math.random();
-    if (team.leagueTier === 2 && highestStarter && highestStarter.rating >= 66 && roll < 0.5) {
+    const canBuyout =
+      ((team.leagueTier === 2 && highestStarter && highestStarter.rating >= 66) ||
+        (team.leagueTier === 3 && highestStarter && highestStarter.rating >= 52));
+    if (canBuyout && roll < 0.45) {
       dilemma = buildTier1Buyout();
     } else if (canTradeRequest && roll < 0.55) {
       dilemma = buildTradeRequest();
@@ -1743,7 +1826,7 @@ export class RoomManager {
         buildBootcamp,
         buildAcademyProspect,
       ];
-      if (team.leagueTier === 2 && highestStarter && highestStarter.rating >= 66) {
+      if (canBuyout) {
         options.push(buildTier1Buyout);
       }
       if (canTradeRequest) options.push(buildTradeRequest);
@@ -2176,7 +2259,7 @@ export class RoomManager {
       team.sponsor = null;
       const isFranchise = room.settings.gameMode === 'FRANCHISE_MANAGER';
       const diff = room.settings.difficulty ?? 'PRO';
-      team.leagueTier = isFranchise ? 2 : 1;
+      team.leagueTier = isFranchise ? 3 : 1;
       team.budget = isFranchise
         ? diff === 'NIGHTMARE'
           ? 8.0
@@ -2334,25 +2417,26 @@ export class RoomManager {
       }
     }
 
-    // In Franchise Manager Tier 2 (Academy), draft strictly from raw 50-64 OVR regional academy prospects!
-    if (isFranchise && (team.leagueTier ?? 2) === 2) {
+    // In Franchise Manager Tier 3 (Amateur) or Tier 2 (Academy), draft strictly from raw regional prospects!
+    const currentTier = team.leagueTier ?? (isFranchise ? 3 : 1);
+    if (isFranchise && (currentTier === 3 || currentTier === 2)) {
       const usedIgns = new Set<string>([...ownIgns, ...otherHumanIgns]);
-      const academyRosters: HistoricalTeam[] = [];
+      const prospectRosters: HistoricalTeam[] = [];
       for (let i = 0; i < count; i++) {
         const regenRoster = generateRegionalRegenRoster({
           region: homeLeague,
           year: 2025 + room.seasonYear,
           academyLevel: 1,
           usedIgns,
-          minOvr: 50,
-          maxOvr: 64,
+          minOvr: currentTier === 3 ? 38 : 50,
+          maxOvr: currentTier === 3 ? 52 : 64,
         });
         for (const r of ROLES) {
           usedIgns.add(regenRoster.players[r].ign.toLowerCase());
         }
-        academyRosters.push(regenRoster);
+        prospectRosters.push(regenRoster);
       }
-      return academyRosters;
+      return prospectRosters;
     }
 
     const basePool = isFranchise
@@ -2963,16 +3047,18 @@ export class RoomManager {
           !humanTags.has(org.tag.toLowerCase())
       );
       const fallbackAcad = acadOrgPool.filter((org) => !nonCollidingAcad.includes(org));
-      const chosenAcadOrgs = [...nonCollidingAcad, ...fallbackAcad].slice(0, neededAi);
+      // Tier 2 Academy League: 10 AI Academy orgs (54-68 OVR)
+      const chosenAcadOrgs = [...nonCollidingAcad, ...fallbackAcad].slice(0, 10);
       const acadBands = shuffle(
-        [65, 63, 61, 60, 58, 57, 55, 54, 52].map((v) =>
-          Math.min(70, Math.round(v + diffCfg.aiOvrBoost))
+        [67, 65, 63, 61, 60, 58, 57, 56, 54, 53].map((v) =>
+          Math.min(72, Math.round(v + diffCfg.aiOvrBoost))
         )
       );
 
       const acadAiIds: string[] = [];
       for (let i = 0; i < chosenAcadOrgs.length; i++) {
         const target = acadBands[i] ?? 58;
+        const org = chosenAcadOrgs[i];
         const roster: Partial<Record<Role, ProPlayer>> = {};
         const teamIgns = new Set<string>();
         for (const role of ROLES) {
@@ -2983,14 +3069,19 @@ export class RoomManager {
             academyLevel: 1,
             usedIgns: new Set<string>([...teamIgns, ...(franchiseExcludedIgns ?? [])]),
             minOvr: Math.max(48, target - 3),
-            maxOvr: Math.min(68, target + 3),
+            maxOvr: Math.min(70, target + 3),
+            orgOverride: {
+              name: org.name,
+              short: org.tag,
+              color: org.logo.primaryColor,
+              accent: org.logo.accentColor,
+            },
           });
           roster[role] = regen;
           teamIgns.add(regen.ign.toLowerCase());
           franchiseExcludedIgns?.add(regen.ign.toLowerCase());
           usedPlayerIds.add(regen.id);
         }
-        const org = chosenAcadOrgs[i];
         const acadTeam: CompetitorTeam = {
           id: `acad-${org.tag.toLowerCase()}-${Math.random().toString(36).slice(2, 6)}`,
           name: org.name,
@@ -3048,11 +3139,112 @@ export class RoomManager {
         room.teams[acadTeam.id] = acadTeam;
         acadAiIds.push(acadTeam.id);
       }
+      room.academyLeagueTeamIds = acadAiIds;
+
+      // Tier 3 Amateur Open Circuit: human managers start here + AI Amateur orgs (38-52 OVR!)
+      const amatOrgPool = shuffle(AMATEUR_ORGS[homeLeague]);
+      const nonCollidingAmat = amatOrgPool.filter(
+        (org) =>
+          !humanNames.has(org.name.toLowerCase()) &&
+          !humanTags.has(org.tag.toLowerCase())
+      );
+      const fallbackAmat = amatOrgPool.filter((org) => !nonCollidingAmat.includes(org));
+      const chosenAmatOrgs = [...nonCollidingAmat, ...fallbackAmat].slice(0, neededAi);
+      const amatBands = shuffle(
+        [51, 49, 48, 46, 45, 44, 42, 41, 39].map((v) =>
+          Math.min(54, Math.round(v + diffCfg.aiOvrBoost))
+        )
+      );
+
+      const amatAiIds: string[] = [];
+      for (let i = 0; i < chosenAmatOrgs.length; i++) {
+        const target = amatBands[i] ?? 45;
+        const org = chosenAmatOrgs[i];
+        const roster: Partial<Record<Role, ProPlayer>> = {};
+        const teamIgns = new Set<string>();
+        for (const role of ROLES) {
+          const regen = generateRegionalRegen({
+            region: homeLeague,
+            role,
+            year: 2025 + room.seasonYear,
+            academyLevel: 1,
+            usedIgns: new Set<string>([...teamIgns, ...(franchiseExcludedIgns ?? [])]),
+            minOvr: Math.max(35, target - 3),
+            maxOvr: Math.min(55, target + 3),
+            orgOverride: {
+              name: org.name,
+              short: org.tag,
+              color: org.logo.primaryColor,
+              accent: org.logo.accentColor,
+            },
+          });
+          roster[role] = regen;
+          teamIgns.add(regen.ign.toLowerCase());
+          franchiseExcludedIgns?.add(regen.ign.toLowerCase());
+          usedPlayerIds.add(regen.id);
+        }
+        const amatTeam: CompetitorTeam = {
+          id: `amat-${org.tag.toLowerCase()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: org.name,
+          tag: org.tag,
+          logo: { ...org.logo },
+          region: org.region,
+          leagueTier: 3,
+          playstyle: getDefaultPlaystyleForRegion(
+            org.region,
+            Math.floor(Math.random() * 100)
+          ),
+          isHuman: false,
+          roster,
+          bench: [],
+          academyScoutOffer: null,
+          facilities: defaultFacilities(),
+          trainingProgram: null,
+          trainingUsedThisStage: false,
+          trainingLog: [],
+          activeShopOffer: null,
+          coach: null,
+          sponsor: null,
+          budget: 3.0,
+          rating: calculateTeamRating({}),
+          draftRound: 6,
+          rerollsLeft: 0,
+          currentDraftOffer: null,
+          preSpringTransfer: { status: 'DONE', targetRole: null, options: [] },
+          preSummerTransfer: {
+            status: 'DONE',
+            mode: null,
+            teamOptions: [],
+            selectedTeamId: null,
+            targetRole: null,
+            playerOptions: [],
+          },
+          activeDilemma: null,
+          dilemmaHistory: [],
+          mvpPoints: {},
+          titles: [],
+          dynastyTitles: defaultDynastyTitles(),
+          formBonus: 0,
+          formNotes: [],
+          cohesionBonus: 0,
+          cohesionNotes: [],
+          keptRosterPreSpring: undefined,
+          keptRosterPreSummer: undefined,
+          madeSpringPlayoffs: false,
+          wonSpringRegular: false,
+          wonSpringSplit: false,
+          msiDeepRun: false,
+          wonMsi: false,
+        };
+        this.recalcTeamRating(amatTeam);
+        room.teams[amatTeam.id] = amatTeam;
+        amatAiIds.push(amatTeam.id);
+      }
 
       for (const hid of room.humanTeamIds) {
-        if (room.teams[hid]) room.teams[hid].leagueTier = 2;
+        if (room.teams[hid]) room.teams[hid].leagueTier = 3;
       }
-      room.academyLeagueTeamIds = [...room.humanTeamIds, ...acadAiIds];
+      room.amateurLeagueTeamIds = [...room.humanTeamIds, ...amatAiIds];
     } else {
       const rawBands = [90, 88, 86, 84, 82, 80, 78, 76, 74].map((v) =>
         Math.min(94, Math.round(v + diffCfg.aiOvrBoost))
@@ -3083,6 +3275,7 @@ export class RoomManager {
 
       room.homeLeagueTeamIds = [...room.humanTeamIds, ...aiTeamIds];
       room.academyLeagueTeamIds = [];
+      room.amateurLeagueTeamIds = [];
     }
 
     for (const hid of room.humanTeamIds) {
@@ -3169,13 +3362,17 @@ export class RoomManager {
     const chosenIds = new Set<string>();
     if (currentPlayerId) chosenIds.add(currentPlayerId);
 
-    // Pull from the human team's current league tier (Tier 2 Academy or Tier 1 Main League)
+    // Pull from the human team's current league tier (Tier 3 Amateur, Tier 2 Academy, or Tier 1 Pro)
     const sourceLeagueIds =
-      humanTeam.leagueTier === 2 &&
-      room.academyLeagueTeamIds &&
-      room.academyLeagueTeamIds.length > 0
-        ? room.academyLeagueTeamIds
-        : room.homeLeagueTeamIds;
+      humanTeam.leagueTier === 3 &&
+      room.amateurLeagueTeamIds &&
+      room.amateurLeagueTeamIds.length > 0
+        ? room.amateurLeagueTeamIds
+        : humanTeam.leagueTier === 2 &&
+            room.academyLeagueTeamIds &&
+            room.academyLeagueTeamIds.length > 0
+          ? room.academyLeagueTeamIds
+          : room.homeLeagueTeamIds;
     const aiTeams = shuffle(
       sourceLeagueIds
         .map((id) => room.teams[id])
@@ -3203,7 +3400,7 @@ export class RoomManager {
       const teamBaseAvg = Math.round(humanTeam.rating.baseAvg || 60);
       const capOvr = Math.min(97, teamBaseAvg + 5);
 
-      if (isFranchise && humanTeam.leagueTier === 2) {
+      if (isFranchise && (humanTeam.leagueTier === 2 || humanTeam.leagueTier === 3)) {
         while (options.length < 5) {
           const regen = generateRegionalRegen({
             region: room.settings.homeLeague,
@@ -3211,14 +3408,17 @@ export class RoomManager {
             year: 2025 + room.seasonYear,
             academyLevel: humanTeam.facilities?.academy ?? 1,
             usedIgns: otherRoleIgns,
-            minOvr: Math.max(50, Math.min(capOvr - 2, teamBaseAvg - 2)),
+            minOvr: Math.max(35, Math.min(capOvr - 2, teamBaseAvg - 2)),
             maxOvr: capOvr,
           });
           otherRoleIgns.add(regen.ign.toLowerCase());
           options.push({
             player: regen,
             sourceTeamId: null,
-            sourceTeamName: `${room.settings.homeLeague} Academy FA`,
+            sourceTeamName:
+              humanTeam.leagueTier === 3
+                ? `${room.settings.homeLeague} Amateur FA`
+                : `${room.settings.homeLeague} Academy FA`,
           });
         }
       } else {
@@ -3370,11 +3570,19 @@ export class RoomManager {
               leagueName: ACADEMY_LEAGUE_NAMES[room.settings.homeLeague],
             }
           : undefined;
+      const amateurOpts =
+        room.amateurLeagueTeamIds && room.amateurLeagueTeamIds.length >= 4
+          ? {
+              teamIds: room.amateurLeagueTeamIds,
+              leagueName: AMATEUR_LEAGUE_NAMES[room.settings.homeLeague],
+            }
+          : undefined;
       room.spring = createSplitState(
         'SPRING',
         room.homeLeagueTeamIds,
         room.teams,
-        academyOpts
+        academyOpts,
+        amateurOpts
       );
       room.phase = 'SPRING_REGULAR';
       this.resetStageTraining(room);
@@ -3409,11 +3617,19 @@ export class RoomManager {
               leagueName: ACADEMY_LEAGUE_NAMES[room.settings.homeLeague],
             }
           : undefined;
+      const amateurOpts =
+        room.amateurLeagueTeamIds && room.amateurLeagueTeamIds.length >= 4
+          ? {
+              teamIds: room.amateurLeagueTeamIds,
+              leagueName: AMATEUR_LEAGUE_NAMES[room.settings.homeLeague],
+            }
+          : undefined;
       room.summer = createSplitState(
         'SUMMER',
         room.homeLeagueTeamIds,
         room.teams,
-        academyOpts
+        academyOpts,
+        amateurOpts
       );
       room.phase = 'SUMMER_REGULAR';
       this.resetStageTraining(room);
@@ -3458,7 +3674,7 @@ export class RoomManager {
       if (isFranchise) {
         const teamBaseAvg = Math.round(team.rating.baseAvg || 60);
         const maxOvr = Math.min(96, teamBaseAvg + 6);
-        const minOvr = Math.max(50, Math.min(maxOvr - 3, teamBaseAvg - 2));
+        const minOvr = Math.max(35, Math.min(maxOvr - 3, teamBaseAvg - 2));
         const usedIgns = new Set<string>([
           ...this.getTakenIgns(room, team.id, false),
           ...ROLES.map((r) => team.roster[r]?.ign.toLowerCase()).filter(
@@ -3466,8 +3682,8 @@ export class RoomManager {
           ),
         ]);
 
-        if (team.leagueTier === 2) {
-          // Academy teams ONLY spin 5 Regional Academy rosters (capped to team OVR + 6, zero Tier 1 superstars!)
+        if (team.leagueTier === 2 || team.leagueTier === 3) {
+          // Amateur / Academy teams ONLY spin 5 Regional rosters (capped to team OVR + 6, zero Tier 1 superstars!)
           for (let i = 0; i < 5; i++) {
             const regenRoster = generateRegionalRegenRoster({
               region: room.settings.homeLeague,
@@ -4000,7 +4216,7 @@ export class RoomManager {
         }
       }
 
-      const playoffRes = this.tryCompletePlayoffMatch(room, sp, matchId, false);
+      const playoffRes = this.tryCompletePlayoffMatch(room, sp, matchId, 1);
       if (playoffRes) return playoffRes;
 
       if (sp.academy) {
@@ -4038,8 +4254,47 @@ export class RoomManager {
             return { match: completed, wasAlreadyCompleted: false };
           }
         }
-        const acadPlayoffRes = this.tryCompletePlayoffMatch(room, sp, matchId, true);
+        const acadPlayoffRes = this.tryCompletePlayoffMatch(room, sp, matchId, 2);
         if (acadPlayoffRes) return acadPlayoffRes;
+      }
+
+      if (sp.amateur) {
+        for (let r = 0; r < sp.amateur.schedule.length; r++) {
+          const idx = sp.amateur.schedule[r].findIndex((m) => m.id === matchId);
+          if (idx !== -1) {
+            const current = sp.amateur.schedule[r][idx];
+            if (current.status === 'COMPLETED') {
+              return { match: current, wasAlreadyCompleted: true };
+            }
+            const completed = simulateMatchSeries(
+              current,
+              room.teams[current.teamAId],
+              room.teams[current.teamBId],
+              room.activeMeta
+            );
+            sp.amateur.schedule[r][idx] = completed;
+            sp.amateur.standings = applyMatchToStandings(
+              sp.amateur.standings,
+              completed,
+              room.teams
+            );
+            this.recordMvpAndH2H(room, completed);
+            if (completed.winnerId) {
+              const winTeam = room.teams[completed.winnerId];
+              if (winTeam?.isHuman) {
+                this.awardBudget(winTeam, 0.1);
+              }
+            }
+            const nextPending = sp.amateur.schedule.findIndex((rd) =>
+              rd.some((m) => m.status !== 'COMPLETED')
+            );
+            sp.amateur.currentRound =
+              nextPending === -1 ? sp.amateur.totalRounds : nextPending + 1;
+            return { match: completed, wasAlreadyCompleted: false };
+          }
+        }
+        const amatPlayoffRes = this.tryCompletePlayoffMatch(room, sp, matchId, 3);
+        if (amatPlayoffRes) return amatPlayoffRes;
       }
     }
 
@@ -4088,7 +4343,7 @@ export class RoomManager {
         }
       }
 
-      const playoffRes = this.tryCompletePlayoffMatch(room, su, matchId, false);
+      const playoffRes = this.tryCompletePlayoffMatch(room, su, matchId, 1);
       if (playoffRes) return playoffRes;
 
       if (su.academy) {
@@ -4126,8 +4381,47 @@ export class RoomManager {
             return { match: completed, wasAlreadyCompleted: false };
           }
         }
-        const acadPlayoffRes = this.tryCompletePlayoffMatch(room, su, matchId, true);
+        const acadPlayoffRes = this.tryCompletePlayoffMatch(room, su, matchId, 2);
         if (acadPlayoffRes) return acadPlayoffRes;
+      }
+
+      if (su.amateur) {
+        for (let r = 0; r < su.amateur.schedule.length; r++) {
+          const idx = su.amateur.schedule[r].findIndex((m) => m.id === matchId);
+          if (idx !== -1) {
+            const current = su.amateur.schedule[r][idx];
+            if (current.status === 'COMPLETED') {
+              return { match: current, wasAlreadyCompleted: true };
+            }
+            const completed = simulateMatchSeries(
+              current,
+              room.teams[current.teamAId],
+              room.teams[current.teamBId],
+              room.activeMeta
+            );
+            su.amateur.schedule[r][idx] = completed;
+            su.amateur.standings = applyMatchToStandings(
+              su.amateur.standings,
+              completed,
+              room.teams
+            );
+            this.recordMvpAndH2H(room, completed);
+            if (completed.winnerId) {
+              const winTeam = room.teams[completed.winnerId];
+              if (winTeam?.isHuman) {
+                this.awardBudget(winTeam, 0.1);
+              }
+            }
+            const nextPending = su.amateur.schedule.findIndex((rd) =>
+              rd.some((m) => m.status !== 'COMPLETED')
+            );
+            su.amateur.currentRound =
+              nextPending === -1 ? su.amateur.totalRounds : nextPending + 1;
+            return { match: completed, wasAlreadyCompleted: false };
+          }
+        }
+        const amatPlayoffRes = this.tryCompletePlayoffMatch(room, su, matchId, 3);
+        if (amatPlayoffRes) return amatPlayoffRes;
       }
     }
 
@@ -4196,13 +4490,18 @@ export class RoomManager {
     room: RoomState,
     split: SplitState,
     matchId: string,
-    isAcademy = false
+    tier: 1 | 2 | 3 = 1
   ): { match: MatchSeries; wasAlreadyCompleted: boolean } | null {
-    const p = isAcademy ? split.academy?.playoffs : split.playoffs;
+    const p =
+      tier === 3
+        ? split.amateur?.playoffs
+        : tier === 2
+          ? split.academy?.playoffs
+          : split.playoffs;
     if (!p) return null;
     const isSpring = split.name === 'SPRING';
     const stage = isSpring ? 'SPRING_PLAYOFFS' : 'SUMMER_PLAYOFFS';
-    const prefix = `${isSpring ? 'spring' : 'summer'}${isAcademy ? '-acad' : ''}`;
+    const prefix = `${isSpring ? 'spring' : 'summer'}${tier === 3 ? '-amat' : tier === 2 ? '-acad' : ''}`;
 
     const simBracketSlot = (
       slot:
@@ -4230,7 +4529,7 @@ export class RoomManager {
       );
       p[slot] = completed;
       this.recordMvpAndH2H(room, completed);
-      this.maybeCreateSplitFinals(room, split, stage, prefix, isAcademy);
+      this.maybeCreateSplitFinals(room, split, stage, prefix, tier);
       return { match: completed, wasAlreadyCompleted: false };
     };
 
@@ -4268,17 +4567,25 @@ export class RoomManager {
       p.championId = champId;
       p.runnerUpId = runnerId;
 
-      if (isAcademy) {
+      if (tier === 2 || tier === 3) {
         p.qualifiedIds = [champId, runnerId];
         const champTeam = room.teams[champId];
         const runnerTeam = room.teams[runnerId];
-        if (champTeam?.isHuman) this.awardBudget(champTeam, 1.0);
-        if (runnerTeam?.isHuman) this.awardBudget(runnerTeam, 0.5);
+        const subLeagueName =
+          tier === 3
+            ? split.amateur?.leagueName ?? 'Amateur'
+            : split.academy?.leagueName ?? 'Academy';
+        const nextTierName =
+          tier === 3
+            ? ACADEMY_LEAGUE_NAMES[room.settings.homeLeague]
+            : `Tier 1 ${room.settings.homeLeague}`;
+        if (champTeam?.isHuman) this.awardBudget(champTeam, tier === 3 ? 0.6 : 1.0);
+        if (runnerTeam?.isHuman) this.awardBudget(runnerTeam, tier === 3 ? 0.3 : 0.5);
         this.addSystemMessage(
           room,
           isSpring
-            ? `🏆 ${champTeam?.name ?? champId} wins ${split.academy?.leagueName ?? 'Academy'} Spring Playoffs (${p.finals.scoreA}-${p.finals.scoreB})!`
-            : `🏆 ${champTeam?.name ?? champId} wins ${split.academy?.leagueName ?? 'Academy'} Summer Playoffs (${p.finals.scoreA}-${p.finals.scoreB}) and clinches AUTOMATIC PROMOTION to Tier 1 ${room.settings.homeLeague}!`
+            ? `🏆 ${champTeam?.name ?? champId} wins ${subLeagueName} Spring Playoffs (${p.finals.scoreA}-${p.finals.scoreB})!`
+            : `🏆 ${champTeam?.name ?? champId} wins ${subLeagueName} Summer Playoffs (${p.finals.scoreA}-${p.finals.scoreB}) and clinches AUTOMATIC PROMOTION to ${nextTierName}!`
         );
         return { match: p.finals, wasAlreadyCompleted: false };
       }
@@ -4374,9 +4681,14 @@ export class RoomManager {
     split: SplitState,
     stage: 'SPRING_PLAYOFFS' | 'SUMMER_PLAYOFFS',
     prefix: string,
-    isAcademy = false
+    tier: 1 | 2 | 3 = 1
   ): void {
-    const p = isAcademy ? split.academy?.playoffs : split.playoffs;
+    const p =
+      tier === 3
+        ? split.amateur?.playoffs
+        : tier === 2
+          ? split.academy?.playoffs
+          : split.playoffs;
     if (!p) return;
     const is6Team = Boolean(p.upperQf1 && p.upperQf2);
 
@@ -5001,6 +5313,61 @@ export class RoomManager {
       }
     }
 
+    // Check End-of-Season Amateur -> Academy Promotion Gauntlet matches
+    if (worlds.amateurGauntlet) {
+      const g = worlds.amateurGauntlet;
+      if (g.semifinal.id === matchId) {
+        if (g.semifinal.status === 'COMPLETED') {
+          return { match: g.semifinal, wasAlreadyCompleted: true };
+        }
+        g.semifinal = simulateMatchSeries(
+          g.semifinal,
+          room.teams[g.semifinal.teamAId],
+          room.teams[g.semifinal.teamBId],
+          room.activeMeta
+        );
+        this.recordMvpAndH2H(room, g.semifinal);
+        if (!g.final && g.semifinal.winnerId) {
+          g.final = createPendingMatch({
+            id: 'amat-gauntlet-final',
+            stage: 'WORLDS_KNOCKOUT',
+            label: 'Amateur Promotion Gauntlet Final (#2 vs SF Winner)',
+            roundIndex: 1,
+            bestOf: 5,
+            teamA: room.teams[g.seed2TeamId],
+            teamB: room.teams[g.semifinal.winnerId],
+          });
+        }
+        return { match: g.semifinal, wasAlreadyCompleted: false };
+      }
+      if (g.final?.id === matchId) {
+        if (g.final.status === 'COMPLETED') {
+          return { match: g.final, wasAlreadyCompleted: true };
+        }
+        g.final = simulateMatchSeries(
+          g.final,
+          room.teams[g.final.teamAId],
+          room.teams[g.final.teamBId],
+          room.activeMeta
+        );
+        this.recordMvpAndH2H(room, g.final);
+        g.gauntletWinnerId = g.final.winnerId;
+        const winner = g.gauntletWinnerId ? room.teams[g.gauntletWinnerId] : null;
+        if (winner) {
+          this.addSystemMessage(
+            room,
+            `🚀 ${winner.name} wins the ${g.leagueName} Promotion Gauntlet (${g.final.scoreA}-${g.final.scoreB}) and clinches PROMOTION to Tier 2 ${ACADEMY_LEAGUE_NAMES[room.settings.homeLeague]}!`
+          );
+          this.pushNews(
+            room,
+            'AWARD',
+            `[AMATEUR GAUNTLET] ${winner.name} wins the ${g.leagueName} Gauntlet and earns promotion to ${ACADEMY_LEAGUE_NAMES[room.settings.homeLeague]}!`
+          );
+        }
+        return { match: g.final, wasAlreadyCompleted: false };
+      }
+    }
+
     return null;
   }
 
@@ -5145,6 +5512,21 @@ export class RoomManager {
           if (m && m.id === matchId) return m;
         }
       }
+      if (split.amateur) {
+        for (const round of split.amateur.schedule) {
+          const hit = round.find((m) => m.id === matchId);
+          if (hit) return hit;
+        }
+        const amp = split.amateur.playoffs;
+        const ampMatches = [
+          amp.upperQf1, amp.upperQf2, amp.semifinal1, amp.semifinal2,
+          amp.upperFinals, amp.lowerRound1, amp.lowerRound1A, amp.lowerRound1B,
+          amp.lowerRound2, amp.lowerFinals, amp.finals,
+        ];
+        for (const m of ampMatches) {
+          if (m && m.id === matchId) return m;
+        }
+      }
       return null;
     };
 
@@ -5178,6 +5560,14 @@ export class RoomManager {
                 : []),
             ]
           : []),
+        ...(room.worlds.amateurGauntlet
+          ? [
+              room.worlds.amateurGauntlet.semifinal,
+              ...(room.worlds.amateurGauntlet.final
+                ? [room.worlds.amateurGauntlet.final]
+                : []),
+            ]
+          : []),
       ]) {
         if (m.id === matchId) return m;
       }
@@ -5192,25 +5582,19 @@ export class RoomManager {
   ): SmiteDuelState {
     const startHp = 4600;
     const smiteThreshold = 1200;
-    // Generate realistic Baron/Elder HP drop keyframes with unpredictable burst spikes!
+    // Generate crisp, punchy Baron/Elder HP drop keyframes (~3.4s total, no sluggish slow-mo!)
     const keyframes: Array<{ ms: number; hp: number }> = [{ ms: 0, hp: startHp }];
     let curMs = 0;
     let curHp = startHp;
     while (curHp > 0) {
-      const stepMs = randInt(170, 340);
+      const stepMs = randInt(140, 240);
       curMs += stepMs;
-      // Realistic burst spikes (abilities/crits) or brief stall right near 1500 HP!
-      const isStall = curHp <= 1800 && curHp > 1250 && Math.random() < 0.3;
-      const isBurst = Math.random() < 0.28;
-      const dmg = isStall
-        ? randInt(60, 140)
-        : isBurst
-          ? randInt(420, 680)
-          : randInt(180, 340);
+      const isBurst = Math.random() < 0.32;
+      const dmg = isBurst ? randInt(420, 640) : randInt(210, 340);
       curHp = Math.max(0, curHp - dmg);
       keyframes.push({ ms: curMs, hp: curHp });
-      if (curMs > 6000) {
-        keyframes.push({ ms: curMs + 250, hp: 0 });
+      if (curMs > 4600) {
+        keyframes.push({ ms: curMs + 200, hp: 0 });
         break;
       }
     }
@@ -5511,12 +5895,14 @@ export class RoomManager {
         return [
           ...collectReg(sp.schedule, sp.currentRound),
           ...(sp.academy ? collectReg(sp.academy.schedule, sp.academy.currentRound) : []),
+          ...(sp.amateur ? collectReg(sp.amateur.schedule, sp.amateur.currentRound) : []),
         ];
       }
       case 'SPRING_PLAYOFFS': {
         return [
           ...this.getPendingFromPlayoffs(room.spring?.playoffs),
           ...this.getPendingFromPlayoffs(room.spring?.academy?.playoffs),
+          ...this.getPendingFromPlayoffs(room.spring?.amateur?.playoffs),
         ];
       }
       case 'MSI': {
@@ -5544,12 +5930,14 @@ export class RoomManager {
         return [
           ...collectReg(su.schedule, su.currentRound),
           ...(su.academy ? collectReg(su.academy.schedule, su.academy.currentRound) : []),
+          ...(su.amateur ? collectReg(su.amateur.schedule, su.amateur.currentRound) : []),
         ];
       }
       case 'SUMMER_PLAYOFFS': {
         return [
           ...this.getPendingFromPlayoffs(room.summer?.playoffs),
           ...this.getPendingFromPlayoffs(room.summer?.academy?.playoffs),
+          ...this.getPendingFromPlayoffs(room.summer?.amateur?.playoffs),
         ];
       }
       case 'WORLDS_GROUPS': {
@@ -5578,6 +5966,16 @@ export class RoomManager {
             w.academyGauntlet.final.status !== 'COMPLETED'
           ) {
             gauntletPending.push(w.academyGauntlet.final);
+          }
+        }
+        if (w.amateurGauntlet) {
+          if (w.amateurGauntlet.semifinal.status !== 'COMPLETED') {
+            gauntletPending.push(w.amateurGauntlet.semifinal);
+          } else if (
+            w.amateurGauntlet.final &&
+            w.amateurGauntlet.final.status !== 'COMPLETED'
+          ) {
+            gauntletPending.push(w.amateurGauntlet.final);
           }
         }
         const qfs = w.quarterfinals.filter((m) => m.status !== 'COMPLETED');
@@ -5661,12 +6059,14 @@ export class RoomManager {
   private buildInternationalTeamsForMsi(room: RoomState): string[] {
     const homeLeague = room.settings.homeLeague;
 
-    // Clear previous season's international teams (preserving both Tier 1 and Tier 2 Academy teams!)
+    // Clear previous season's international teams (preserving Tier 1, Tier 2 Academy, and Tier 3 Amateur teams!)
     const academySet = new Set(room.academyLeagueTeamIds ?? []);
+    const amateurSet = new Set(room.amateurLeagueTeamIds ?? []);
     for (const tid of Object.keys(room.teams)) {
       if (
         !room.homeLeagueTeamIds.includes(tid) &&
         !academySet.has(tid) &&
+        !amateurSet.has(tid) &&
         !room.teams[tid]?.isHuman
       ) {
         delete room.teams[tid];
@@ -5750,11 +6150,13 @@ export class RoomManager {
 
     // Reuse existing international teams created at MSI for season continuity!
     const academySet = new Set(room.academyLeagueTeamIds ?? []);
+    const amateurSet = new Set(room.amateurLeagueTeamIds ?? []);
     const existingIntl = Object.values(room.teams).filter(
       (t) =>
         !t.isHuman &&
         !room.homeLeagueTeamIds.includes(t.id) &&
-        !academySet.has(t.id)
+        !academySet.has(t.id) &&
+        !amateurSet.has(t.id)
     );
     const existingNames = new Set(existingIntl.map((t) => t.name.toLowerCase()));
     const intlIds = existingIntl.map((t) => t.id);
@@ -5893,6 +6295,78 @@ export class RoomManager {
     };
   }
 
+  private applyAmateurPromotionAndRelegation(
+    room: RoomState,
+    split: SplitState,
+    promotedOverride?: string[]
+  ): void {
+    if (
+      !split.amateur ||
+      !split.academy ||
+      !room.amateurLeagueTeamIds ||
+      !room.academyLeagueTeamIds ||
+      room.amateurLeagueTeamIds.length < 4
+    ) {
+      return;
+    }
+    const promoted = (
+      promotedOverride && promotedOverride.length > 0
+        ? promotedOverride
+        : split.amateur.playoffs.qualifiedIds
+    )
+      .filter((id, idx, arr) => Boolean(id) && arr.indexOf(id) === idx)
+      .slice(0, 2);
+    if (promoted.length === 0) return;
+
+    const relegated = split.academy.standings
+      .slice(-promoted.length)
+      .map((row) => row.teamId);
+
+    const promotedSet = new Set(promoted);
+    const relegatedSet = new Set(relegated);
+
+    room.academyLeagueTeamIds = [
+      ...room.academyLeagueTeamIds.filter((id) => !relegatedSet.has(id)),
+      ...promoted,
+    ];
+    room.amateurLeagueTeamIds = [
+      ...room.amateurLeagueTeamIds.filter((id) => !promotedSet.has(id)),
+      ...relegated,
+    ];
+
+    for (const id of promoted) {
+      const t = room.teams[id];
+      if (!t) continue;
+      t.leagueTier = 2;
+      if (t.isHuman) {
+        this.awardBudget(t, 3.0);
+        this.addSystemMessage(
+          room,
+          `🚀 PROMOTION! ${t.name} earned promotion from ${split.amateur.leagueName} to Tier 2 ${split.academy.leagueName} (+$3.0M Academy Stipend)!`
+        );
+      }
+      this.pushNews(
+        room,
+        'TRANSFER',
+        `[PROMOTED] ${t.name} rises from ${split.amateur.leagueName} into Tier 2 ${split.academy.leagueName}!`
+      );
+    }
+
+    for (const id of relegated) {
+      const t = room.teams[id];
+      if (!t) continue;
+      t.leagueTier = 3;
+      if (t.isHuman) {
+        const clawback = Math.min(1.0, Math.max(0, t.budget - 2.0));
+        if (clawback > 0) this.awardBudget(t, -clawback);
+        this.addSystemMessage(
+          room,
+          `📉 RELEGATED: ${t.name} finished bottom 2 in ${split.academy.leagueName} and dropped to ${split.amateur.leagueName}.`
+        );
+      }
+    }
+  }
+
   private applyPromotionAndRelegation(
     room: RoomState,
     split: SplitState,
@@ -5982,6 +6456,10 @@ export class RoomManager {
           sp.schedule.every((rd) => rd.every((m) => m.status === 'COMPLETED')) &&
           (!sp.academy ||
             sp.academy.schedule.every((rd) =>
+              rd.every((m) => m.status === 'COMPLETED')
+            )) &&
+          (!sp.amateur ||
+            sp.amateur.schedule.every((rd) =>
               rd.every((m) => m.status === 'COMPLETED')
             ));
         if (!allDone) {
@@ -6092,6 +6570,43 @@ export class RoomManager {
           };
         }
 
+        if (sp.amateur && sp.amateur.standings.length >= 6) {
+          const amatTop6 = sp.amateur.standings.slice(0, 6).map((s) => s.teamId);
+          sp.amateur.playoffs = {
+            byeTeamIds: [amatTop6[0], amatTop6[1]],
+            upperQf1: createPendingMatch({
+              id: 'spring-amat-uqf-1',
+              stage: 'SPRING_PLAYOFFS',
+              label: 'Amateur Upper QF 1 (#3 vs #6)',
+              roundIndex: 0,
+              bestOf: 5,
+              teamA: room.teams[amatTop6[2]],
+              teamB: room.teams[amatTop6[5]],
+            }),
+            upperQf2: createPendingMatch({
+              id: 'spring-amat-uqf-2',
+              stage: 'SPRING_PLAYOFFS',
+              label: 'Amateur Upper QF 2 (#4 vs #5)',
+              roundIndex: 0,
+              bestOf: 5,
+              teamA: room.teams[amatTop6[3]],
+              teamB: room.teams[amatTop6[4]],
+            }),
+            semifinal1: null,
+            semifinal2: null,
+            upperFinals: null,
+            lowerRound1: null,
+            lowerRound1A: null,
+            lowerRound1B: null,
+            lowerRound2: null,
+            lowerFinals: null,
+            finals: null,
+            championId: null,
+            runnerUpId: null,
+            qualifiedIds: [],
+          };
+        }
+
         room.phase = 'SPRING_PLAYOFFS';
         room.activeMatchId = null;
         this.resetStageTraining(room);
@@ -6107,7 +6622,8 @@ export class RoomManager {
         if (
           !sp ||
           sp.playoffs.finals?.status !== 'COMPLETED' ||
-          (sp.academy && sp.academy.playoffs.finals?.status !== 'COMPLETED')
+          (sp.academy && sp.academy.playoffs.finals?.status !== 'COMPLETED') ||
+          (sp.amateur && sp.amateur.playoffs.finals?.status !== 'COMPLETED')
         ) {
           throw new Error('Finish all Spring Playoffs Finals first.');
         }
@@ -6285,6 +6801,10 @@ export class RoomManager {
           (!su.academy ||
             su.academy.schedule.every((rd) =>
               rd.every((m) => m.status === 'COMPLETED')
+            )) &&
+          (!su.amateur ||
+            su.amateur.schedule.every((rd) =>
+              rd.every((m) => m.status === 'COMPLETED')
             ));
         if (!allDone) {
           throw new Error('Finish all Summer Regular Season matches first.');
@@ -6389,6 +6909,43 @@ export class RoomManager {
           };
         }
 
+        if (su.amateur && su.amateur.standings.length >= 6) {
+          const amatTop6 = su.amateur.standings.slice(0, 6).map((s) => s.teamId);
+          su.amateur.playoffs = {
+            byeTeamIds: [amatTop6[0], amatTop6[1]],
+            upperQf1: createPendingMatch({
+              id: 'summer-amat-uqf-1',
+              stage: 'SUMMER_PLAYOFFS',
+              label: 'Amateur Upper QF 1 (#3 vs #6)',
+              roundIndex: 0,
+              bestOf: 5,
+              teamA: room.teams[amatTop6[2]],
+              teamB: room.teams[amatTop6[5]],
+            }),
+            upperQf2: createPendingMatch({
+              id: 'summer-amat-uqf-2',
+              stage: 'SUMMER_PLAYOFFS',
+              label: 'Amateur Upper QF 2 (#4 vs #5)',
+              roundIndex: 0,
+              bestOf: 5,
+              teamA: room.teams[amatTop6[3]],
+              teamB: room.teams[amatTop6[4]],
+            }),
+            semifinal1: null,
+            semifinal2: null,
+            upperFinals: null,
+            lowerRound1: null,
+            lowerRound1A: null,
+            lowerRound1B: null,
+            lowerRound2: null,
+            lowerFinals: null,
+            finals: null,
+            championId: null,
+            runnerUpId: null,
+            qualifiedIds: [],
+          };
+        }
+
         room.phase = 'SUMMER_PLAYOFFS';
         room.activeMatchId = null;
         this.resetStageTraining(room);
@@ -6404,7 +6961,8 @@ export class RoomManager {
         if (
           !su ||
           su.playoffs.finals?.status !== 'COMPLETED' ||
-          (su.academy && su.academy.playoffs.finals?.status !== 'COMPLETED')
+          (su.academy && su.academy.playoffs.finals?.status !== 'COMPLETED') ||
+          (su.amateur && su.amateur.playoffs.finals?.status !== 'COMPLETED')
         ) {
           throw new Error('Finish all Summer Playoffs Finals first.');
         }
@@ -6506,6 +7064,57 @@ export class RoomManager {
           }
         }
 
+        let amateurGauntlet: WorldsState['amateurGauntlet'] = null;
+        if (su.amateur && su.amateur.playoffs.championId) {
+          const amp = su.amateur.playoffs;
+          const autoPromotedTeamId = amp.championId!;
+          const candidatesOrdered: string[] = [];
+          const pushUniq = (id?: string | null) => {
+            if (id && id !== autoPromotedTeamId && !candidatesOrdered.includes(id)) {
+              candidatesOrdered.push(id);
+            }
+          };
+          pushUniq(amp.runnerUpId);
+          if (amp.lowerFinals?.winnerId) {
+            pushUniq(
+              amp.lowerFinals.winnerId === amp.lowerFinals.teamAId
+                ? amp.lowerFinals.teamBId
+                : amp.lowerFinals.teamAId
+            );
+          }
+          if (amp.lowerRound2?.winnerId) {
+            pushUniq(
+              amp.lowerRound2.winnerId === amp.lowerRound2.teamAId
+                ? amp.lowerRound2.teamBId
+                : amp.lowerRound2.teamAId
+            );
+          }
+          for (const row of su.amateur.standings) {
+            pushUniq(row.teamId);
+          }
+          if (candidatesOrdered.length >= 3) {
+            const [seed2, seed3, seed4] = candidatesOrdered;
+            amateurGauntlet = {
+              leagueName: su.amateur.leagueName,
+              autoPromotedTeamId,
+              seed2TeamId: seed2,
+              seed3TeamId: seed3,
+              seed4TeamId: seed4,
+              semifinal: createPendingMatch({
+                id: 'amat-gauntlet-sf',
+                stage: 'WORLDS_KNOCKOUT',
+                label: 'Amateur Promotion Gauntlet SF (#3 vs #4)',
+                roundIndex: 0,
+                bestOf: 5,
+                teamA: room.teams[seed3],
+                teamB: room.teams[seed4],
+              }),
+              final: null,
+              gauntletWinnerId: null,
+            };
+          }
+        }
+
         room.worlds = {
           participantIds: [...homeTop4, ...intl12],
           groups,
@@ -6516,6 +7125,7 @@ export class RoomManager {
           championId: null,
           runnerUpId: null,
           academyGauntlet,
+          amateurGauntlet,
         };
 
         room.phase = 'WORLDS_GROUPS';
@@ -6647,12 +7257,21 @@ export class RoomManager {
         if (w.academyGauntlet && !w.academyGauntlet.gauntletWinnerId) {
           throw new Error('Finish the Academy Promotion Gauntlet Final first.');
         }
+        if (w.amateurGauntlet && !w.amateurGauntlet.gauntletWinnerId) {
+          throw new Error('Finish the Amateur Promotion Gauntlet Final first.');
+        }
 
-        // Apply end-of-season Promotion & Relegation (Summer Academy Champ + Gauntlet Winner -> Tier 1!)
+        // Apply end-of-season Promotion & Relegation across ALL 3 tiers!
         if (room.summer && w.academyGauntlet?.gauntletWinnerId) {
           this.applyPromotionAndRelegation(room, room.summer, [
             w.academyGauntlet.autoPromotedTeamId,
             w.academyGauntlet.gauntletWinnerId,
+          ]);
+        }
+        if (room.summer && w.amateurGauntlet?.gauntletWinnerId) {
+          this.applyAmateurPromotionAndRelegation(room, room.summer, [
+            w.amateurGauntlet.autoPromotedTeamId,
+            w.amateurGauntlet.gauntletWinnerId,
           ]);
         }
 
@@ -6991,23 +7610,24 @@ export class RoomManager {
       ? Math.min(95, teamBaseAvg + 5)
       : 99;
 
-    if (isFranchise && team.leagueTier === 2) {
-      // Tier 2 Academy Bench Scouting: 3 Regional Academy Specialists capped at team OVR + 5 (no ON/Busio/Zika!)
+    if (isFranchise && (team.leagueTier === 2 || team.leagueTier === 3)) {
+      // Tier 2/3 Bench Scouting: 3 Regional Prospects capped at team OVR + 5 (no ON/Busio/Zika!)
       const featuredRoles = room.activeMeta?.featuredRoles ?? [];
       const rolesPick = shuffle(ROLES).slice(0, 3);
+      const isTier3 = team.leagueTier === 3;
       const specs: Array<{
         role: Role;
         trait: 'CLUTCH_SUB' | 'PRODIGY' | 'META_SPECIALIST';
         years: 2 | 3;
         fee: number;
       }> = [
-        { role: rolesPick[0], trait: 'CLUTCH_SUB', years: 2, fee: 1.2 },
-        { role: rolesPick[1], trait: 'PRODIGY', years: 3, fee: 0.8 },
+        { role: rolesPick[0], trait: 'CLUTCH_SUB', years: 2, fee: isTier3 ? 0.7 : 1.2 },
+        { role: rolesPick[1], trait: 'PRODIGY', years: 3, fee: isTier3 ? 0.5 : 0.8 },
         {
           role: featuredRoles[0] ?? rolesPick[2],
           trait: 'META_SPECIALIST',
           years: 2,
-          fee: 1.0,
+          fee: isTier3 ? 0.6 : 1.0,
         },
       ];
       const combinedUsed = new Set<string>([...ownIgns]);
@@ -7018,7 +7638,7 @@ export class RoomManager {
           year: 2025 + room.seasonYear,
           academyLevel: team.facilities?.academy ?? 1,
           usedIgns: combinedUsed,
-          minOvr: Math.max(48, Math.min(maxOfferOvr - 2, teamBaseAvg - 2)),
+          minOvr: Math.max(35, Math.min(maxOfferOvr - 2, teamBaseAvg - 2)),
           maxOvr: maxOfferOvr,
         });
         regen.benchTrait = spec.trait;
@@ -7235,7 +7855,7 @@ export class RoomManager {
         )
       );
       const capOvr = Math.min(97, maxHumanAvg + 5);
-      const minOvr = Math.max(52, Math.min(capOvr - 2, maxHumanAvg - 1));
+      const minOvr = Math.max(36, Math.min(capOvr - 2, maxHumanAvg - 1));
 
       if (!anyHumanTier1) {
         // All human managers are in Tier 2 Academy -> ONLY Regional Academy Free Agents (no Viper/Labrov/Yagao!)
@@ -7509,17 +8129,24 @@ export class RoomManager {
           }
         }
 
-        // Only AI orgs in the SAME league tier bid against you (Academy vs Academy, Tier 1 vs Tier 1!)
+        // Only AI orgs in the SAME league tier bid against you (Amateur vs Amateur, Academy vs Academy, Tier 1 vs Tier 1!)
         const diffCfg = this.getDifficultyConfig(room);
         const anyHumanTier1 = room.humanTeamIds.some(
           (hid) => (room.teams[hid]?.leagueTier ?? 1) === 1
         );
+        const anyHumanTier2 = room.humanTeamIds.some(
+          (hid) => (room.teams[hid]?.leagueTier ?? 1) === 2
+        );
         const bidderLeagueIds =
-          !anyHumanTier1 &&
-          room.academyLeagueTeamIds &&
-          room.academyLeagueTeamIds.length > 0
-            ? room.academyLeagueTeamIds
-            : room.homeLeagueTeamIds;
+          !anyHumanTier1 && !anyHumanTier2 &&
+          room.amateurLeagueTeamIds &&
+          room.amateurLeagueTeamIds.length > 0
+            ? room.amateurLeagueTeamIds
+            : !anyHumanTier1 &&
+                room.academyLeagueTeamIds &&
+                room.academyLeagueTeamIds.length > 0
+              ? room.academyLeagueTeamIds
+              : room.homeLeagueTeamIds;
         const aiPeerOrgs = bidderLeagueIds
           .map((id) => room.teams[id])
           .filter((t): t is CompetitorTeam => Boolean(t && !t.isHuman));
@@ -7528,15 +8155,18 @@ export class RoomManager {
           const effVal = anyHumanTier1
             ? Math.max(cand.rating, (cand.potential ?? cand.rating) - 4)
             : cand.rating;
-          const baseAiBid = !anyHumanTier1
-            ? 0.8 + Math.random() * 1.6 // Realistic Academy AI bids ($1.0M - $2.5M)
-            : effVal >= 94
-              ? 6.5 + Math.random() * 3.5
-              : effVal >= 90
-                ? 4.0 + Math.random() * 2.5
-                : effVal >= 86
-                  ? 2.2 + Math.random() * 1.8
-                  : 1.2 + Math.random() * 1.0;
+          const baseAiBid =
+            !anyHumanTier1 && !anyHumanTier2
+              ? 0.4 + Math.random() * 1.1 // Realistic Amateur AI bids ($0.5M - $1.5M)
+              : !anyHumanTier1
+                ? 0.8 + Math.random() * 1.6 // Realistic Academy AI bids ($1.0M - $2.5M)
+                : effVal >= 94
+                  ? 6.5 + Math.random() * 3.5
+                  : effVal >= 90
+                    ? 4.0 + Math.random() * 2.5
+                    : effVal >= 86
+                      ? 2.2 + Math.random() * 1.8
+                      : 1.2 + Math.random() * 1.0;
           const aiBidM = Math.max(
             0.5,
             Math.round(baseAiBid * diffCfg.aiAuctionMult * 2) / 2
@@ -8243,12 +8873,12 @@ export class RoomManager {
             year: 2025 + room.seasonYear,
             academyLevel: 2,
             usedIgns: new Set<string>([...seenCandidateIgns, ...lockedHumanIgns]),
-            minOvr: Math.max(52, Math.min(capOvr - 2, maxHumanAvg - 1)),
+            minOvr: Math.max(36, Math.min(capOvr - 2, maxHumanAvg - 1)),
             maxOvr: capOvr,
           });
           regen.scouted = true;
           candidates.push(regen);
-          candidateOrigins[regen.id] = `${room.settings.homeLeague} Academy FA`;
+          candidateOrigins[regen.id] = `${room.settings.homeLeague} Regional FA`;
           seenCandidateIds.add(regen.id);
           seenCandidateIgns.add(regen.ign.toLowerCase());
           idx++;
@@ -8695,11 +9325,19 @@ export class RoomManager {
             leagueName: ACADEMY_LEAGUE_NAMES[room.settings.homeLeague],
           }
         : undefined;
+    const amateurOpts =
+      room.amateurLeagueTeamIds && room.amateurLeagueTeamIds.length >= 4
+        ? {
+            teamIds: room.amateurLeagueTeamIds,
+            leagueName: AMATEUR_LEAGUE_NAMES[room.settings.homeLeague],
+          }
+        : undefined;
     room.spring = createSplitState(
       'SPRING',
       room.homeLeagueTeamIds,
       room.teams,
-      academyOpts
+      academyOpts,
+      amateurOpts
     );
     room.phase = 'SPRING_REGULAR';
     this.resetStageTraining(room);
@@ -9284,11 +9922,15 @@ export class RoomManager {
     ]);
 
     const shopLeagueIds =
-      team.leagueTier === 2 &&
-      room.academyLeagueTeamIds &&
-      room.academyLeagueTeamIds.length > 0
-        ? room.academyLeagueTeamIds
-        : room.homeLeagueTeamIds;
+      team.leagueTier === 3 &&
+      room.amateurLeagueTeamIds &&
+      room.amateurLeagueTeamIds.length > 0
+        ? room.amateurLeagueTeamIds
+        : team.leagueTier === 2 &&
+            room.academyLeagueTeamIds &&
+            room.academyLeagueTeamIds.length > 0
+          ? room.academyLeagueTeamIds
+          : room.homeLeagueTeamIds;
     const aiHomeTeams = shuffle(
       shopLeagueIds
         .map((id) => room.teams[id])
@@ -10154,7 +10796,9 @@ export class RoomManager {
       }
     }
 
-    const isTier2 = team.leagueTier === 2;
+    const teamAvg = Math.round(team.rating.baseAvg || 50);
+    const scoutMax = Math.min(96, teamAvg + 5);
+    const scoutMin = Math.max(35, Math.min(scoutMax - 3, teamAvg - 3));
     const roles = shuffle(ROLES).slice(0, 3);
     const offer: ProPlayer[] = [];
     for (const role of roles) {
@@ -10164,8 +10808,8 @@ export class RoomManager {
         year: 2025 + room.seasonYear,
         academyLevel,
         usedIgns,
-        minOvr: isTier2 ? 52 + academyLevel * 2 : 66 + academyLevel * 2,
-        maxOvr: isTier2 ? 62 + academyLevel * 2 : 76 + academyLevel * 2,
+        minOvr: scoutMin,
+        maxOvr: scoutMax,
       });
       usedIgns.add(regen.ign.toLowerCase());
       offer.push(regen);

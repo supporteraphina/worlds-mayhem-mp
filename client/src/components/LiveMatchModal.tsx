@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
@@ -141,9 +141,13 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     match.status !== 'COMPLETED' && smiteDuel?.status === 'WAITING';
   const isSmiteActive = isSmiteReadyCheck || isSmiteWaiting;
 
-  // Baron / Elder 50-50 Smite Fight live animation state (clock-skew compensated!)
-  const [smiteNow, setSmiteNow] = useState(() => Date.now());
-  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  // Baron / Elder 50-50 Smite Fight — zero-re-render DOM-driven 60fps loop (no slow-mo lag!)
+  const localStartAtRef = useRef<number>(0);
+  const hpFillRef = useRef<HTMLDivElement | null>(null);
+  const hpTextRef = useRef<HTMLSpanElement | null>(null);
+  const hpWrapRef = useRef<HTMLDivElement | null>(null);
+  const [smiteCountdownSec, setSmiteCountdownSec] = useState(0);
+  const [smiteInZone, setSmiteInZone] = useState(false);
   const [localSmiteClick, setLocalSmiteClick] = useState<{
     hp: number;
     early: boolean;
@@ -152,13 +156,18 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
 
   useEffect(() => {
     setLocalSmiteClick(null);
-    if (smiteDuel?.serverNow) {
-      setClockOffsetMs(Date.now() - smiteDuel.serverNow);
+    setSmiteInZone(false);
+    if (smiteDuel && smiteDuel.status === 'WAITING') {
+      const remainingDelay = smiteDuel.serverNow
+        ? smiteDuel.startedAt - smiteDuel.serverNow
+        : smiteDuel.startedAt - Date.now();
+      localStartAtRef.current = Date.now() + Math.max(0, remainingDelay);
+      setSmiteCountdownSec(remainingDelay > 0 ? Math.ceil(remainingDelay / 1000) : 0);
     } else {
-      setClockOffsetMs(0);
+      localStartAtRef.current = Date.now() + 2600;
+      setSmiteCountdownSec(0);
     }
-    setSmiteNow(Date.now());
-  }, [match.id, smiteDuel?.startedAt, smiteDuel?.status, smiteDuel?.serverNow]);
+  }, [match.id, smiteDuel?.startedAt, smiteDuel?.status]);
 
   const mySmiteSide: 'A' | 'B' | null =
     viewerTeamId === teamA.id ? 'A' : viewerTeamId === teamB.id ? 'B' : null;
@@ -182,21 +191,6 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     return 0;
   };
 
-  const smiteElapsedMs =
-    smiteDuel && isSmiteWaiting ? smiteNow - clockOffsetMs - smiteDuel.startedAt : -3000;
-  const smiteCountdownSec =
-    isSmiteWaiting && smiteElapsedMs < 0 ? Math.ceil(-smiteElapsedMs / 1000) : 0;
-  const smiteCurrentHp =
-    smiteDuel && isSmiteWaiting
-      ? evalSmiteHp(smiteElapsedMs)
-      : smiteDuel?.startHp ?? 4600;
-  const smiteInZone =
-    isSmiteWaiting &&
-    Boolean(smiteDuel) &&
-    smiteElapsedMs >= 0 &&
-    smiteCurrentHp > 0 &&
-    smiteCurrentHp <= (smiteDuel?.smiteThreshold ?? 1200);
-
   const handleSmiteReady = () => {
     if (!isSmiteReadyCheck || !mySmiteSide || mySideReady || !onAction || !roomCode || !playerId) {
       return;
@@ -211,7 +205,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
 
   const handleSmitePress = () => {
     if (!isSmiteWaiting || !smiteDuel || !mySmiteSide || alreadySmited) return;
-    const elapsed = Date.now() - clockOffsetMs - smiteDuel.startedAt;
+    const elapsed = Date.now() - localStartAtRef.current;
     if (elapsed < 0) return; // Still in 3-2-1 countdown
     const hp = evalSmiteHp(elapsed);
     const early = hp > smiteDuel.smiteThreshold;
@@ -238,16 +232,40 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     });
   };
 
-  // 60fps loop during active Smite Duel + auto-submit miss if HP reaches 0
+  // Zero-re-render 60fps DOM loop during active Smite Duel (silky smooth, zero slow-mo!)
   useEffect(() => {
     if (!isSmiteWaiting || !smiteDuel) return;
     let rafId = 0;
+    let lastCd = -1;
+    let lastInZone = false;
+    let missSent = false;
+
     const tick = () => {
-      const now = Date.now();
-      setSmiteNow(now);
-      const elapsed = now - clockOffsetMs - smiteDuel.startedAt;
-      if (elapsed >= 0 && evalSmiteHp(elapsed) <= 0) {
-        if (mySmiteSide && !alreadySmited && onAction && roomCode && playerId) {
+      const elapsed = Date.now() - localStartAtRef.current;
+      const cd = elapsed < 0 ? Math.ceil(-elapsed / 1000) : 0;
+      if (cd !== lastCd) {
+        lastCd = cd;
+        setSmiteCountdownSec(cd);
+      }
+
+      const hp = evalSmiteHp(elapsed);
+      const inZone = elapsed >= 0 && hp > 0 && hp <= smiteDuel.smiteThreshold;
+      if (inZone !== lastInZone) {
+        lastInZone = inZone;
+        setSmiteInZone(inZone);
+      }
+
+      if (hpFillRef.current) {
+        const pct = Math.max(0, Math.min(100, (hp / smiteDuel.startHp) * 100));
+        hpFillRef.current.style.width = `${pct}%`;
+      }
+      if (hpTextRef.current) {
+        hpTextRef.current.textContent = `${hp.toLocaleString()} / ${smiteDuel.startHp.toLocaleString()}`;
+      }
+
+      if (elapsed >= 0 && hp <= 0) {
+        if (!missSent && mySmiteSide && !alreadySmited && onAction && roomCode && playerId) {
+          missSent = true;
           setLocalSmiteClick({ hp: 0, early: false, missed: true });
           void onAction('match:smite', {
             code: roomCode,
@@ -263,7 +281,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [isSmiteWaiting, smiteDuel, clockOffsetMs, mySmiteSide, alreadySmited, match.id, roomCode, playerId]);
+  }, [isSmiteWaiting, smiteDuel?.startedAt, smiteDuel?.status, mySmiteSide, alreadySmited, match.id, roomCode, playerId]);
 
   // Keyboard hotkey (D / F / Space) for instant LoL Smite reflex!
   useEffect(() => {
@@ -276,7 +294,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
     };
     window.addEventListener('keydown', onSmiteKey);
     return () => window.removeEventListener('keydown', onSmiteKey);
-  }, [isSmiteWaiting, mySmiteSide, alreadySmited, smiteElapsedMs]);
+  }, [isSmiteWaiting, mySmiteSide, alreadySmited, smiteDuel?.startedAt]);
 
   // Playback cursors:
   // activeGameIdx: which game is currently animating (0 .. totalGames - 1)
@@ -670,6 +688,7 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                   {smiteDuel.objective === 'ELDER' ? '🐉 ELDER DRAGON HP' : '👾 BARON NASHOR HP'}
                 </span>
                 <span
+                  ref={hpTextRef}
                   style={{
                     fontFamily: 'monospace',
                     fontVariantNumeric: 'tabular-nums',
@@ -679,11 +698,12 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
                     textShadow: smiteInZone ? '0 0 18px rgba(250, 204, 21, 0.7)' : 'none',
                   }}
                 >
-                  {smiteCurrentHp.toLocaleString()} / {smiteDuel.startHp.toLocaleString()}
+                  {smiteDuel.startHp.toLocaleString()} / {smiteDuel.startHp.toLocaleString()}
                 </span>
               </div>
 
               <div
+                ref={hpWrapRef}
                 className={smiteInZone ? 'wm-smite-zone-active' : undefined}
                 style={{
                   position: 'relative',
@@ -698,15 +718,16 @@ export const LiveMatchModal: React.FC<LiveMatchModalProps> = ({
               >
                 {/* HP Fill */}
                 <div
+                  ref={hpFillRef}
                   style={{
                     height: '100%',
-                    width: `${Math.max(0, Math.min(100, (smiteCurrentHp / smiteDuel.startHp) * 100))}%`,
+                    width: '100%',
                     background: smiteInZone
                       ? 'linear-gradient(90deg, #eab308 0%, #facc15 100%)'
                       : smiteDuel.objective === 'ELDER'
                         ? 'linear-gradient(90deg, #0284c7 0%, #38bdf8 100%)'
                         : 'linear-gradient(90deg, #7e22ce 0%, #c084fc 100%)',
-                    transition: 'background 0.1s ease',
+                    willChange: 'width',
                   }}
                 />
                 {/* 1200 HP Smite Threshold Marker */}

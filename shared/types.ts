@@ -390,7 +390,7 @@ export interface CompetitorTeam {
   tag: string;
   logo: TeamLogo;
   region: Region;
-  leagueTier?: 1 | 2; // 1 = Tier 1 Main League (LEC/LCK/LPL/LCS), 2 = Tier 2 Academy/Challengers
+  leagueTier?: 1 | 2 | 3; // 1 = Tier 1 Pro (LEC/LCK/LPL/LCS), 2 = Tier 2 Academy, 3 = Tier 3 Amateur Open
   playstyle?: TeamPlaystyle; // Team tactical identity (Early Aggro / Scaling / Split-Push / Macro)
   isHuman: boolean;
   ownerPlayerId?: string;
@@ -575,6 +575,7 @@ export interface SplitState {
     qualifiedIds: string[]; // Top 2 for MSI (Spring), Top 4 for Worlds (Summer)
   };
   academy?: AcademySplitState | null; // Parallel Tier 2 Academy League in Franchise Manager
+  amateur?: AcademySplitState | null; // Parallel Tier 3 Amateur Open Circuit in Franchise Manager
 }
 
 export interface MsiState {
@@ -620,7 +621,8 @@ export interface WorldsState {
     teamName: string;
     points: number;
   };
-  academyGauntlet?: AcademyGauntletState | null; // End-of-season Academy Promotion Gauntlet
+  academyGauntlet?: AcademyGauntletState | null; // End-of-season Tier 2 Academy -> Tier 1 Pro Promotion Gauntlet
+  amateurGauntlet?: AcademyGauntletState | null; // End-of-season Tier 3 Amateur -> Tier 2 Academy Promotion Gauntlet
 }
 
 export interface H2HRecord {
@@ -649,6 +651,7 @@ export interface RoomState {
   teams: Record<string, CompetitorTeam>; // all active teams (human + home league AI + international AI)
   homeLeagueTeamIds: string[]; // Tier 1 Main League (10 teams)
   academyLeagueTeamIds?: string[]; // Tier 2 Academy League (10 teams in Franchise Manager)
+  amateurLeagueTeamIds?: string[]; // Tier 3 Amateur Open League (10 teams in Franchise Manager)
   humanTeamIds: string[]; // 1..4 human team IDs
   spring: SplitState | null;
   msi: MsiState | null;

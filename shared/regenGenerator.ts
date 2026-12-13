@@ -103,6 +103,7 @@ export function generateRegionalRegen(params: {
   usedIgns?: Set<string>;
   minOvr?: number;
   maxOvr?: number;
+  orgOverride?: { name: string; short: string; color: string; accent: string };
 }): ProPlayer {
   const pool = REGIONAL_NAMES[params.region];
   const academyLv = Math.max(1, Math.min(3, params.academyLevel ?? 1));
@@ -119,13 +120,13 @@ export function generateRegionalRegen(params: {
     ign = `${ign}${randInt(2, 99)}`;
   }
 
-  const org = pick(pool.orgs);
+  const org = params.orgOverride ?? pick(pool.orgs);
   const country = pick(pool.countries);
   const age = randInt(17, 21);
 
   const baseMin = params.minOvr ?? (73 + academyLv * 2);
   const baseMax = params.maxOvr ?? (80 + academyLv * 2);
-  const rating = Math.min(89, Math.max(48, randInt(baseMin, baseMax)));
+  const rating = Math.min(89, Math.max(35, randInt(baseMin, baseMax)));
 
   // High-upside potential so well-managed LEC/LCS squads can genuinely rival LCK/LPL!
   // Academy Lv1 can uncover up to 96 POT, Lv2 up to 97 POT, and maxed Lv3 up to 99 POT!
@@ -177,6 +178,7 @@ export function generateRegionalRegenRoster(params: {
   usedIgns?: Set<string>;
   minOvr?: number;
   maxOvr?: number;
+  orgOverride?: { name: string; short: string; color: string; accent: string };
 }): {
   id: string;
   teamName: string;
@@ -189,7 +191,7 @@ export function generateRegionalRegenRoster(params: {
   players: Record<Role, ProPlayer>;
 } {
   const pool = REGIONAL_NAMES[params.region];
-  const org = pick(pool.orgs);
+  const org = params.orgOverride ?? pick(pool.orgs);
   const used = new Set(params.usedIgns ?? []);
   const players = {} as Record<Role, ProPlayer>;
   for (const role of ROLES) {
@@ -201,6 +203,7 @@ export function generateRegionalRegenRoster(params: {
       usedIgns: used,
       minOvr: params.minOvr ?? 74,
       maxOvr: params.maxOvr ?? 84,
+      orgOverride: org,
     });
     used.add(p.ign.toLowerCase());
     players[role] = p;

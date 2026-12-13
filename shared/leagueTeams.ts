@@ -116,6 +116,64 @@ export const ACADEMY_ORGS: Record<HomeLeague, LeagueOrgTemplate[]> = {
   ],
 };
 
+export const AMATEUR_LEAGUE_NAMES: Record<HomeLeague, string> = {
+  LEC: 'EU Open Circuit (Amateur)',
+  LCK: 'LCK AS Open (Amateur)',
+  LPL: 'LPL City Circuit (Amateur)',
+  LCS: 'NA Amateur Circuit (NAA)',
+};
+
+export const AMATEUR_ORGS: Record<HomeLeague, LeagueOrgTemplate[]> = {
+  LEC: [
+    { name: 'Nordic Vikings', tag: 'NVK', region: 'LEC', logo: { icon: 'blade', primaryColor: '#0f172a', accentColor: '#38bdf8' } },
+    { name: 'Balkan Wolves', tag: 'BKW', region: 'LEC', logo: { icon: 'wolf', primaryColor: '#7f1d1d', accentColor: '#fbbf24' } },
+    { name: 'Iberia Five', tag: 'IBF', region: 'LEC', logo: { icon: 'phoenix', primaryColor: '#9a3412', accentColor: '#fb923c' } },
+    { name: 'Alpine Gaming', tag: 'ALP', region: 'LEC', logo: { icon: 'shield', primaryColor: '#1e3a8a', accentColor: '#e2e8f0' } },
+    { name: 'Rheinland Crew', tag: 'RHC', region: 'LEC', logo: { icon: 'titan', primaryColor: '#18181b', accentColor: '#facc15' } },
+    { name: 'Baltic Storm', tag: 'BLS', region: 'LEC', logo: { icon: 'lightning', primaryColor: '#0e7490', accentColor: '#67e8f9' } },
+    { name: 'Celtic Sparks', tag: 'CSP', region: 'LEC', logo: { icon: 'star', primaryColor: '#14532d', accentColor: '#4ade80' } },
+    { name: 'Adriatic Five', tag: 'ADR', region: 'LEC', logo: { icon: 'trident', primaryColor: '#1e3a8a', accentColor: '#60a5fa' } },
+    { name: 'Benelux Rising', tag: 'BNX', region: 'LEC', logo: { icon: 'lion', primaryColor: '#c2410c', accentColor: '#fde047' } },
+    { name: 'Danube United', tag: 'DNU', region: 'LEC', logo: { icon: 'crown', primaryColor: '#581c87', accentColor: '#c084fc' } },
+  ],
+  LCK: [
+    { name: 'Seoul PC Bang Five', tag: 'SPB', region: 'LCK', logo: { icon: 'lightning', primaryColor: '#1e293b', accentColor: '#38bdf8' } },
+    { name: 'Busan Harbor', tag: 'BSH', region: 'LCK', logo: { icon: 'trident', primaryColor: '#0e7490', accentColor: '#67e8f9' } },
+    { name: 'Incheon Wings', tag: 'ICW', region: 'LCK', logo: { icon: 'phoenix', primaryColor: '#991b1b', accentColor: '#fca5a5' } },
+    { name: 'Daegu Tigers', tag: 'DGT', region: 'LCK', logo: { icon: 'lion', primaryColor: '#78350f', accentColor: '#facc15' } },
+    { name: 'Gwangju Sparks', tag: 'GJS', region: 'LCK', logo: { icon: 'star', primaryColor: '#581c87', accentColor: '#c084fc' } },
+    { name: 'Daejeon Lab', tag: 'DJL', region: 'LCK', logo: { icon: 'shield', primaryColor: '#1e3a8a', accentColor: '#93c5fd' } },
+    { name: 'Suwon Knights', tag: 'SWK', region: 'LCK', logo: { icon: 'blade', primaryColor: '#14532d', accentColor: '#4ade80' } },
+    { name: 'Jeju Wave', tag: 'JJW', region: 'LCK', logo: { icon: 'fox', primaryColor: '#c2410c', accentColor: '#fdba74' } },
+    { name: 'Ulsan Iron', tag: 'ULI', region: 'LCK', logo: { icon: 'titan', primaryColor: '#334155', accentColor: '#e2e8f0' } },
+    { name: 'Gangnam Five', tag: 'GNF', region: 'LCK', logo: { icon: 'crown', primaryColor: '#18181b', accentColor: '#facc15' } },
+  ],
+  LPL: [
+    { name: 'Shanghai NetCafe', tag: 'SHN', region: 'LPL', logo: { icon: 'dragon', primaryColor: '#991b1b', accentColor: '#facc15' } },
+    { name: 'Chengdu Pandas', tag: 'CDP', region: 'LPL', logo: { icon: 'bear', primaryColor: '#18181b', accentColor: '#4ade80' } },
+    { name: 'Shenzhen Pulse', tag: 'SZP', region: 'LPL', logo: { icon: 'lightning', primaryColor: '#0284c7', accentColor: '#38bdf8' } },
+    { name: 'Hangzhou Lotus', tag: 'HZL', region: 'LPL', logo: { icon: 'star', primaryColor: '#831843', accentColor: '#f472b6' } },
+    { name: 'Wuhan Storm', tag: 'WHS', region: 'LPL', logo: { icon: 'phoenix', primaryColor: '#7f1d1d', accentColor: '#fb923c' } },
+    { name: 'Nanjing Blades', tag: 'NJB', region: 'LPL', logo: { icon: 'blade', primaryColor: '#1e3a8a', accentColor: '#e2e8f0' } },
+    { name: 'Chongqing Fire', tag: 'CQF', region: 'LPL', logo: { icon: 'skull', primaryColor: '#9a3412', accentColor: '#fde047' } },
+    { name: 'XiAn Guardians', tag: 'XAG', region: 'LPL', logo: { icon: 'shield', primaryColor: '#78350f', accentColor: '#fbbf24' } },
+    { name: 'Guangzhou Vipers', tag: 'GZV', region: 'LPL', logo: { icon: 'viper', primaryColor: '#14532d', accentColor: '#34d399' } },
+    { name: 'Suzhou Crown', tag: 'SZC', region: 'LPL', logo: { icon: 'crown', primaryColor: '#581c87', accentColor: '#c084fc' } },
+  ],
+  LCS: [
+    { name: 'SoCal SoloQ', tag: 'SCS', region: 'LCS', logo: { icon: 'star', primaryColor: '#0284c7', accentColor: '#facc15' } },
+    { name: 'Midwest Grinders', tag: 'MWG', region: 'LCS', logo: { icon: 'bear', primaryColor: '#7f1d1d', accentColor: '#e2e8f0' } },
+    { name: 'Toronto North', tag: 'TOR', region: 'LCS', logo: { icon: 'wolf', primaryColor: '#991b1b', accentColor: '#fca5a5' } },
+    { name: 'Texas Outlaws', tag: 'TXO', region: 'LCS', logo: { icon: 'skull', primaryColor: '#78350f', accentColor: '#fb923c' } },
+    { name: 'East Coast Five', tag: 'ECF', region: 'LCS', logo: { icon: 'shield', primaryColor: '#1e3a8a', accentColor: '#60a5fa' } },
+    { name: 'Seattle Rain', tag: 'SEA', region: 'LCS', logo: { icon: 'trident', primaryColor: '#0f766e', accentColor: '#2dd4bf' } },
+    { name: 'Bay Area Stack', tag: 'BAS', region: 'LCS', logo: { icon: 'lightning', primaryColor: '#18181b', accentColor: '#facc15' } },
+    { name: 'Chicago Rift', tag: 'CHR', region: 'LCS', logo: { icon: 'blade', primaryColor: '#991b1b', accentColor: '#38bdf8' } },
+    { name: 'Boston Breakers', tag: 'BSB', region: 'LCS', logo: { icon: 'lion', primaryColor: '#14532d', accentColor: '#4ade80' } },
+    { name: 'Miami Heatwave', tag: 'MHW', region: 'LCS', logo: { icon: 'phoenix', primaryColor: '#831843', accentColor: '#f472b6' } },
+  ],
+};
+
 export const MINOR_REGION_ORGS: LeagueOrgTemplate[] = [
   { name: 'PSG Talon', tag: 'PSG', region: 'PCS', logo: { icon: 'raven', primaryColor: '#1e3a8a', accentColor: '#f43f5e' } },
   { name: 'CTBC Flying Oyster', tag: 'CFO', region: 'PCS', logo: { icon: 'trident', primaryColor: '#0f766e', accentColor: '#2dd4bf' } },

@@ -27,6 +27,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { PlayerCard } from '../components/PlayerCard';
 import { RiftMinimap } from '../components/RiftMinimap';
 import { PowerRankingsModal } from '../components/PowerRankingsModal';
+import { MediaBettingModal } from '../components/MediaBettingModal';
 
 interface SeasonViewProps {
   room: RoomState;
@@ -107,6 +108,7 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
   const [inspectTeamId, setInspectTeamId] = useState<string | null>(null);
   const [selectedRoundIdx, setSelectedRoundIdx] = useState<number>(0);
   const [rankingsOpen, setRankingsOpen] = useState<boolean>(false);
+  const [mediaOpen, setMediaOpen] = useState<boolean>(false);
   const [viewingTier, setViewingTier] = useState<1 | 2 | 3>(() => myTeam?.leagueTier ?? 1);
 
   useEffect(() => {
@@ -844,8 +846,26 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 10, color: '#94a3b8' }}>
-                {ovr} OVR{team.isHuman ? ` · ${team.ownerName || 'Human'}` : ''}
+              <div style={{ fontSize: 10, color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                <span>
+                  {ovr} OVR{team.isHuman ? ` · ${team.ownerName || 'Human'}` : ''}
+                </span>
+                {team.playstyle && TEAM_PLAYSTYLES[team.playstyle] && (
+                  <span
+                    title={`Playstyle: ${TEAM_PLAYSTYLES[team.playstyle].label} — ${TEAM_PLAYSTYLES[team.playstyle].description}`}
+                    style={{
+                      color: TEAM_PLAYSTYLES[team.playstyle].color,
+                      fontWeight: 800,
+                      fontSize: 9,
+                      padding: '1px 5px',
+                      borderRadius: 4,
+                      background: `${TEAM_PLAYSTYLES[team.playstyle].color}1c`,
+                      border: `1px solid ${TEAM_PLAYSTYLES[team.playstyle].color}44`,
+                    }}
+                  >
+                    {TEAM_PLAYSTYLES[team.playstyle].emoji} {TEAM_PLAYSTYLES[team.playstyle].shortLabel}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -1447,6 +1467,46 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
                 : ''}
             </button>
           )}
+          {myTeam &&
+            (room.phase === 'SPRING_REGULAR' ||
+              room.phase === 'SPRING_PLAYOFFS' ||
+              room.phase === 'SUMMER_REGULAR' ||
+              room.phase === 'SUMMER_PLAYOFFS') && (
+              <button
+                type="button"
+                onClick={() => setMediaOpen(true)}
+                style={{
+                  padding: '9px 14px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(250, 204, 21, 0.55)',
+                  background:
+                    'linear-gradient(135deg, rgba(250, 204, 21, 0.16) 0%, rgba(10, 200, 185, 0.14) 100%)',
+                  color: '#fef08a',
+                  fontWeight: 800,
+                  fontSize: 12,
+                  letterSpacing: '0.04em',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                🎙️ Media &amp; Bets
+                {(myTeam.activePropBet?.status === 'ACTIVE' ||
+                  myTeam.activeBounty?.status === 'ACTIVE' ||
+                  !myTeam.pressConference?.usedThisSplit) && (
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      background: '#34d399',
+                      display: 'inline-block',
+                    }}
+                  />
+                )}
+              </button>
+            )}
           {stageMeta.canAdvance ? (
             <button
               type="button"
@@ -2950,6 +3010,16 @@ export const SeasonView: React.FC<SeasonViewProps> = ({
       {/* GLOBAL POWER RANKINGS MODAL */}
       {rankingsOpen && room.powerRankings && (
         <PowerRankingsModal room={room} onClose={() => setRankingsOpen(false)} />
+      )}
+      {mediaOpen && myTeam && (
+        <MediaBettingModal
+          room={room}
+          myTeam={myTeam}
+          playerId={playerId}
+          busy={busy}
+          onAction={onAction}
+          onClose={() => setMediaOpen(false)}
+        />
       )}
     </div>
   );

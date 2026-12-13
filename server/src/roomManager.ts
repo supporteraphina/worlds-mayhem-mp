@@ -8,6 +8,7 @@ import {
   CompetitorTeam,
   DifficultyLevel,
   FacilityLevels,
+  FlashBountyState,
   GameMode,
   GmDilemma,
   HallOfFameEntry,
@@ -2319,7 +2320,53 @@ export class RoomManager {
     return `${room.seasonYear}:${room.phase}`;
   }
 
+  private buildAvailableBounties(team: CompetitorTeam): FlashBountyState[] {
+    const tier = team.leagueTier ?? 1;
+    const mult = tier === 3 ? 0.65 : tier === 2 ? 1.0 : 1.5;
+    const r = (base: number) => Math.round(base * mult * 10) / 10;
+    return [
+      {
+        id: uid('bty-win'),
+        type: 'WIN_2_OF_3',
+        title: 'Hot Start Sponsor Sprint',
+        description: 'Win 2 of your next 3 matches to cash a flash sponsor bonus.',
+        gamesTotal: 3,
+        gamesPlayed: 0,
+        progress: 0,
+        target: 2,
+        rewardM: r(1.2),
+        status: 'AVAILABLE',
+      },
+      {
+        id: uid('bty-mvp'),
+        type: 'CARRY_MVP',
+        title: 'Carry Spotlight Deal',
+        description: 'Have your Mid or Bot laner win Match MVP in the next 3 matches.',
+        gamesTotal: 3,
+        gamesPlayed: 0,
+        progress: 0,
+        target: 1,
+        rewardM: r(1.5),
+        status: 'AVAILABLE',
+      },
+      {
+        id: uid('bty-upset'),
+        type: 'GIANT_KILLER',
+        title: 'Underdog Upset Bounty',
+        description: 'Defeat a higher-OVR opponent within your next 4 matches.',
+        gamesTotal: 4,
+        gamesPlayed: 0,
+        progress: 0,
+        target: 1,
+        rewardM: r(2.0),
+        status: 'AVAILABLE',
+      },
+    ];
+  }
+
   private resetStageTraining(room: RoomState): void {
+    const isNewSplitStart =
+      room.phase === 'SPRING_REGULAR' || room.phase === 'SUMMER_REGULAR';
     for (const hid of room.humanTeamIds) {
       const t = room.teams[hid];
       if (t) {
@@ -2330,6 +2377,17 @@ export class RoomManager {
         t.academyScoutUsedThisStage = false;
         t.academyScoutsThisStage = 0;
         t.aiSalesThisStage = 0;
+        if (isNewSplitStart) {
+          t.propBetsUsedThisSplit = 0;
+          t.activePropBet = null;
+          t.activeBounty = null;
+          t.availableBounties = this.buildAvailableBounties(t);
+          t.pressConference = {
+            usedThisSplit: false,
+            pendingTrashTalk: null,
+            lastQuoteSummary: null,
+          };
+        }
       }
     }
   }
@@ -4073,6 +4131,8 @@ export class RoomManager {
       }
     }
 
+    this.updateMediaAndBetsAfterMatch(room, match);
+
     // Coach WIN_BONUS perk (+$0.3M extra budget on every match win)
     if (match.winnerId) {
       const winnerTeam = room.teams[match.winnerId];
@@ -4114,6 +4174,279 @@ export class RoomManager {
         }
       }
     }
+  }
+
+  private updateMediaAndBetsAfterMatch(room: RoomState, match: MatchSeries): void {
+    if (!match.winnerId) return;
+    const participants = [
+      { id: match.teamAId, myOvr: match.teamAOvr, oppOvr: match.teamBOvr },
+      { id: match.teamBId, myOvr: match.teamBOvr, oppOvr: match.teamAOvr },
+    ];
+
+    for (const part of participants) {
+      const team = room.teams[part.id];
+      if (!team || !team.isHuman) continue;
+      const won = match.winnerId === team.id;
+
+      // 1. Track Active 5-Game Prop Bet
+      if (team.activePropBet && team.activePropBet.status === 'ACTIVE') {
+        const bet = team.activePropBet;
+        bet.gamesPlayed += 1;
+        if (won) bet.winsSoFar += 1;
+        const gamesLeft = bet.gamesTotal - bet.gamesPlayed;
+        if (bet.winsSoFar >= bet.targetWins) {
+          bet.status = 'WON';
+          this.awardBudget(team, bet.payoutM);
+          this.addSystemMessage(
+            room,
+            `🎰 PROP BET CASHED! ${team.name} hit ${bet.winsSoFar}/${bet.gamesTotal} wins and won +$${bet.payoutM.toFixed(1)}M (${bet.multiplier}x)!`
+          );
+          this.pushNews(
+            room,
+            'AWARD',
+            `[CALLED SHOT] ${team.name} nailed their ${bet.targetWins}-win stretch bet for +$${bet.payoutM.toFixed(1)}M!`
+          );
+        } else if (bet.winsSoFar + gamesLeft < bet.targetWins) {
+          bet.status = 'LOST';
+          this.addSystemMessage(
+            room,
+            `🎰 Prop Bet Missed: ${team.name} finished ${bet.winsSoFar}/${bet.gamesPlayed} (needed ${bet.targetWins}) and lost their $${bet.stakeM.toFixed(1)}M stake.`
+          );
+        }
+      }
+
+      // 2. Track Active Flash Sponsor Bounty
+      if (team.activeBounty && team.activeBounty.status === 'ACTIVE') {
+        const b = team.activeBounty;
+        b.gamesPlayed += 1;
+        if (b.type === 'WIN_2_OF_3' && won) {
+          b.progress += 1;
+        } else if (
+          b.type === 'CARRY_MVP' &&
+          match.mvpPlayer &&
+          match.mvpPlayer.teamId === team.id
+        ) {
+          const isMidOrAdc =
+            team.roster.MID?.id === match.mvpPlayer.id ||
+            team.roster.ADC?.id === match.mvpPlayer.id;
+          if (isMidOrAdc) b.progress += 1;
+        } else if (b.type === 'GIANT_KILLER' && won && part.oppOvr > part.myOvr + 0.2) {
+          b.progress += 1;
+        }
+
+        if (b.progress >= b.target) {
+          b.status = 'COMPLETED';
+          this.awardBudget(team, b.rewardM);
+          team.availableBounties = this.buildAvailableBounties(team);
+          this.addSystemMessage(
+            room,
+            `🤝 BOUNTY COMPLETED! ${team.name} cleared "${b.title}" for +$${b.rewardM.toFixed(1)}M!`
+          );
+        } else if (b.gamesPlayed >= b.gamesTotal) {
+          b.status = 'FAILED';
+          team.availableBounties = this.buildAvailableBounties(team);
+          this.addSystemMessage(
+            room,
+            `🤝 Flash Bounty expired: ${team.name} missed "${b.title}".`
+          );
+        }
+      }
+
+      // 3. Resolve Pending Trash-Talk Press Conference Quote
+      if (
+        team.pressConference?.pendingTrashTalk &&
+        !team.pressConference.pendingTrashTalk.resolved
+      ) {
+        const tt = team.pressConference.pendingTrashTalk;
+        tt.resolved = true;
+        if (won) {
+          this.awardBudget(team, tt.bonusM);
+          team.formBonus = Math.min(0.6, Math.round(((team.formBonus ?? 0) + 0.4) * 10) / 10);
+          team.formNotes = [...(team.formNotes ?? []), '🎙️ Backed Up Trash Talk (+0.4)'];
+          this.recalcTeamRating(team);
+          this.addSystemMessage(
+            room,
+            `🎙️ BACKED IT UP! ${team.name} won after talking trash — viral sponsor hype earns +$${tt.bonusM.toFixed(1)}M & +0.4 Form!`
+          );
+          this.pushNews(
+            room,
+            'DRAMA',
+            `[VIRAL] ${team.name} backed up their spicy press conference quote with a huge win (+$${tt.bonusM.toFixed(1)}M)!`
+          );
+        } else {
+          team.formBonus = Math.max(0, Math.round(((team.formBonus ?? 0) - 0.2) * 10) / 10);
+          this.recalcTeamRating(team);
+          this.addSystemMessage(
+            room,
+            `🎙️ MEMED ON REDDIT! ${team.name} lost right after trash-talking in press — sponsor hype fizzled.`
+          );
+          this.pushNews(
+            room,
+            'DRAMA',
+            `[BACKFIRED] ${team.name}'s trash talk aged poorly after a tough loss!`
+          );
+        }
+      }
+    }
+  }
+
+  public placePropBet(
+    code: string,
+    playerId: string,
+    targetWins: 3 | 4 | 5,
+    stakeM: number
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'SPRING_REGULAR' && room.phase !== 'SUMMER_REGULAR') {
+      throw new Error('Prop Bets can only be placed during the Regular Season.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (team.activePropBet && team.activePropBet.status === 'ACTIVE') {
+      throw new Error('You already have an active 5-game Prop Bet running.');
+    }
+    const used = team.propBetsUsedThisSplit ?? 0;
+    if (used >= 3) {
+      throw new Error('You have used all 3 Prop Bets for this split.');
+    }
+    const cleanStake = Math.round(Number(stakeM) * 10) / 10;
+    if (!Number.isFinite(cleanStake) || cleanStake < 0.5 || cleanStake > 3.0) {
+      throw new Error('Stake must be between $0.5M and $3.0M.');
+    }
+    if (team.budget < cleanStake - 0.001) {
+      throw new Error(`Not enough budget ($${cleanStake.toFixed(1)}M required).`);
+    }
+    const mult = targetWins === 5 ? 3.8 : targetWins === 4 ? 2.4 : 1.6;
+    const payoutM = Math.round(cleanStake * mult * 10) / 10;
+
+    this.awardBudget(team, -cleanStake);
+    team.propBetsUsedThisSplit = used + 1;
+    team.activePropBet = {
+      id: uid('bet'),
+      targetWins,
+      gamesTotal: 5,
+      gamesPlayed: 0,
+      winsSoFar: 0,
+      stakeM: cleanStake,
+      multiplier: mult,
+      payoutM,
+      status: 'ACTIVE',
+    };
+
+    this.addSystemMessage(
+      room,
+      `🎰 ${team.name} staked $${cleanStake.toFixed(1)}M on winning ${targetWins}/5 upcoming games (potential +$${payoutM.toFixed(1)}M)!`
+    );
+    return room;
+  }
+
+  public acceptFlashBounty(
+    code: string,
+    playerId: string,
+    bountyId: string
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (room.phase !== 'SPRING_REGULAR' && room.phase !== 'SUMMER_REGULAR') {
+      throw new Error('Flash Sponsor Bounties are only available during Regular Season.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    if (team.activeBounty && team.activeBounty.status === 'ACTIVE') {
+      throw new Error('Finish your current active Flash Bounty first.');
+    }
+    if (!team.availableBounties || team.availableBounties.length === 0) {
+      team.availableBounties = this.buildAvailableBounties(team);
+    }
+    const chosen = team.availableBounties.find((b) => b.id === bountyId);
+    if (!chosen) {
+      throw new Error('Selected bounty not found.');
+    }
+    team.activeBounty = { ...chosen, status: 'ACTIVE', gamesPlayed: 0, progress: 0 };
+    this.addSystemMessage(
+      room,
+      `🤝 ${team.name} accepted Flash Bounty: "${chosen.title}" (+$${chosen.rewardM.toFixed(1)}M reward)!`
+    );
+    return room;
+  }
+
+  public answerPressConference(
+    code: string,
+    playerId: string,
+    stance: 'TRASH_TALK' | 'HYPE_ROOKIE' | 'HUMBLE'
+  ): RoomState {
+    const room = this.requireRoom(code);
+    if (
+      room.phase !== 'SPRING_REGULAR' &&
+      room.phase !== 'SPRING_PLAYOFFS' &&
+      room.phase !== 'SUMMER_REGULAR' &&
+      room.phase !== 'SUMMER_PLAYOFFS'
+    ) {
+      throw new Error('Press Conferences are available during Spring and Summer splits.');
+    }
+    const team = this.requireHumanTeam(room, playerId);
+    const pc = team.pressConference ?? {
+      usedThisSplit: false,
+      pendingTrashTalk: null,
+      lastQuoteSummary: null,
+    };
+    if (pc.usedThisSplit) {
+      throw new Error('You already held your Press Conference for this split.');
+    }
+
+    const tier = team.leagueTier ?? 1;
+    const tierScale = tier === 3 ? 0.7 : tier === 2 ? 1.0 : 1.4;
+    pc.usedThisSplit = true;
+
+    if (stance === 'TRASH_TALK') {
+      const bonusM = Math.round(1.4 * tierScale * 10) / 10;
+      pc.pendingTrashTalk = { bonusM, resolved: false };
+      pc.lastQuoteSummary = `🔥 Trash-talked the league! Win your next match for +$${bonusM.toFixed(1)}M & +0.4 Form.`;
+      this.pushNews(
+        room,
+        'DRAMA',
+        `[PRESS] ${team.name} fires shots in media day: "Nobody in this league can touch us!"`
+      );
+      this.addSystemMessage(
+        room,
+        `🎙️ ${team.name} fired shots at the press conference! Win their next match for +$${bonusM.toFixed(1)}M viral sponsor bonus.`
+      );
+    } else if (stance === 'HYPE_ROOKIE') {
+      const cashM = Math.round(0.5 * tierScale * 10) / 10;
+      this.awardBudget(team, cashM);
+      const starters = ROLES.map((r) => team.roster[r]).filter(
+        (p): p is ProPlayer => Boolean(p)
+      );
+      starters.sort((a, b) => (a.age ?? 22) - (b.age ?? 22));
+      const rookie = starters[0];
+      let boostedText = '';
+      if (rookie && rookie.rating < Math.min(99, rookie.potential ?? 96)) {
+        const gain = adjustPlayerRating(rookie, 1, false);
+        if (gain > 0) {
+          this.recalcTeamRating(team);
+          boostedText = ` & ${rookie.ign} surged +1 OVR (${rookie.rating})!`;
+        }
+      }
+      pc.lastQuoteSummary = `🌟 Hyped ${rookie?.ign ?? 'your rookie'}: +$${cashM.toFixed(1)}M spotlight${boostedText}`;
+      this.addSystemMessage(
+        room,
+        `🎙️ ${team.name} hyped up ${rookie?.ign ?? 'their rookie'} to the press (+$${cashM.toFixed(1)}M${boostedText}).`
+      );
+    } else {
+      const cashM = Math.round(0.6 * tierScale * 10) / 10;
+      this.awardBudget(team, cashM);
+      team.cohesionBonus = Math.min(
+        1.0,
+        Math.round(((team.cohesionBonus ?? 0) + 0.2) * 10) / 10
+      );
+      team.cohesionNotes = [...(team.cohesionNotes ?? []), '🎙️ PR Unity (+0.2)'];
+      this.recalcTeamRating(team);
+      pc.lastQuoteSummary = `🛡️ PR Safe quote: +$${cashM.toFixed(1)}M sponsor bonus & +0.2 Cohesion.`;
+      this.addSystemMessage(
+        room,
+        `🎙️ ${team.name} kept it classy in press (+$${cashM.toFixed(1)}M sponsor payout & +0.2 Team Cohesion).`
+      );
+    }
+
+    team.pressConference = pc;
+    return room;
   }
 
   private applyMidSplitFatigue(room: RoomState): void {
@@ -9009,12 +9342,33 @@ export class RoomManager {
     return room;
   }
 
+  private ensureOffseasonRedraftReady(room: RoomState, team: CompetitorTeam): void {
+    const hasOpenSlot = ROLES.some((r) => !team.roster[r]);
+    if (!team.offseason) {
+      team.offseason = {
+        status: hasOpenSlot ? 'REDRAFT' : 'DONE',
+        maxKeepers: 3,
+        keptPlayerIds: ROLES.map((r) => team.roster[r]?.id).filter(
+          (id): id is string => Boolean(id)
+        ),
+        retiredPlayers: [],
+        progressionNotes: [],
+        currentOffer: null,
+        rerollsLeft: room.settings.rerollsPerPlayer,
+        scoutReportsLeft: room.settings.gameMode === 'FRANCHISE_MANAGER' ? 5 : 0,
+      };
+    } else if (team.offseason.status !== 'REDRAFT' && hasOpenSlot) {
+      team.offseason.status = 'REDRAFT';
+    }
+  }
+
   public offseasonSpin(code: string, playerId: string): RoomState {
     const room = this.requireRoom(code);
     if (room.phase !== 'OFFSEASON') {
       throw new Error('Not currently in the Offseason phase.');
     }
     const team = this.requireHumanTeam(room, playerId);
+    this.ensureOffseasonRedraftReady(room, team);
     if (!team.offseason || team.offseason.status !== 'REDRAFT') {
       throw new Error('Not in the Offseason Redraft step.');
     }
@@ -9044,6 +9398,7 @@ export class RoomManager {
       throw new Error('Not currently in the Offseason phase.');
     }
     const team = this.requireHumanTeam(room, playerId);
+    this.ensureOffseasonRedraftReady(room, team);
     if (!team.offseason || team.offseason.status !== 'REDRAFT') {
       throw new Error('Not in the Offseason Redraft step.');
     }
@@ -9077,6 +9432,7 @@ export class RoomManager {
       throw new Error('Not currently in the Offseason phase.');
     }
     const team = this.requireHumanTeam(room, playerId);
+    this.ensureOffseasonRedraftReady(room, team);
     if (!team.offseason || team.offseason.status !== 'REDRAFT') {
       throw new Error('Not in the Offseason Redraft step.');
     }
@@ -9141,6 +9497,7 @@ export class RoomManager {
       throw new Error('Not currently in the Offseason phase.');
     }
     const team = this.requireHumanTeam(room, playerId);
+    this.ensureOffseasonRedraftReady(room, team);
     if (!team.offseason || team.offseason.status !== 'REDRAFT') {
       throw new Error('Not in the Offseason Redraft step.');
     }

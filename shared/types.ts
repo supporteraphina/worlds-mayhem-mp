@@ -384,6 +384,42 @@ export interface AiShopOffer {
   };
 }
 
+export interface PropBetState {
+  id: string;
+  targetWins: 3 | 4 | 5;
+  gamesTotal: 5;
+  gamesPlayed: number;
+  winsSoFar: number;
+  stakeM: number;
+  multiplier: number;
+  payoutM: number;
+  status: 'ACTIVE' | 'WON' | 'LOST';
+}
+
+export type FlashBountyType = 'WIN_2_OF_3' | 'CARRY_MVP' | 'GIANT_KILLER';
+
+export interface FlashBountyState {
+  id: string;
+  type: FlashBountyType;
+  title: string;
+  description: string;
+  gamesTotal: number;
+  gamesPlayed: number;
+  progress: number;
+  target: number;
+  rewardM: number;
+  status: 'AVAILABLE' | 'ACTIVE' | 'COMPLETED' | 'FAILED';
+}
+
+export interface PressConferenceState {
+  usedThisSplit: boolean;
+  pendingTrashTalk?: {
+    bonusM: number;
+    resolved: boolean;
+  } | null;
+  lastQuoteSummary?: string | null;
+}
+
 export interface CompetitorTeam {
   id: string;
   name: string;
@@ -426,6 +462,11 @@ export interface CompetitorTeam {
   // Interactive GM Dilemmas & Offseason Dynasty
   activeDilemma: GmDilemma | null;
   dilemmaHistory: string[];
+  activePropBet?: PropBetState | null;
+  propBetsUsedThisSplit?: number;
+  activeBounty?: FlashBountyState | null;
+  availableBounties?: FlashBountyState[];
+  pressConference?: PressConferenceState | null;
   offseason?: OffseasonTeamState;
   // Season stats tracking
   mvpPoints: Record<string, number>; // player.id -> points

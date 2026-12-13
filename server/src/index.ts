@@ -201,6 +201,83 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'season:placePropBet',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        targetWins: 3 | 4 | 5;
+        stakeM: number;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.placePropBet(
+            payload.code,
+            payload.playerId,
+            payload.targetWins,
+            payload.stakeM
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'season:acceptBounty',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        bountyId: string;
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.acceptFlashBounty(
+            payload.code,
+            payload.playerId,
+            payload.bountyId
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
+    'season:answerPress',
+    (
+      payload: {
+        code: string;
+        playerId: string;
+        stance: 'TRASH_TALK' | 'HYPE_ROOKIE' | 'HUMBLE';
+      },
+      ack?: AckFn
+    ) => {
+      handleAction(
+        socket,
+        payload?.code,
+        payload?.playerId,
+        () =>
+          roomManager.answerPressConference(
+            payload.code,
+            payload.playerId,
+            payload.stance
+          ),
+        ack
+      );
+    }
+  );
+
+  socket.on(
     'team:setPlaystyle',
     (
       payload: {

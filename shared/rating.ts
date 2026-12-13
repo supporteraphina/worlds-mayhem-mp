@@ -9,7 +9,8 @@ export function getPlayerAnnualSalary(rating: number): number {
   if (rating >= 80) return 2.0; // Diamond
   if (rating >= 75) return 1.2; // Emerald
   if (rating >= 65) return 0.8; // Platinum / Gold
-  return 0.5; // Academy Rookie (50-64)
+  if (rating >= 50) return 0.5; // Academy Rookie (50-64)
+  return 0.3; // Amateur Open Rookie (35-49)
 }
 
 export function getContractCost(rating: number, years: 1 | 2 | 3): number {
@@ -58,7 +59,7 @@ export function calculateTeamRating(
     Math.min(
       99,
       Math.max(
-        45,
+        35,
         p.rating +
           (p.fatigued ? -2 : 0) +
           (p.slumped ? -2 : 0) +

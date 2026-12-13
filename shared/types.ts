@@ -384,13 +384,49 @@ export interface AiShopOffer {
   };
 }
 
+export interface PropBetState {
+  id: string;
+  targetWins: 3 | 4 | 5;
+  gamesTotal: 5;
+  gamesPlayed: number;
+  winsSoFar: number;
+  stakeM: number;
+  multiplier: number;
+  payoutM: number;
+  status: 'ACTIVE' | 'WON' | 'LOST';
+}
+
+export type FlashBountyType = 'WIN_2_OF_3' | 'CARRY_MVP' | 'GIANT_KILLER';
+
+export interface FlashBountyState {
+  id: string;
+  type: FlashBountyType;
+  title: string;
+  description: string;
+  gamesTotal: number;
+  gamesPlayed: number;
+  progress: number;
+  target: number;
+  rewardM: number;
+  status: 'AVAILABLE' | 'ACTIVE' | 'COMPLETED' | 'FAILED';
+}
+
+export interface PressConferenceState {
+  usedThisSplit: boolean;
+  pendingTrashTalk?: {
+    bonusM: number;
+    resolved: boolean;
+  } | null;
+  lastQuoteSummary?: string | null;
+}
+
 export interface CompetitorTeam {
   id: string;
   name: string;
   tag: string;
   logo: TeamLogo;
   region: Region;
-  leagueTier?: 1 | 2; // 1 = Tier 1 Main League (LEC/LCK/LPL/LCS), 2 = Tier 2 Academy/Challengers
+  leagueTier?: 1 | 2 | 3; // 1 = Tier 1 Pro (LEC/LCK/LPL/LCS), 2 = Tier 2 Academy, 3 = Tier 3 Amateur Open
   playstyle?: TeamPlaystyle; // Team tactical identity (Early Aggro / Scaling / Split-Push / Macro)
   isHuman: boolean;
   ownerPlayerId?: string;
@@ -426,6 +462,11 @@ export interface CompetitorTeam {
   // Interactive GM Dilemmas & Offseason Dynasty
   activeDilemma: GmDilemma | null;
   dilemmaHistory: string[];
+  activePropBet?: PropBetState | null;
+  propBetsUsedThisSplit?: number;
+  activeBounty?: FlashBountyState | null;
+  availableBounties?: FlashBountyState[];
+  pressConference?: PressConferenceState | null;
   offseason?: OffseasonTeamState;
   // Season stats tracking
   mvpPoints: Record<string, number>; // player.id -> points
@@ -575,6 +616,7 @@ export interface SplitState {
     qualifiedIds: string[]; // Top 2 for MSI (Spring), Top 4 for Worlds (Summer)
   };
   academy?: AcademySplitState | null; // Parallel Tier 2 Academy League in Franchise Manager
+  amateur?: AcademySplitState | null; // Parallel Tier 3 Amateur Open Circuit in Franchise Manager
 }
 
 export interface MsiState {
@@ -620,7 +662,8 @@ export interface WorldsState {
     teamName: string;
     points: number;
   };
-  academyGauntlet?: AcademyGauntletState | null; // End-of-season Academy Promotion Gauntlet
+  academyGauntlet?: AcademyGauntletState | null; // End-of-season Tier 2 Academy -> Tier 1 Pro Promotion Gauntlet
+  amateurGauntlet?: AcademyGauntletState | null; // End-of-season Tier 3 Amateur -> Tier 2 Academy Promotion Gauntlet
 }
 
 export interface H2HRecord {
@@ -649,6 +692,7 @@ export interface RoomState {
   teams: Record<string, CompetitorTeam>; // all active teams (human + home league AI + international AI)
   homeLeagueTeamIds: string[]; // Tier 1 Main League (10 teams)
   academyLeagueTeamIds?: string[]; // Tier 2 Academy League (10 teams in Franchise Manager)
+  amateurLeagueTeamIds?: string[]; // Tier 3 Amateur Open League (10 teams in Franchise Manager)
   humanTeamIds: string[]; // 1..4 human team IDs
   spring: SplitState | null;
   msi: MsiState | null;

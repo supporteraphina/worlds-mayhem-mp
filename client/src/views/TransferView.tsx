@@ -723,16 +723,20 @@ export const TransferView: React.FC<TransferViewProps> = ({
                     <div>
                       <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.14em', color: '#facc15' }}>
                         {room.settings.gameMode === 'FRANCHISE_MANAGER'
-                          ? myTeam.leagueTier === 2
-                            ? `FEATURED · ${room.settings.homeLeague} ACADEMY SCOUTING`
-                            : `FEATURED · ${room.settings.homeLeague} PEER SCOUTING`
+                          ? myTeam.leagueTier === 3
+                            ? `FEATURED · ${room.settings.homeLeague} AMATEUR SCOUTING`
+                            : myTeam.leagueTier === 2
+                              ? `FEATURED · ${room.settings.homeLeague} ACADEMY SCOUTING`
+                              : `FEATURED · ${room.settings.homeLeague} PEER SCOUTING`
                           : 'FEATURED · WORLDS MAYHEM STYLE'}
                       </div>
                       <h2 style={{ margin: 0, fontFamily: "'Cinzel', serif", fontSize: 20, color: '#f0e6d2' }}>
                         {room.settings.gameMode === 'FRANCHISE_MANAGER'
-                          ? myTeam.leagueTier === 2
-                            ? 'ACADEMY ROSTER SPIN (5 TEAMS)'
-                            : 'LEAGUE ROSTER SPIN (5 TEAMS)'
+                          ? myTeam.leagueTier === 3
+                            ? 'AMATEUR ROSTER SPIN (5 TEAMS)'
+                            : myTeam.leagueTier === 2
+                              ? 'ACADEMY ROSTER SPIN (5 TEAMS)'
+                              : 'LEAGUE ROSTER SPIN (5 TEAMS)'
                           : 'WORLDS MAYHEM SPIN (5 TEAMS)'}
                       </h2>
                     </div>
